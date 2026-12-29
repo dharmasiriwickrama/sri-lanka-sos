@@ -1,0 +1,225 @@
+# Sri Lanka Compound Pluvial + Fluvial Flood Risk Modeling Pipeline Configuration
+# Switch `active_study_area` between: "horana_kaluganga", "colombo_kelani", "kandy_mahaweli"
+
+active_study_area: horana_kaluganga
+
+study_areas:
+  horana_kaluganga:
+    name: "Horana / Kalu Ganga Lower-Middle Basin, Sri Lanka"
+    # WGS84 [west, south, east, north]
+    bbox_wgs84: [80.00, 6.66, 80.14, 6.78]
+    target_crs: "EPSG:32644"   # UTM Zone 44N (or EPSG:5235 for SL99 / Sri Lanka Grid 1999)
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Millakanda / Ellagawa (Kalu Ganga)"
+      baseflow_m: 2.5
+      # Stage rise above baseflow (meters) -> Minor, Major, Critical
+      scenarios_m:
+        minor_flood_2m: 2.0
+        major_flood_4m: 4.0
+        critical_flood_6m: 6.0
+
+  colombo_kelani:
+    name: "Colombo / Kelani Ganga Lower Basin, Sri Lanka"
+    bbox_wgs84: [79.83, 6.86, 79.98, 6.98]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Nagalagam Street / Hanwella (Kelani Ganga)"
+      baseflow_m: 1.2
+      scenarios_m:
+        minor_flood_2m: 2.0
+        major_flood_4m: 4.0
+        critical_flood_6m: 6.0
+
+  kandy_mahaweli:
+    name: "Kandy / Akurana Urban Valley (Mahaweli Basin), Sri Lanka"
+    bbox_wgs84: [80.58, 7.25, 80.70, 7.38]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Peradeniya (Mahaweli Ganga)"
+      baseflow_m: 2.0
+      scenarios_m:
+        minor_flood_2m: 2.0
+        major_flood_4m: 4.0
+        critical_flood_6m: 6.0
+
+  ratnapura_kaluganga:
+    name: "Ratnapura / Upper Kalu Ganga Basin, Sri Lanka"
+    bbox_wgs84: [80.34, 6.63, 80.46, 6.74]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Ratnapura / Muwagama (Kalu Ganga)"
+      baseflow_m: 3.0
+      scenarios_m:
+        minor_flood_2m: 2.0
+        major_flood_4m: 4.0
+        critical_flood_6m: 6.0
+
+  gampaha_attanagalu:
+    name: "Gampaha / Ja-Ela (Attanagalu Oya Basin), Sri Lanka"
+    bbox_wgs84: [79.88, 7.03, 80.04, 7.15]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Dunamale (Attanagalu Oya)"
+      baseflow_m: 1.5
+      scenarios_m:
+        minor_flood_2m: 2.0
+        major_flood_4m: 4.0
+        critical_flood_6m: 6.0
+
+  galle_gin:
+    name: "Galle / Baddegama (Gin Ganga Lower Basin), Sri Lanka"
+    bbox_wgs84: [80.14, 6.02, 80.28, 6.18]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Baddegama (Gin Ganga)"
+      baseflow_m: 1.8
+      scenarios_m:
+        minor_flood_2m: 2.0
+        major_flood_4m: 4.0
+        critical_flood_6m: 6.0
+
+  matara_nilwala:
+    name: "Matara / Akuressa (Nilwala Ganga Lower Basin), Sri Lanka"
+    bbox_wgs84: [80.48, 5.93, 80.62, 6.09]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Panadugama (Nilwala Ganga)"
+      baseflow_m: 2.0
+      scenarios_m:
+        minor_flood_2m: 2.0
+        major_flood_4m: 4.0
+        critical_flood_6m: 6.0
+
+  batticaloa_eastern:
+    name: "Batticaloa / Mundeni Aru & Lagoon Basin, Sri Lanka"
+    bbox_wgs84: [81.60, 7.64, 81.75, 7.80]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Batticaloa / Unnichchai Catchment"
+      baseflow_m: 1.5
+      scenarios_m:
+        minor_flood_2m: 2.0
+        major_flood_4m: 4.0
+        critical_flood_6m: 6.0
+
+  negombo_maha_oya:
+    name: "Negombo / Kochchikade (Maha Oya Lower Basin & Lagoon), Sri Lanka"
+    bbox_wgs84: [79.82, 7.18, 79.96, 7.31]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Badalgama / Giriulla (Maha Oya)"
+      baseflow_m: 1.8
+      scenarios_m:
+        minor_flood_2m: 2.0
+        major_flood_4m: 4.0
+        critical_flood_6m: 6.0
+
+  kurunegala_deduru_oya:
+    name: "Kurunegala (Deduru Oya Basin), Sri Lanka"
+    bbox_wgs84: [80.28, 7.43, 80.43, 7.56]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Deduru Oya Reservoir / Moragaswewa"
+      baseflow_m: 2.0
+      scenarios_m:
+        minor_flood_2m: 2.0
+        major_flood_4m: 4.0
+        critical_flood_6m: 6.0
+
+  anuradhapura_malwathu_oya:
+    name: "Anuradhapura (Malwathu Oya & Tank Cascade Basin), Sri Lanka"
+    bbox_wgs84: [80.34, 8.26, 80.48, 8.39]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Tantirimale / Kappachchi (Malwathu Oya)"
+      baseflow_m: 1.5
+      scenarios_m:
+        minor_flood_2m: 2.0
+        major_flood_4m: 4.0
+        critical_flood_6m: 6.0
+
+  jaffna_peninsula:
+    name: "Jaffna Peninsula (Lagoon & Urban Pluvial Drainage), Sri Lanka"
+    bbox_wgs84: [79.96, 9.63, 80.12, 9.76]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Jaffna Lagoon / Valukkai Aru Drainage"
+      baseflow_m: 0.8
+      scenarios_m:
+        minor_flood_2m: 1.0
+        major_flood_4m: 2.0
+        critical_flood_6m: 3.0
+
+datasets:
+  dem_source: "COPERNICUS/DEM/GLO30"
+  worldcover_source: "ESA/WorldCover/v200"
+  sentinel2_source: "COPERNICUS/S2_SR_HARMONIZED"
+  sentinel1_source: "COPERNICUS/S1_GRD"
+  rainfall_source: "NASA/GPM_L3/IMERG_V07"
+  soilgrids_source: "projects/soilgrids-isric"
+  worldpop_source: "WorldPop/GP/100m/pop"
+  google_open_buildings: "GOOGLE/Research/open-buildings/v3/polygons"
+  historical_flood_events:
+    - name: "May_2024_SW_Monsoon"
+      pre_start: "2024-04-01"
+      pre_end: "2024-05-15"
+      post_start: "2024-05-20"
+      post_end: "2024-06-08"
+    - name: "Nov_2024_NE_Monsoon"
+      pre_start: "2024-09-15"
+      pre_end: "2024-11-10"
+      post_start: "2024-11-22"
+      post_end: "2024-12-10"
+    - name: "Dec_2026_NE_Monsoon"
+      pre_start: "2026-10-15"
+      pre_end: "2026-11-15"
+      post_start: "2026-12-01"
+      post_end: "2026-12-28"
+
+hydrology:
+  stream_initiation_cells: 150       # Flow accumulation cell threshold (~0.135 km2 at 30m)
+  drainage_density_radius_m: 500
+  ant_moisture_condition: "AMC_II"   # AMC_I (dry), AMC_II (normal), AMC_III (wet/saturated)
+
+modeling:
+  random_seed: 42
+  spatial_cv_folds: 5
+  ml_algorithms: ["random_forest", "gradient_boosting"]
+  compound_weights:
+    fluvial_depth_weight: 0.55
+    pluvial_ml_weight: 0.45
+
+exposure_and_damage:
+  # Standard Asian residential/commercial depth-damage curve (Huizinga et al. JRC / Asian urban benchmarks)
+  # Maps water depth (m) -> fractional structural damage (0.0 to 1.0)
+  depth_damage_curve_residential:
+    - [0.0, 0.00]
+    - [0.3, 0.15]
+    - [0.5, 0.25]
+    - [1.0, 0.45]
+    - [1.5, 0.60]
+    - [2.0, 0.72]
+    - [3.0, 0.85]
+    - [5.0, 0.96]
+  avg_building_replacement_usd:
+    residential: 32000
+    commercial: 120000
+    critical: 450000
+  usd_to_lkr: 300.0
+
+paths:
+  raw_dir: "data/raw"
+  processed_dir: "data/processed"
+  outputs_dir: "outputs/artifacts"

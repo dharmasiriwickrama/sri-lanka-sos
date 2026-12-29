@@ -1,0 +1,2133 @@
+{
+  "basin_key": "gampaha_attanagalu",
+  "name": "Gampaha / Ja-Ela (Attanagalu Oya Basin), Sri Lanka",
+  "bbox_wgs84": [
+    79.88,
+    7.03,
+    80.04,
+    7.15
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Dunamale (Attanagalu Oya)",
+    "baseflow_m": 1.5,
+    "scenarios_m": {
+      "minor_flood_2m": 2.0,
+      "major_flood_4m": 4.0,
+      "critical_flood_6m": 6.0
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Gampaha / Ja-Ela (Attanagalu Oya Basin), Sri Lanka",
+    "river_gauge": "Dunamale (Attanagalu Oya)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 162.2313,
+        "population_exposed": 356190
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 20.2797,
+        "population_exposed": 51596
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 28.6965,
+        "population_exposed": 60163
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 25.488,
+        "population_exposed": 33345
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 2.0,
+        "inundated_area_km2": 69.1416,
+        "population_exposed": 132160,
+        "buildings_flooded": 27402,
+        "estimated_damage_usd": 520678432.0,
+        "estimated_damage_lkr": 156203529600.0,
+        "roads_inundated_km": 906.852,
+        "critical_facilities_exposed": 86
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 4.0,
+        "inundated_area_km2": 90.8244,
+        "population_exposed": 187848,
+        "buildings_flooded": 48024,
+        "estimated_damage_usd": 1197046144.0,
+        "estimated_damage_lkr": 359113843200.0,
+        "roads_inundated_km": 1433.517,
+        "critical_facilities_exposed": 134
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 6.0,
+        "inundated_area_km2": 109.8468,
+        "population_exposed": 234883,
+        "buildings_flooded": 66765,
+        "estimated_damage_usd": 1878374016.0,
+        "estimated_damage_lkr": 563512204800.0,
+        "roads_inundated_km": 1895.184,
+        "critical_facilities_exposed": 181
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "St.Sebastian's Girls College",
+          "amenity": "school",
+          "depth_m": 0.54
+        },
+        {
+          "name": "Jaela Police Station",
+          "amenity": "police",
+          "depth_m": 1.27
+        },
+        {
+          "name": "Dental Surgeon Private",
+          "amenity": "hospital",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Primary Medical Care Unit - Bemmulla",
+          "amenity": "hospital",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Sri Bhodi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Susipone higher education center",
+          "amenity": "school",
+          "depth_m": 1.04
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Bemmulla Ayurveda Medical Center",
+          "amenity": "clinic",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Imbulgoda Rajasinghe Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.18
+        },
+        {
+          "name": "Gampaha Police Station",
+          "amenity": "police",
+          "depth_m": 1.28
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.18
+        },
+        {
+          "name": "Sumedha International School",
+          "amenity": "school",
+          "depth_m": 0.64
+        },
+        {
+          "name": "Sri Bodhi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.21
+        },
+        {
+          "name": "Step on Pre-School",
+          "amenity": "school",
+          "depth_m": 1.42
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.75
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 1.92
+        },
+        {
+          "name": "Pahalasomarathana Viharaya",
+          "amenity": "school",
+          "depth_m": 0.33
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 1.67
+        },
+        {
+          "name": "Siyapatha",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Mawsayanaya",
+          "amenity": "clinic",
+          "depth_m": 0.64
+        },
+        {
+          "name": "Sri Bodhi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Animal Hospital",
+          "amenity": "clinic",
+          "depth_m": 0.98
+        },
+        {
+          "name": "Ruwanara Ayurwedic Medical Center",
+          "amenity": "hospital",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Jinaraja primary school",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Sussex Collage",
+          "amenity": "school",
+          "depth_m": 1.42
+        },
+        {
+          "name": "Sussex Sport Complex",
+          "amenity": "school",
+          "depth_m": 0.7
+        },
+        {
+          "name": "Sussex college",
+          "amenity": "school",
+          "depth_m": 0.7
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.48
+        },
+        {
+          "name": "kids are schools",
+          "amenity": "school",
+          "depth_m": 1.49
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Rediant Way Eye Hospital",
+          "amenity": "clinic",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Sussex college",
+          "amenity": "school",
+          "depth_m": 1.7
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Gothami Junior School Gampaha",
+          "amenity": "school",
+          "depth_m": 1.47
+        },
+        {
+          "name": "Sussex Collage",
+          "amenity": "school",
+          "depth_m": 1.7
+        },
+        {
+          "name": "Weliweriya Police station",
+          "amenity": "police",
+          "depth_m": 0.4
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Vidyarawindra Pre School",
+          "amenity": "school",
+          "depth_m": 0.72
+        },
+        {
+          "name": "Youth Corps",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "St Mical Pre School",
+          "amenity": "school",
+          "depth_m": 0.28
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Family Clinic",
+          "amenity": "clinic",
+          "depth_m": 1.88
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.36
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.14
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 0.17
+        },
+        {
+          "name": "Pre School",
+          "amenity": "school",
+          "depth_m": 0.42
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "St. xavior maha viduhala",
+          "amenity": "school",
+          "depth_m": 1.26
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Xavior viduhala",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "St. xavior maha viduhala",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.08
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.62
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.22
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Pandukabaya primary school",
+          "amenity": "school",
+          "depth_m": 1.5
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Seelarathna Kanistha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Nimalamariya Girls Primary School",
+          "amenity": "school",
+          "depth_m": 0.93
+        },
+        {
+          "name": "Kotugoda",
+          "amenity": "nan",
+          "depth_m": 0.79
+        },
+        {
+          "name": "water pump house",
+          "amenity": "hospital",
+          "depth_m": 1.72
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 1.01
+        },
+        {
+          "name": "Amandoluwa Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.77
+        },
+        {
+          "name": "Mahindodaya Lab",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Montana Tution Classes",
+          "amenity": "school",
+          "depth_m": 0.48
+        },
+        {
+          "name": "Holy Rocery School",
+          "amenity": "school",
+          "depth_m": 0.48
+        },
+        {
+          "name": "Kalaeliya Primary School",
+          "amenity": "school",
+          "depth_m": 1.22
+        },
+        {
+          "name": "St.Xaviour School",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Sriwardana school POLPITIMUKALANA",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "ABC_1",
+          "amenity": "school",
+          "depth_m": 0.55
+        },
+        {
+          "name": "ABC_3",
+          "amenity": "school",
+          "depth_m": 0.55
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 1.54
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 1.52
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Arogya Gampaha",
+          "amenity": "hospital",
+          "depth_m": 0.71
+        },
+        {
+          "name": "St.Sebastian's Girls College",
+          "amenity": "school",
+          "depth_m": 2.54
+        },
+        {
+          "name": "Jaela Police Station",
+          "amenity": "police",
+          "depth_m": 3.27
+        },
+        {
+          "name": "Leesons Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.03
+        },
+        {
+          "name": "Dental Surgeon Private",
+          "amenity": "hospital",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Bemmulla Police Station",
+          "amenity": "police",
+          "depth_m": 2.02
+        },
+        {
+          "name": "Primary Medical Care Unit - Bemmulla",
+          "amenity": "hospital",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Jaela regional hospital",
+          "amenity": "hospital",
+          "depth_m": 1.83
+        },
+        {
+          "name": "Sri Bhodi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "St.Peters College",
+          "amenity": "school",
+          "depth_m": 1.31
+        },
+        {
+          "name": "Royal Institute",
+          "amenity": "school",
+          "depth_m": 0.7
+        },
+        {
+          "name": "Susipone higher education center",
+          "amenity": "school",
+          "depth_m": 3.04
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.01
+        },
+        {
+          "name": "Bemmulla Ayurveda Medical Center",
+          "amenity": "clinic",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Imbulgoda Rajasinghe Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.18
+        },
+        {
+          "name": "Gamapaha General Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.27
+        },
+        {
+          "name": "Gampaha Police Station",
+          "amenity": "police",
+          "depth_m": 3.28
+        },
+        {
+          "name": "Sri Chandrajothi Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.91
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.18
+        },
+        {
+          "name": "Sumedha International School",
+          "amenity": "school",
+          "depth_m": 2.64
+        },
+        {
+          "name": "Sri Bodhi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.21
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 1.4
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 2.02
+        },
+        {
+          "name": "Step on Pre-School",
+          "amenity": "school",
+          "depth_m": 3.42
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.75
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 3.92
+        },
+        {
+          "name": "Pahalasomarathana Viharaya",
+          "amenity": "school",
+          "depth_m": 2.33
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 3.67
+        },
+        {
+          "name": "Siyapatha",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Minco International College",
+          "amenity": "school",
+          "depth_m": 1.59
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Mawsayanaya",
+          "amenity": "clinic",
+          "depth_m": 2.64
+        },
+        {
+          "name": "Sri Bodhi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 0.9
+        },
+        {
+          "name": "Animal Hospital",
+          "amenity": "clinic",
+          "depth_m": 2.98
+        },
+        {
+          "name": "Mother and Child clinic",
+          "amenity": "clinic",
+          "depth_m": 0.4
+        },
+        {
+          "name": "Ruwanara Ayurwedic Medical Center",
+          "amenity": "hospital",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.84
+        },
+        {
+          "name": "Green Paradise Montessori",
+          "amenity": "school",
+          "depth_m": 0.75
+        },
+        {
+          "name": "Jinaraja primary school",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Sussex Collage",
+          "amenity": "school",
+          "depth_m": 3.42
+        },
+        {
+          "name": "Sussex Sport Complex",
+          "amenity": "school",
+          "depth_m": 2.7
+        },
+        {
+          "name": "Sussex college",
+          "amenity": "school",
+          "depth_m": 2.7
+        },
+        {
+          "name": "School Laborotary",
+          "amenity": "school",
+          "depth_m": 1.87
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.48
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.87
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 0.25
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.16
+        },
+        {
+          "name": "kids are schools",
+          "amenity": "school",
+          "depth_m": 3.49
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.32
+        },
+        {
+          "name": "Rediant Way Eye Hospital",
+          "amenity": "clinic",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.9
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 2.06
+        },
+        {
+          "name": "Sussex college",
+          "amenity": "school",
+          "depth_m": 3.7
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 1.86
+        },
+        {
+          "name": "Gothami Junior School Gampaha",
+          "amenity": "school",
+          "depth_m": 3.47
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.57
+        },
+        {
+          "name": "Sussex Collage",
+          "amenity": "school",
+          "depth_m": 3.7
+        },
+        {
+          "name": "Weliweriya Police station",
+          "amenity": "police",
+          "depth_m": 2.4
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.79
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 1.67
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 1.46
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.04
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Vidyarawindra Pre School",
+          "amenity": "school",
+          "depth_m": 2.72
+        },
+        {
+          "name": "Suwasarana Aurvedic Medical Center",
+          "amenity": "clinic",
+          "depth_m": 0.71
+        },
+        {
+          "name": "Youth Corps",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Purnodhaya pre school",
+          "amenity": "school",
+          "depth_m": 1.77
+        },
+        {
+          "name": "St Mical Pre School",
+          "amenity": "school",
+          "depth_m": 2.28
+        },
+        {
+          "name": "Sri Swarnapali M.V",
+          "amenity": "school",
+          "depth_m": 0.71
+        },
+        {
+          "name": "Vichithra Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.3
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Family Clinic",
+          "amenity": "clinic",
+          "depth_m": 3.88
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.7
+        },
+        {
+          "name": "Pre School",
+          "amenity": "school",
+          "depth_m": 0.63
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.36
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.46
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.14
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 2.17
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.96
+        },
+        {
+          "name": "Mid Wife Office",
+          "amenity": "clinic",
+          "depth_m": 1.36
+        },
+        {
+          "name": "urban council pre school",
+          "amenity": "school",
+          "depth_m": 1.62
+        },
+        {
+          "name": "Pre School",
+          "amenity": "school",
+          "depth_m": 2.42
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "St. xavior maha viduhala",
+          "amenity": "school",
+          "depth_m": 3.26
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Xavior viduhala",
+          "amenity": "school",
+          "depth_m": 0.88
+        },
+        {
+          "name": "Xavior viduhala",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "St. xavior maha viduhala",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.79
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.08
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.62
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.22
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "hospital building",
+          "amenity": "clinic",
+          "depth_m": 0.46
+        },
+        {
+          "name": "Pandukabaya primary school",
+          "amenity": "school",
+          "depth_m": 3.5
+        },
+        {
+          "name": "Medical Clinic",
+          "amenity": "clinic",
+          "depth_m": 1.92
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Seelarathna Kanistha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Nimalamariya Girls Primary School",
+          "amenity": "school",
+          "depth_m": 2.93
+        },
+        {
+          "name": "Nimalamariya Girls Primary School",
+          "amenity": "school",
+          "depth_m": 2.03
+        },
+        {
+          "name": "Kotugoda",
+          "amenity": "nan",
+          "depth_m": 2.79
+        },
+        {
+          "name": "Sri Jothi Rathana Pre School",
+          "amenity": "school",
+          "depth_m": 1.11
+        },
+        {
+          "name": "WP/NC/Maries Immaculate Convant",
+          "amenity": "school",
+          "depth_m": 1.75
+        },
+        {
+          "name": "water pump house",
+          "amenity": "hospital",
+          "depth_m": 3.72
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 3.01
+        },
+        {
+          "name": "Amandoluwa Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.77
+        },
+        {
+          "name": "Mahindodaya Lab",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Montana Tution Classes",
+          "amenity": "school",
+          "depth_m": 2.48
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.56
+        },
+        {
+          "name": "Holy Rocery School",
+          "amenity": "school",
+          "depth_m": 2.48
+        },
+        {
+          "name": "Kalaeliya Primary School",
+          "amenity": "school",
+          "depth_m": 3.22
+        },
+        {
+          "name": "St.Xaviour School",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Sriwardana school POLPITIMUKALANA",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "ABC_1",
+          "amenity": "school",
+          "depth_m": 2.55
+        },
+        {
+          "name": "ABC_3",
+          "amenity": "school",
+          "depth_m": 2.55
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 3.54
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 3.52
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.41
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Arogya Gampaha",
+          "amenity": "hospital",
+          "depth_m": 2.71
+        },
+        {
+          "name": "Kandana Police Station ",
+          "amenity": "police",
+          "depth_m": 0.91
+        },
+        {
+          "name": "St.Sebastian's Girls College",
+          "amenity": "school",
+          "depth_m": 4.54
+        },
+        {
+          "name": "Jaela Police Station",
+          "amenity": "police",
+          "depth_m": 5.27
+        },
+        {
+          "name": "Leesons Hospital",
+          "amenity": "hospital",
+          "depth_m": 3.03
+        },
+        {
+          "name": "Dental Surgeon Private",
+          "amenity": "hospital",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Bemmulla Police Station",
+          "amenity": "police",
+          "depth_m": 4.02
+        },
+        {
+          "name": "Primary Medical Care Unit - Bemmulla",
+          "amenity": "hospital",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Sri Sumangala Primary School",
+          "amenity": "school",
+          "depth_m": 0.85
+        },
+        {
+          "name": "Jaela regional hospital",
+          "amenity": "hospital",
+          "depth_m": 3.83
+        },
+        {
+          "name": "Bandarawatta Parakkrama Maha Vidyalaya -Bandarawaththa",
+          "amenity": "school",
+          "depth_m": 0.37
+        },
+        {
+          "name": "Sri Bhodi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Thakshila College",
+          "amenity": "school",
+          "depth_m": 2.05
+        },
+        {
+          "name": "St.Peters College",
+          "amenity": "school",
+          "depth_m": 3.31
+        },
+        {
+          "name": "Raddolugama Primary School",
+          "amenity": "school",
+          "depth_m": 1.8
+        },
+        {
+          "name": "Royal Institute",
+          "amenity": "school",
+          "depth_m": 2.7
+        },
+        {
+          "name": "Susipone higher education center",
+          "amenity": "school",
+          "depth_m": 5.04
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Police staion - Yakkala",
+          "amenity": "police",
+          "depth_m": 1.11
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.01
+        },
+        {
+          "name": "Paghghawasa college",
+          "amenity": "school",
+          "depth_m": 1.25
+        },
+        {
+          "name": "Bemmulla Ayurveda Medical Center",
+          "amenity": "clinic",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Imbulgoda Rajasinghe Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.18
+        },
+        {
+          "name": "Gamapaha General Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.27
+        },
+        {
+          "name": "Bandaranayake College",
+          "amenity": "school",
+          "depth_m": 2.06
+        },
+        {
+          "name": "Gampaha Police Station",
+          "amenity": "police",
+          "depth_m": 5.28
+        },
+        {
+          "name": "Sri Chandrajothi Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.91
+        },
+        {
+          "name": "Madduma Bandara Junior School",
+          "amenity": "school",
+          "depth_m": 2.06
+        },
+        {
+          "name": "Rathnawalee Balika Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.62
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.55
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.44
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.18
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.9
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.9
+        },
+        {
+          "name": "Sumedha International School",
+          "amenity": "school",
+          "depth_m": 4.64
+        },
+        {
+          "name": "Sri Bodhi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.21
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 3.4
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.24
+        },
+        {
+          "name": "Nawaloka Laboratory",
+          "amenity": "clinic",
+          "depth_m": 1.3
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.75
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 4.02
+        },
+        {
+          "name": "Step on Pre-School",
+          "amenity": "school",
+          "depth_m": 5.42
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.09
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.09
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.75
+        },
+        {
+          "name": "Fire Brigade Gampaha",
+          "amenity": "fire_station",
+          "depth_m": 2.12
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.73
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 0.39
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.16
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 5.92
+        },
+        {
+          "name": "Pahalasomarathana Viharaya",
+          "amenity": "school",
+          "depth_m": 4.33
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 5.67
+        },
+        {
+          "name": "Siyapatha",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Minco International College",
+          "amenity": "school",
+          "depth_m": 3.59
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Mawsayanaya",
+          "amenity": "clinic",
+          "depth_m": 4.64
+        },
+        {
+          "name": "Sri Bodhi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 1.66
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 2.9
+        },
+        {
+          "name": "Animal Hospital",
+          "amenity": "clinic",
+          "depth_m": 4.98
+        },
+        {
+          "name": "Mother and Child clinic",
+          "amenity": "clinic",
+          "depth_m": 2.4
+        },
+        {
+          "name": "Ruwanara Ayurwedic Medical Center",
+          "amenity": "hospital",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.84
+        },
+        {
+          "name": "Green Paradise Montessori",
+          "amenity": "school",
+          "depth_m": 2.75
+        },
+        {
+          "name": "Jinaraja primary school",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Sussex Collage",
+          "amenity": "school",
+          "depth_m": 5.42
+        },
+        {
+          "name": "Sussex Sport Complex",
+          "amenity": "school",
+          "depth_m": 4.7
+        },
+        {
+          "name": "Sussex college",
+          "amenity": "school",
+          "depth_m": 4.7
+        },
+        {
+          "name": "School Laborotary",
+          "amenity": "school",
+          "depth_m": 3.87
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.48
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.87
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.24
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 2.25
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.16
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.55
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.55
+        },
+        {
+          "name": "Mother and Child Clinic Kossinna",
+          "amenity": "clinic",
+          "depth_m": 1.61
+        },
+        {
+          "name": "Raddolugama Police Station",
+          "amenity": "police",
+          "depth_m": 1.26
+        },
+        {
+          "name": "kids are schools",
+          "amenity": "school",
+          "depth_m": 5.49
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Wewala primary school",
+          "amenity": "school",
+          "depth_m": 1.14
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.66
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.32
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.66
+        },
+        {
+          "name": "Rediant Way Eye Hospital",
+          "amenity": "clinic",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.9
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 4.06
+        },
+        {
+          "name": "Sussex college",
+          "amenity": "school",
+          "depth_m": 5.7
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.14
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 3.86
+        },
+        {
+          "name": "Gothami Junior School Gampaha",
+          "amenity": "school",
+          "depth_m": 5.47
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.57
+        },
+        {
+          "name": "Sussex Collage",
+          "amenity": "school",
+          "depth_m": 5.7
+        },
+        {
+          "name": "Weliweriya Police station",
+          "amenity": "police",
+          "depth_m": 4.4
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.79
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 3.67
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 3.46
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.04
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.7
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Vidyarawindra Pre School",
+          "amenity": "school",
+          "depth_m": 4.72
+        },
+        {
+          "name": "Suwasarana Aurvedic Medical Center",
+          "amenity": "clinic",
+          "depth_m": 2.71
+        },
+        {
+          "name": "Youth Corps",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Purnodhaya pre school",
+          "amenity": "school",
+          "depth_m": 3.77
+        },
+        {
+          "name": "St Mical Pre School",
+          "amenity": "school",
+          "depth_m": 4.28
+        },
+        {
+          "name": "Sri Swarnapali M.V",
+          "amenity": "school",
+          "depth_m": 2.71
+        },
+        {
+          "name": "Vichithra Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.3
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Family Clinic",
+          "amenity": "clinic",
+          "depth_m": 5.88
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.7
+        },
+        {
+          "name": "Pre School",
+          "amenity": "school",
+          "depth_m": 2.63
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 5.36
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.46
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 5.14
+        },
+        {
+          "name": "Kotugoda Romanu Katolika Primary School",
+          "amenity": "school",
+          "depth_m": 1.11
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 4.17
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.96
+        },
+        {
+          "name": "Mid Wife Office",
+          "amenity": "clinic",
+          "depth_m": 3.36
+        },
+        {
+          "name": "urban council pre school",
+          "amenity": "school",
+          "depth_m": 3.62
+        },
+        {
+          "name": "Pre School",
+          "amenity": "school",
+          "depth_m": 4.42
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "St. xavior maha viduhala",
+          "amenity": "school",
+          "depth_m": 5.26
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Xavior viduhala",
+          "amenity": "school",
+          "depth_m": 2.88
+        },
+        {
+          "name": "Xavior viduhala",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.66
+        },
+        {
+          "name": "St. xavior maha viduhala",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.79
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 5.08
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 5.62
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 5.22
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "hospital building",
+          "amenity": "clinic",
+          "depth_m": 2.46
+        },
+        {
+          "name": "Pandukabaya primary school",
+          "amenity": "school",
+          "depth_m": 5.5
+        },
+        {
+          "name": "Medical Clinic",
+          "amenity": "clinic",
+          "depth_m": 3.92
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.05
+        },
+        {
+          "name": "Mabima Vidyakara k.V",
+          "amenity": "school",
+          "depth_m": 0.18
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 1.11
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Seelarathna Kanistha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Nimalamariya Girls Primary School",
+          "amenity": "school",
+          "depth_m": 4.93
+        },
+        {
+          "name": "Nimalamariya Girls Primary School",
+          "amenity": "school",
+          "depth_m": 4.03
+        },
+        {
+          "name": "Kotugoda",
+          "amenity": "nan",
+          "depth_m": 4.79
+        },
+        {
+          "name": "Kotgoda Romanu Catholika Primary School",
+          "amenity": "school",
+          "depth_m": 1.27
+        },
+        {
+          "name": "Sri Jothi Rathana Pre School",
+          "amenity": "school",
+          "depth_m": 3.11
+        },
+        {
+          "name": "WP/NC/Maries Immaculate Convant",
+          "amenity": "school",
+          "depth_m": 3.75
+        },
+        {
+          "name": "water pump house",
+          "amenity": "hospital",
+          "depth_m": 5.72
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 5.01
+        },
+        {
+          "name": "Amandoluwa Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.77
+        },
+        {
+          "name": "Mahindodaya Lab",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Bandarawaththa Shantha Mariya School",
+          "amenity": "school",
+          "depth_m": 0.36
+        },
+        {
+          "name": "Montana Tution Classes",
+          "amenity": "school",
+          "depth_m": 4.48
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.56
+        },
+        {
+          "name": "Holy Rocery School",
+          "amenity": "school",
+          "depth_m": 4.48
+        },
+        {
+          "name": "Kalaeliya Primary School",
+          "amenity": "school",
+          "depth_m": 5.22
+        },
+        {
+          "name": "St.Xaviour School",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Wewala Primary School",
+          "amenity": "school",
+          "depth_m": 1.66
+        },
+        {
+          "name": "Minu/Asgiriya Mix School",
+          "amenity": "school",
+          "depth_m": 0.94
+        },
+        {
+          "name": "Asgiriya Primary School",
+          "amenity": "school",
+          "depth_m": 1.23
+        },
+        {
+          "name": "Sriwardana school POLPITIMUKALANA",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "ABC_1",
+          "amenity": "school",
+          "depth_m": 4.55
+        },
+        {
+          "name": "ABC_3",
+          "amenity": "school",
+          "depth_m": 4.55
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 1.03
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.01
+        },
+        {
+          "name": "Lessons Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.99
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 5.54
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 5.52
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.41
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0667,
+    "calibrated_threshold": 0.675,
+    "random_forest_roc_auc": 0.9708,
+    "gradient_boosting_roc_auc": 0.971,
+    "ensemble_roc_auc": 0.9724,
+    "ensemble_pr_auc": 0.7068,
+    "ensemble_f1_score": 0.6952,
+    "ensemble_precision": 0.6202,
+    "ensemble_recall": 0.7909,
+    "feature_importances": {
+      "hand_m": 0.2618,
+      "scs_cn": 0.1793,
+      "worldcover_lulc": 0.172,
+      "dem_conditioned": 0.1183,
+      "slope_deg": 0.0726,
+      "twi": 0.0415,
+      "s2_ndwi": 0.0397,
+      "drainage_density": 0.035,
+      "s2_ndvi": 0.0306,
+      "dist_to_river_m": 0.016,
+      "spi": 0.0124,
+      "gpm_imerg_extreme_mm": 0.0111,
+      "flow_accum": 0.0096
+    }
+  },
+  "exported_at_utc": "2026-12-29T09:57:51.693360+00:00"
+}

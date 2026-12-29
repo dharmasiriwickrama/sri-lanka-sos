@@ -34,6 +34,10 @@ data/static/sri_lanka_gn_14043.gpkg
 # - data/processed/models/landslide_models.joblib (1.27 MB)
 # - data/processed/models/model_metrics.json
 
+# Flood modeling pipeline heavy rasters & local HTML/PNG outputs (only backend/data/basins/ is committed)
+flood_pipeline/data/
+flood_pipeline/outputs/artifacts/
+
 # OS / Editor
 .DS_Store
 Thumbs.db

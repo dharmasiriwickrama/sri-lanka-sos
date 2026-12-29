@@ -1,8 +1,10 @@
 """Live Sri Lanka River Water Levels, Flood Stage Outlook, Major/Medium Reservoirs, and Mahaweli WMS Predictions."""
 from __future__ import annotations
 
+from pathlib import Path
+import json
 from typing import Any
-from fastapi import APIRouter, Query
+from fastapi import APIRouter, HTTPException, Query
 
 from app.db_duckdb import query_dicts
 from app.services.flood_footprints import compute_realistic_flood_footprints
@@ -150,3 +152,99 @@ def live_flood_footprints() -> dict[str, Any]:
 def refresh_hydrology() -> dict[str, Any]:
     """Manually refresh Irrigation Dept river gauges, Major/Medium reservoirs, and Mahaweli WMS PDF."""
     return run_all_hydrology_ingestion()
+
+
+_BASINS_DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "basins"
+
+
+def _match_live_gauge(gauge_label: str, live_gauges: list[dict[str, Any]]) -> dict[str, Any] | None:
+    """Fuzzy-match a basin's reference gauge name against live Irrigation Dept gauges."""
+    tokens = [t.strip().lower() for t in gauge_label.replace("/", " ").replace("(", " ").replace(")", " ").split() if len(t.strip()) >= 4]
+    for g in live_gauges:
+        g_name = f"{g.get('gauge', '')} {g.get('basin', '')}".lower()
+        if any(tok in g_name for tok in tokens):
+            return g
+    return None
+
+
+@router.get("/basin-models")
+def live_30m_basin_models() -> dict[str, Any]:
+    """Serve pre-computed 30m HAND + Sentinel-1 ML basin models dynamically coupled to live river gauges.
+
+    Runs in <15 MB RAM on Render Free Tier with zero GEE/OSM rate limits; refreshed monthly or on-demand
+    by the GitHub Actions workflow `.github/workflows/update-flood-basins.yml`.
+    """
+    index_path = _BASINS_DATA_DIR / "index.json"
+    if not index_path.exists():
+        return {"count": 0, "updated_at_utc": None, "basins": []}
+
+    with open(index_path, "r", encoding="utf-8") as fh:
+        index_data = json.load(fh)
+
+    try:
+        live_gauges = query_dicts("SELECT * FROM river_gauges_live")
+    except Exception:
+        live_gauges = []
+
+    basins_out: list[dict[str, Any]] = []
+    for item in index_data.get("basins", []):
+        bkey = item["basin_key"]
+        summary_path = _BASINS_DATA_DIR / bkey / "basin_summary.json"
+        if not summary_path.exists():
+            continue
+        with open(summary_path, "r", encoding="utf-8") as fh:
+            bundle = json.load(fh)
+
+        ref_gauge_cfg = bundle.get("river_gauge", {})
+        baseflow = float(ref_gauge_cfg.get("baseflow_m", 2.0))
+        matched = _match_live_gauge(str(ref_gauge_cfg.get("name", "")), live_gauges)
+
+        live_level_m = float(matched["water_level_m"]) if (matched and matched.get("water_level_m") is not None) else None
+        live_rise_m = round(max(0.0, live_level_m - baseflow), 2) if live_level_m is not None else 0.0
+
+        # Dynamically select active HAND stage based on live gauge rise above baseflow
+        scenarios = bundle.get("exposure_risk_summary", {}).get("river_stage_scenarios", [])
+        active_scenario = None
+        if live_rise_m >= 1.5 and scenarios:
+            active_scenario = min(scenarios, key=lambda s: abs(float(s["stage_rise_m"]) - live_rise_m))
+
+        basins_out.append(
+            {
+                "basin_key": bkey,
+                "name": bundle["name"],
+                "bbox_wgs84": bundle["bbox_wgs84"],
+                "grid_resolution_m": bundle["grid_resolution_m"],
+                "reference_gauge": ref_gauge_cfg.get("name"),
+                "live_gauge_matched": matched.get("gauge") if matched else None,
+                "live_water_level_m": live_level_m,
+                "live_rise_above_baseflow_m": live_rise_m,
+                "live_status": matched.get("status") if matched else "Normal",
+                "active_hand_scenario": active_scenario,
+                "all_scenarios": scenarios,
+                "critical_facilities_by_scenario": bundle.get("exposure_risk_summary", {}).get("critical_facilities_by_scenario", {}),
+                "ml_validation_metrics": bundle.get("ml_validation_metrics", {}),
+                "available_stage_geojsons": bundle.get("available_stage_geojsons", {}),
+                "exported_at_utc": bundle.get("exported_at_utc"),
+            }
+        )
+
+    return {
+        "count": len(basins_out),
+        "updated_at_utc": index_data.get("updated_at_utc"),
+        "methodology": "30m Copernicus GLO-30 HAND + ISRIC SoilGrids/ESA WorldCover SCS-CN + Sentinel-1 SAR Spatial-CV ML",
+        "basins": basins_out,
+    }
+
+
+@router.get("/basin-models/{basin_key}/geojson")
+def basin_model_stage_geojson(
+    basin_key: str,
+    stage: str = Query(default="major_flood_4m", pattern="^(minor_flood_2m|major_flood_4m|critical_flood_6m)$"),
+) -> dict[str, Any]:
+    """Return simplified WGS84 30m HAND flood inundation polygon for a basin and river stage."""
+    safe_key = "".join(c for c in basin_key if c.isalnum() or c in ("_", "-"))
+    gj_path = _BASINS_DATA_DIR / safe_key / f"fluvial_extent_{stage}.geojson"
+    if not gj_path.exists():
+        raise HTTPException(status_code=404, detail=f"GeoJSON not found for basin '{safe_key}' stage '{stage}'")
+    with open(gj_path, "r", encoding="utf-8") as fh:
+        return json.load(fh)

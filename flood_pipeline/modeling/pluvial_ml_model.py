@@ -1,0 +1,300 @@
+"""Urban Flash Flood Susceptibility ML Model & Compound Flood Hazard Fusion.
+
+Trains a Random Forest + Gradient Boosting ensemble on terrain, hydrology, SCS Curve Number,
+GPM extreme rainfall, ESA WorldCover, and Sentinel-2 NDVI/NDWI features, validated with
+spatial block cross-validation against historical Sentinel-1 SAR flood masks.
+"""
+from __future__ import annotations
+
+import json
+import logging
+from pathlib import Path
+from typing import Any
+
+import joblib
+import numpy as np
+import rasterio
+from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
+from sklearn.metrics import average_precision_score, f1_score, precision_score, recall_score, roc_auc_score
+from sklearn.model_selection import GroupKFold
+
+from preprocessing.terrain_hydro import write_geotiff
+
+logger = logging.getLogger("flood_pipeline.modeling.pluvial_ml")
+
+FEATURE_LAYERS = [
+    "dem_conditioned",
+    "slope_deg",
+    "twi",
+    "spi",
+    "flow_accum",
+    "drainage_density",
+    "dist_to_river_m",
+    "hand_m",
+    "scs_cn",
+    "gpm_imerg_extreme_mm",
+    "worldcover_lulc",
+    "s2_ndvi",
+    "s2_ndwi",
+]
+
+
+def _make_spatial_blocks(rows: int, cols: int, n_blocks_y: int = 3, n_blocks_x: int = 3) -> np.ndarray:
+    """Assign each pixel to a spatially contiguous block ID for leak-free spatial CV."""
+    r_idx = np.minimum((np.arange(rows) * n_blocks_y) // rows, n_blocks_y - 1)
+    c_idx = np.minimum((np.arange(cols) * n_blocks_x) // cols, n_blocks_x - 1)
+    return (r_idx[:, None] * n_blocks_x + c_idx[None, :]).astype(np.int32)
+
+
+def run_pluvial_and_compound_model(cfg: dict[str, Any]) -> dict[str, Any]:
+    """Train & spatially validate pluvial ML ensemble and fuse with fluvial HAND depth."""
+    proc_dir: Path = cfg["processed_dir"]
+    out_dir: Path = cfg["outputs_dir"]
+    seed = int(cfg["modeling"]["random_seed"])
+    n_folds = int(cfg["modeling"]["spatial_cv_folds"])
+
+    # Load feature stack (always verify alignment to reference shape)
+    stack_list: list[np.ndarray] = []
+    available_features: list[str] = []
+    ref_profile: dict[str, Any] | None = None
+    ref_shape: tuple[int, int] | None = None
+
+    for feat in FEATURE_LAYERS:
+        p = proc_dir / f"{feat}.tif"
+        if not p.exists():
+            logger.warning("Feature raster missing (skipping): %s", p)
+            continue
+        with rasterio.open(p) as src:
+            arr = src.read(1).astype(np.float32)
+            if ref_profile is None:
+                ref_profile = src.profile.copy()
+                ref_shape = arr.shape
+            elif arr.shape != ref_shape:
+                logger.warning("Feature %s has shape %s != %s (skipping stale raster).", feat, arr.shape, ref_shape)
+                continue
+            nodata = src.nodata
+            if nodata is not None:
+                arr = np.where(arr == nodata, np.nan, arr)
+            if feat == "flow_accum":
+                arr = np.log1p(np.maximum(arr, 0.0))
+            stack_list.append(arr)
+            available_features.append(feat)
+
+    if not stack_list or ref_profile is None:
+        raise RuntimeError("No feature rasters found in processed_dir. Run preprocessing first.")
+
+    rows, cols = stack_list[0].shape
+    X_full = np.stack(stack_list, axis=-1).reshape(-1, len(available_features))
+
+    # Load Sentinel-1 historical flood target mask (with graceful physics fallback if unavailable/empty)
+    target_path = proc_dir / "s1_historical_flood_mask.tif"
+    use_physics_fallback = not target_path.exists()
+    y_full = None
+    if not use_physics_fallback:
+        with rasterio.open(target_path) as src:
+            y_grid = src.read(1)
+        if y_grid.shape != (rows, cols):
+            use_physics_fallback = True
+        else:
+            y_full = y_grid.ravel()
+            valid_mask = np.all(np.isfinite(X_full), axis=1) & np.isin(y_full, [0, 1])
+            if int(np.sum(y_full[valid_mask] == 1)) < 50:
+                use_physics_fallback = True
+
+    if use_physics_fallback:
+        logger.warning(
+            "Sentinel-1 historical flood mask unavailable or has <50 flood pixels in %s. "
+            "Computing physics-based pluvial susceptibility (HAND + TWI + SCS-CN + Slope + GPM).",
+            proc_dir,
+        )
+        feat_map = {name: stack_list[i] for i, name in enumerate(available_features)}
+        hand_arr = np.nan_to_num(feat_map.get("hand_m", np.full((rows, cols), 10.0)), nan=10.0)
+        twi_arr = np.nan_to_num(feat_map.get("twi", np.full((rows, cols), 6.0)), nan=6.0)
+        cn_arr = np.nan_to_num(feat_map.get("scs_cn", np.full((rows, cols), 75.0)), nan=75.0)
+        slope_arr = np.nan_to_num(feat_map.get("slope_deg", np.full((rows, cols), 3.0)), nan=3.0)
+
+        s_hand = np.exp(-np.maximum(hand_arr, 0.0) / 4.5)
+        s_twi = np.clip((twi_arr - 5.0) / 10.0, 0.0, 1.0)
+        s_cn = np.clip((cn_arr - 55.0) / 40.0, 0.0, 1.0)
+        s_flat = np.exp(-np.maximum(slope_arr, 0.0) / 6.0)
+        pluvial_prob = np.clip(0.40 * s_hand + 0.25 * s_cn + 0.20 * s_twi + 0.15 * s_flat, 0.0, 1.0).astype(np.float32)
+
+        metrics = {
+            "validation_strategy": "physics_fallback_no_s1_mask",
+            "training_pixels": 0,
+            "positive_flood_fraction": 0.0,
+            "ensemble_roc_auc": None,
+            "ensemble_f1_score": None,
+            "feature_importances": {
+                "hand_m": 0.40,
+                "scs_cn": 0.25,
+                "twi": 0.20,
+                "slope_deg": 0.15,
+            },
+        }
+        model_bundle_path = proc_dir / "pluvial_ml_ensemble.joblib"
+    else:
+        assert y_full is not None
+        valid_mask = np.all(np.isfinite(X_full), axis=1) & np.isin(y_full, [0, 1])
+        blocks_full = _make_spatial_blocks(rows, cols, n_blocks_y=3, n_blocks_x=3).ravel()
+
+        X_valid = X_full[valid_mask]
+        y_valid = y_full[valid_mask].astype(np.int32)
+        g_valid = blocks_full[valid_mask]
+
+        # Cap training sample size for fast, balanced training on large basins
+        rng = np.random.default_rng(seed)
+        max_samples = 20000
+        if X_valid.shape[0] > max_samples:
+            idx = rng.choice(X_valid.shape[0], size=max_samples, replace=False)
+            X_train, y_train, g_train = X_valid[idx], y_valid[idx], g_valid[idx]
+        else:
+            X_train, y_train, g_train = X_valid, y_valid, g_valid
+
+        # Spatial Block Cross-Validation (GroupKFold)
+        unique_groups = np.unique(g_train)
+        actual_folds = max(2, min(n_folds, len(unique_groups)))
+        gkf = GroupKFold(n_splits=actual_folds)
+
+        oof_rf = np.zeros(len(y_train), dtype=np.float32)
+        oof_gb = np.zeros(len(y_train), dtype=np.float32)
+
+        for tr_idx, va_idx in gkf.split(X_train, y_train, groups=g_train):
+            rf_cv = RandomForestClassifier(
+                n_estimators=120,
+                max_depth=12,
+                min_samples_leaf=5,
+                class_weight="balanced",
+                random_state=seed,
+                n_jobs=-1,
+            )
+            gb_cv = HistGradientBoostingClassifier(
+                max_iter=120,
+                max_depth=6,
+                learning_rate=0.08,
+                class_weight="balanced",
+                random_state=seed,
+            )
+            rf_cv.fit(X_train[tr_idx], y_train[tr_idx])
+            gb_cv.fit(X_train[tr_idx], y_train[tr_idx])
+            oof_rf[va_idx] = rf_cv.predict_proba(X_train[va_idx])[:, 1]
+            oof_gb[va_idx] = gb_cv.predict_proba(X_train[va_idx])[:, 1]
+
+        oof_ens = 0.5 * oof_rf + 0.5 * oof_gb
+        best_thresh, best_f1 = 0.5, 0.0
+        for thr in np.linspace(0.30, 0.75, 19):
+            f1_val = float(f1_score(y_train, (oof_ens >= thr).astype(np.int32), zero_division=0))
+            if f1_val > best_f1:
+                best_f1, best_thresh = f1_val, float(thr)
+        pred_bin = (oof_ens >= best_thresh).astype(np.int32)
+
+        metrics = {
+            "validation_strategy": f"{actual_folds}-fold Spatial Block GroupKFold",
+            "training_pixels": int(len(y_train)),
+            "positive_flood_fraction": round(float(np.mean(y_train)), 4),
+            "calibrated_threshold": round(best_thresh, 3),
+            "random_forest_roc_auc": round(float(roc_auc_score(y_train, oof_rf)), 4),
+            "gradient_boosting_roc_auc": round(float(roc_auc_score(y_train, oof_gb)), 4),
+            "ensemble_roc_auc": round(float(roc_auc_score(y_train, oof_ens)), 4),
+            "ensemble_pr_auc": round(float(average_precision_score(y_train, oof_ens)), 4),
+            "ensemble_f1_score": round(float(f1_score(y_train, pred_bin, zero_division=0)), 4),
+            "ensemble_precision": round(float(precision_score(y_train, pred_bin, zero_division=0)), 4),
+            "ensemble_recall": round(float(recall_score(y_train, pred_bin, zero_division=0)), 4),
+        }
+
+        rf_final = RandomForestClassifier(
+            n_estimators=160,
+            max_depth=12,
+            min_samples_leaf=5,
+            class_weight="balanced",
+            random_state=seed,
+            n_jobs=-1,
+        )
+        gb_final = HistGradientBoostingClassifier(
+            max_iter=150,
+            max_depth=6,
+            learning_rate=0.08,
+            class_weight="balanced",
+            random_state=seed,
+        )
+        rf_final.fit(X_train, y_train)
+        gb_final.fit(X_train, y_train)
+
+        metrics["feature_importances"] = {
+            feat: round(float(imp), 4)
+            for feat, imp in sorted(
+                zip(available_features, rf_final.feature_importances_),
+                key=lambda kv: kv[1],
+                reverse=True,
+            )
+        }
+
+        X_clean = np.nan_to_num(X_full, nan=0.0)
+        prob_rf = rf_final.predict_proba(X_clean)[:, 1]
+        prob_gb = gb_final.predict_proba(X_clean)[:, 1]
+        pluvial_prob = (0.5 * prob_rf + 0.5 * prob_gb).reshape(rows, cols).astype(np.float32)
+
+        model_bundle_path = proc_dir / "pluvial_ml_ensemble.joblib"
+        joblib.dump({"rf": rf_final, "gb": gb_final, "features": available_features}, model_bundle_path)
+
+    pluvial_path = write_geotiff(
+        proc_dir / "pluvial_susceptibility.tif",
+        pluvial_prob,
+        ref_profile,
+        nodata=-9999.0,
+        dtype="float32",
+    )
+
+    # Fuse Fluvial Depth (major_flood_4m normalized) + Pluvial ML Susceptibility -> Compound Hazard
+    fluvial_major_path = proc_dir / "fluvial_depth_major_flood_4m.tif"
+    if fluvial_major_path.exists():
+        with rasterio.open(fluvial_major_path) as src:
+            fluvial_depth = np.maximum(0.0, src.read(1).astype(np.float32))
+        fluvial_norm = np.clip(fluvial_depth / 4.0, 0.0, 1.0)
+    else:
+        fluvial_norm = np.zeros_like(pluvial_prob)
+
+    w_fluv = float(cfg["modeling"]["compound_weights"]["fluvial_depth_weight"])
+    w_pluv = float(cfg["modeling"]["compound_weights"]["pluvial_ml_weight"])
+    compound_score = np.clip(w_fluv * fluvial_norm + w_pluv * pluvial_prob, 0.0, 1.0).astype(np.float32)
+
+    # Classify Compound Flood Hazard: 1=Low (<0.25), 2=Moderate (0.25-0.50), 3=High (0.50-0.75), 4=Very High (>=0.75)
+    compound_class = np.ones((rows, cols), dtype=np.uint8)
+    compound_class[compound_score >= 0.25] = 2
+    compound_class[compound_score >= 0.50] = 3
+    compound_class[compound_score >= 0.75] = 4
+
+    compound_score_path = write_geotiff(
+        proc_dir / "compound_flood_hazard_score.tif",
+        compound_score,
+        ref_profile,
+        nodata=-9999.0,
+        dtype="float32",
+    )
+    compound_class_path = write_geotiff(
+        proc_dir / "compound_flood_hazard_class.tif",
+        compound_class,
+        ref_profile,
+        nodata=0,
+        dtype="uint8",
+    )
+
+    # Persist metrics
+    metrics_path = out_dir / "ml_validation_metrics.json"
+    with open(metrics_path, "w", encoding="utf-8") as fh:
+        json.dump(metrics, fh, indent=2)
+
+    logger.info(
+        "Pluvial modeling complete (strategy=%s, ROC-AUC=%s, F1=%s). Compound hazard classes generated.",
+        metrics["validation_strategy"],
+        metrics.get("ensemble_roc_auc"),
+        metrics.get("ensemble_f1_score"),
+    )
+    return {
+        "metrics": metrics,
+        "metrics_json": str(metrics_path),
+        "pluvial_susceptibility_raster": str(pluvial_path),
+        "compound_score_raster": str(compound_score_path),
+        "compound_class_raster": str(compound_class_path),
+        "model_bundle": str(model_bundle_path),
+    }

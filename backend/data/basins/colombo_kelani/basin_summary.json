@@ -1,0 +1,3998 @@
+{
+  "basin_key": "colombo_kelani",
+  "name": "Colombo / Kelani Ganga Lower Basin, Sri Lanka",
+  "bbox_wgs84": [
+    79.83,
+    6.86,
+    79.98,
+    6.98
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Nagalagam Street / Hanwella (Kelani Ganga)",
+    "baseflow_m": 1.2,
+    "scenarios_m": {
+      "minor_flood_2m": 2.0,
+      "major_flood_4m": 4.0,
+      "critical_flood_6m": 6.0
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Colombo / Kelani Ganga Lower Basin, Sri Lanka",
+    "river_gauge": "Nagalagam Street / Hanwella (Kelani Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 112.7304,
+        "population_exposed": 644052
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 27.3294,
+        "population_exposed": 192518
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 41.1849,
+        "population_exposed": 256032
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 40.6323,
+        "population_exposed": 42019
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 2.0,
+        "inundated_area_km2": 103.2579,
+        "population_exposed": 451292,
+        "buildings_flooded": 43074,
+        "estimated_damage_usd": 789805568.0,
+        "estimated_damage_lkr": 236941670400.0,
+        "roads_inundated_km": 1817.597,
+        "critical_facilities_exposed": 151
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 4.0,
+        "inundated_area_km2": 130.6503,
+        "population_exposed": 631508,
+        "buildings_flooded": 64236,
+        "estimated_damage_usd": 1562578688.0,
+        "estimated_damage_lkr": 468773606400.0,
+        "roads_inundated_km": 2647.287,
+        "critical_facilities_exposed": 272
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 6.0,
+        "inundated_area_km2": 151.4979,
+        "population_exposed": 764331,
+        "buildings_flooded": 80239,
+        "estimated_damage_usd": 2188415488.0,
+        "estimated_damage_lkr": 656524646400.0,
+        "roads_inundated_km": 3260.608,
+        "critical_facilities_exposed": 351
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "Asiri Surgical Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.79
+        },
+        {
+          "name": "Gateway College Colombo",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Divisional Hospital Thalangama",
+          "amenity": "hospital",
+          "depth_m": 1.23
+        },
+        {
+          "name": "Weluwana Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Seewali Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.98
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Welikada Police Station",
+          "amenity": "police",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Colombo General Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.2
+        },
+        {
+          "name": "Mahanama College",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "S W R D Bandaranayake School",
+          "amenity": "school",
+          "depth_m": 0.29
+        },
+        {
+          "name": "C.W.W Kannangara Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Rathnawali Balika Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.71
+        },
+        {
+          "name": "All Saints College",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Nalanda College",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Sulaiman",
+          "amenity": "hospital",
+          "depth_m": 1.66
+        },
+        {
+          "name": "St.Thomas Preparatory School",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Wycherley International School",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Dudley Senanayake College",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Dehiwala Medical Centre",
+          "amenity": "hospital",
+          "depth_m": 0.18
+        },
+        {
+          "name": "Lumbini Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.05
+        },
+        {
+          "name": "St. Anthony's Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Maligawatta Mahavidyalaya",
+          "amenity": "school",
+          "depth_m": 0.2
+        },
+        {
+          "name": "Sangamitta balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Stafford College",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Alhijra School",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Holy Family Convent Rajagiriya",
+          "amenity": "school",
+          "depth_m": 1.98
+        },
+        {
+          "name": "Vidyakeerthi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Sri Parakumbha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "ColHenry Olcat Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Gamini Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.18
+        },
+        {
+          "name": "Kiribathgoda Police Station",
+          "amenity": "police",
+          "depth_m": 1.76
+        },
+        {
+          "name": "Dr Hazari Clinic",
+          "amenity": "clinic",
+          "depth_m": 1.97
+        },
+        {
+          "name": "Accident Ward",
+          "amenity": "hospital",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Yashodhara Kanishta Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.55
+        },
+        {
+          "name": "Rotary Int. School",
+          "amenity": "school",
+          "depth_m": 1.81
+        },
+        {
+          "name": "Bishop's College",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Lindsay Girls College",
+          "amenity": "school",
+          "depth_m": 1.28
+        },
+        {
+          "name": "Belvoir Int. College",
+          "amenity": "school",
+          "depth_m": 1.65
+        },
+        {
+          "name": "Soma Devi Girls School",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Gurukula Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Vijaya Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.42
+        },
+        {
+          "name": "Darus Salam Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.84
+        },
+        {
+          "name": "Colombo Friend-in-Need Society",
+          "amenity": "hospital",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Borella Private Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.3
+        },
+        {
+          "name": "Gareway Int. School",
+          "amenity": "school",
+          "depth_m": 1.14
+        },
+        {
+          "name": "St Bridget Convent",
+          "amenity": "school",
+          "depth_m": 0.39
+        },
+        {
+          "name": "Sri Lanka Institute of Development Administration",
+          "amenity": "school",
+          "depth_m": 0.7
+        },
+        {
+          "name": "Isipathana College",
+          "amenity": "school",
+          "depth_m": 1.78
+        },
+        {
+          "name": "Subhodhi Junior School",
+          "amenity": "school",
+          "depth_m": 1.38
+        },
+        {
+          "name": "Police Station",
+          "amenity": "police",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Sri Sangaraja Central College",
+          "amenity": "school",
+          "depth_m": 1.42
+        },
+        {
+          "name": "Al-Hidaya Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Jaya Road Electric Substation",
+          "amenity": "nan",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Agamethi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.41
+        },
+        {
+          "name": "Ai-Hijra Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.63
+        },
+        {
+          "name": "Al- Ameen Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.78
+        },
+        {
+          "name": "Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.87
+        },
+        {
+          "name": "Bandaranaike Junior School",
+          "amenity": "school",
+          "depth_m": 0.29
+        },
+        {
+          "name": "Buddhist Ladies College",
+          "amenity": "school",
+          "depth_m": 0.78
+        },
+        {
+          "name": "C.W.W. Kannangara Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.44
+        },
+        {
+          "name": "Claremont Hotel School",
+          "amenity": "school",
+          "depth_m": 1.92
+        },
+        {
+          "name": "Etul Kotte Primary School",
+          "amenity": "school",
+          "depth_m": 0.23
+        },
+        {
+          "name": "Jinaraja Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.45
+        },
+        {
+          "name": "Kotahena Govt. Tamil School",
+          "amenity": "school",
+          "depth_m": 0.19
+        },
+        {
+          "name": "Lindsay Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.69
+        },
+        {
+          "name": "Methodist College",
+          "amenity": "school",
+          "depth_m": 0.68
+        },
+        {
+          "name": "Muslim Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.78
+        },
+        {
+          "name": "Padhanaghara Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.6
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "School Ground of Roman Catholic Tamil Mixed Vidyalayam, Rajagiriya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "St. Joseph's College",
+          "amenity": "school",
+          "depth_m": 0.99
+        },
+        {
+          "name": "Susamayawardana Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.27
+        },
+        {
+          "name": "Wekanda Pre School",
+          "amenity": "school",
+          "depth_m": 1.85
+        },
+        {
+          "name": "Dental Ward (Colombo National Hospital)",
+          "amenity": "hospital",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Western Dispensary",
+          "amenity": "hospital",
+          "depth_m": 0.82
+        },
+        {
+          "name": "Alexor international college",
+          "amenity": "school",
+          "depth_m": 0.35
+        },
+        {
+          "name": "Gateway Achievers",
+          "amenity": "school",
+          "depth_m": 0.38
+        },
+        {
+          "name": "Community Policing Division",
+          "amenity": "police",
+          "depth_m": 0.18
+        },
+        {
+          "name": "Police Station  Armour Street",
+          "amenity": "police",
+          "depth_m": 1.45
+        },
+        {
+          "name": "Ceymed",
+          "amenity": "clinic",
+          "depth_m": 0.76
+        },
+        {
+          "name": "St Bridget's Convent - Primary School",
+          "amenity": "school",
+          "depth_m": 1.03
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.39
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.85
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.99
+        },
+        {
+          "name": "Al Ikbal Girls College",
+          "amenity": "school",
+          "depth_m": 0.36
+        },
+        {
+          "name": "Norris Clinic;Sri Lanka Medical Council",
+          "amenity": "clinic",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Nidahas Ayurvedhic Clinic",
+          "amenity": "clinic",
+          "depth_m": 2.0
+        },
+        {
+          "name": "S Mahinda Himi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Presidents College",
+          "amenity": "school",
+          "depth_m": 0.58
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Roaman Catholic Primary School - Peliyagoda",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Family Health Care Center",
+          "amenity": "clinic",
+          "depth_m": 1.05
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Lanka Hospitals",
+          "amenity": "hospital",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Eye Clinic",
+          "amenity": "clinic",
+          "depth_m": 1.7
+        },
+        {
+          "name": "Mattakkuliya Police Station",
+          "amenity": "police",
+          "depth_m": 1.13
+        },
+        {
+          "name": "Nippon Computer Academy",
+          "amenity": "school",
+          "depth_m": 0.56
+        },
+        {
+          "name": "Vajira Sri Children Rehabitation Home",
+          "amenity": "school",
+          "depth_m": 1.33
+        },
+        {
+          "name": "London English College",
+          "amenity": "school",
+          "depth_m": 0.7
+        },
+        {
+          "name": "Gateway Kids School",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Special Task Force Post Aturugiriya",
+          "amenity": "police",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Kayo School of Japanese",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Nawaloka specialist centre",
+          "amenity": "hospital",
+          "depth_m": 1.31
+        },
+        {
+          "name": "Jeewaka Medical Center",
+          "amenity": "clinic",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 1.56
+        },
+        {
+          "name": "Kings Hospital Nurse Training School",
+          "amenity": "school",
+          "depth_m": 0.24
+        },
+        {
+          "name": "Police post - Vihara maha devi park",
+          "amenity": "police",
+          "depth_m": 0.35
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.67
+        },
+        {
+          "name": "Medi Channel Centre",
+          "amenity": "hospital",
+          "depth_m": 1.67
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 1.27
+        },
+        {
+          "name": "Siddhartha Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Thurstan College",
+          "amenity": "school",
+          "depth_m": 0.3
+        },
+        {
+          "name": "Suvika Fertility Centre",
+          "amenity": "hospital",
+          "depth_m": 1.61
+        },
+        {
+          "name": "Singapore Overseas School",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Mendis Aurvedic Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.81
+        },
+        {
+          "name": "Kelanitissa Switch Yard",
+          "amenity": "nan",
+          "depth_m": 1.89
+        },
+        {
+          "name": "Gothutuwa Mahavidyalaya Play Ground",
+          "amenity": "school",
+          "depth_m": 1.69
+        },
+        {
+          "name": "Horizon College International",
+          "amenity": "school",
+          "depth_m": 0.87
+        },
+        {
+          "name": "I-Gate College",
+          "amenity": "school",
+          "depth_m": 1.97
+        },
+        {
+          "name": "Asiri Central Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Isipathana College",
+          "amenity": "school",
+          "depth_m": 0.25
+        },
+        {
+          "name": "Colombo International School CIS",
+          "amenity": "school",
+          "depth_m": 1.69
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.42
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.42
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.09
+        },
+        {
+          "name": "Castle Street Hospital for Women",
+          "amenity": "hospital",
+          "depth_m": 2.0
+        },
+        {
+          "name": "President's College",
+          "amenity": "school",
+          "depth_m": 1.68
+        },
+        {
+          "name": "Nawaloka Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.2
+        },
+        {
+          "name": "Rawana Arana Ayurveda Medical Center",
+          "amenity": "hospital",
+          "depth_m": 0.63
+        },
+        {
+          "name": "Visakha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.66
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 0.85
+        },
+        {
+          "name": "Sri Jayawardenapura 133/32kV Substation",
+          "amenity": "nan",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Asoka Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 0.23
+        },
+        {
+          "name": "Kelani Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Police Station Kelaniya",
+          "amenity": "police",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.9
+        },
+        {
+          "name": "National STD / AIDS Control Programme (NSACP)",
+          "amenity": "hospital",
+          "depth_m": 0.54
+        },
+        {
+          "name": "Stanley Substation",
+          "amenity": "nan",
+          "depth_m": 1.26
+        },
+        {
+          "name": "nan",
+          "amenity": "fire_station",
+          "depth_m": 1.46
+        },
+        {
+          "name": "D. S. Senanayake College",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Kings Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.56
+        },
+        {
+          "name": "Practice ground",
+          "amenity": "school",
+          "depth_m": 1.68
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Heamamali balika vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.29
+        },
+        {
+          "name": "Mahanama Collage",
+          "amenity": "school",
+          "depth_m": 0.36
+        },
+        {
+          "name": "Ladies' College",
+          "amenity": "school",
+          "depth_m": 1.03
+        },
+        {
+          "name": "St. Anthony 's Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.97
+        },
+        {
+          "name": "Bishop's College",
+          "amenity": "school",
+          "depth_m": 1.73
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Asiri Surgical Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.79
+        },
+        {
+          "name": "Joseph Fraser Memorial Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.97
+        },
+        {
+          "name": "Kingston College International",
+          "amenity": "school",
+          "depth_m": 1.26
+        },
+        {
+          "name": "Gateway College Colombo",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Muslim Ladies College",
+          "amenity": "school",
+          "depth_m": 1.19
+        },
+        {
+          "name": "Cinnamon Gardens Police",
+          "amenity": "police",
+          "depth_m": 1.23
+        },
+        {
+          "name": "Divisional Hospital Thalangama",
+          "amenity": "hospital",
+          "depth_m": 3.23
+        },
+        {
+          "name": "Weluwana Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Seewali Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.98
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.58
+        },
+        {
+          "name": "Welikada Police Station",
+          "amenity": "police",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Colombo General Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.2
+        },
+        {
+          "name": "Ladies College",
+          "amenity": "school",
+          "depth_m": 0.62
+        },
+        {
+          "name": "Mahanama College",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Wedamulla Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.6
+        },
+        {
+          "name": "St. Mary's College",
+          "amenity": "school",
+          "depth_m": 1.77
+        },
+        {
+          "name": "Colombo Fire & Rescue",
+          "amenity": "fire_station",
+          "depth_m": 0.75
+        },
+        {
+          "name": "S W R D Bandaranayake School",
+          "amenity": "school",
+          "depth_m": 2.29
+        },
+        {
+          "name": "C.W.W Kannangara Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Rathnawali Balika Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.71
+        },
+        {
+          "name": "All Saints College",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Nalanda College",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "N I B M",
+          "amenity": "school",
+          "depth_m": 0.68
+        },
+        {
+          "name": "Sulaiman",
+          "amenity": "hospital",
+          "depth_m": 3.66
+        },
+        {
+          "name": "St. Josephs College",
+          "amenity": "school",
+          "depth_m": 1.72
+        },
+        {
+          "name": "British Council",
+          "amenity": "school",
+          "depth_m": 1.1
+        },
+        {
+          "name": "St.Thomas Preparatory School",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Colombo South International College",
+          "amenity": "school",
+          "depth_m": 1.93
+        },
+        {
+          "name": "Wycherley International School",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "St Mary's Girl School",
+          "amenity": "school",
+          "depth_m": 0.75
+        },
+        {
+          "name": "St. Micheals College",
+          "amenity": "school",
+          "depth_m": 0.84
+        },
+        {
+          "name": "Institute of Architects",
+          "amenity": "school",
+          "depth_m": 0.45
+        },
+        {
+          "name": "Institute of Engineers (IESL)",
+          "amenity": "school",
+          "depth_m": 1.12
+        },
+        {
+          "name": "Dudley Senanayake College",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Dehiwala Medical Centre",
+          "amenity": "hospital",
+          "depth_m": 2.18
+        },
+        {
+          "name": "Lumbini Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.05
+        },
+        {
+          "name": "Kollupitiya",
+          "amenity": "police",
+          "depth_m": 0.41
+        },
+        {
+          "name": "St. Anthony's Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "McCarthy Private Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.36
+        },
+        {
+          "name": "Maligawatta Mahavidyalaya",
+          "amenity": "school",
+          "depth_m": 2.2
+        },
+        {
+          "name": "Sangamitta balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Carey College",
+          "amenity": "school",
+          "depth_m": 1.9
+        },
+        {
+          "name": "Yasodara Balika vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.7
+        },
+        {
+          "name": "Stafford College",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "De Soysa Hospital for Women",
+          "amenity": "hospital",
+          "depth_m": 0.22
+        },
+        {
+          "name": "Nurses Training Institute",
+          "amenity": "school",
+          "depth_m": 1.07
+        },
+        {
+          "name": "Alhijra School",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Anuruddha Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.59
+        },
+        {
+          "name": "Holy Family Convent Rajagiriya",
+          "amenity": "school",
+          "depth_m": 3.98
+        },
+        {
+          "name": "Vidyakeerthi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Sri Parakumbha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "ColHenry Olcat Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Gamini Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.18
+        },
+        {
+          "name": "Kiribathgoda Police Station",
+          "amenity": "police",
+          "depth_m": 3.76
+        },
+        {
+          "name": "Dental Surgery",
+          "amenity": "hospital",
+          "depth_m": 0.83
+        },
+        {
+          "name": "Police Station Peliyagoda",
+          "amenity": "police",
+          "depth_m": 1.9
+        },
+        {
+          "name": "Amal International School",
+          "amenity": "school",
+          "depth_m": 1.62
+        },
+        {
+          "name": "Gateway International School",
+          "amenity": "school",
+          "depth_m": 0.34
+        },
+        {
+          "name": "St Nicholas International School",
+          "amenity": "school",
+          "depth_m": 0.48
+        },
+        {
+          "name": "City Traffic Police",
+          "amenity": "police",
+          "depth_m": 0.63
+        },
+        {
+          "name": "Dr Hazari Clinic",
+          "amenity": "clinic",
+          "depth_m": 3.97
+        },
+        {
+          "name": "Dr Muhsin - Dental Clinic",
+          "amenity": "hospital",
+          "depth_m": 2.03
+        },
+        {
+          "name": "Cardiac Ward",
+          "amenity": "hospital",
+          "depth_m": 0.95
+        },
+        {
+          "name": "Accident Ward",
+          "amenity": "hospital",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Yashodhara Kanishta Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.55
+        },
+        {
+          "name": "Rotary Int. School",
+          "amenity": "school",
+          "depth_m": 3.81
+        },
+        {
+          "name": "Bishop's College",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Ediriweera Sarachchandra College - Himbutana",
+          "amenity": "school",
+          "depth_m": 0.16
+        },
+        {
+          "name": "Lyceum International School",
+          "amenity": "school",
+          "depth_m": 0.51
+        },
+        {
+          "name": "Lindsay Girls College",
+          "amenity": "school",
+          "depth_m": 3.28
+        },
+        {
+          "name": "Stafford International School",
+          "amenity": "school",
+          "depth_m": 0.91
+        },
+        {
+          "name": "Belvoir Int. College",
+          "amenity": "school",
+          "depth_m": 3.65
+        },
+        {
+          "name": "Soma Devi Girls School",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Gurukula Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Vijaya Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.42
+        },
+        {
+          "name": "Darus Salam Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.84
+        },
+        {
+          "name": "Colombo Friend-in-Need Society",
+          "amenity": "hospital",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Narahenpita Police Station",
+          "amenity": "police",
+          "depth_m": 0.74
+        },
+        {
+          "name": "Vidyawardana Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.31
+        },
+        {
+          "name": "Tamil School",
+          "amenity": "school",
+          "depth_m": 0.26
+        },
+        {
+          "name": "Sri Rahula Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.59
+        },
+        {
+          "name": "Sangamitta Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.96
+        },
+        {
+          "name": "Medicare",
+          "amenity": "hospital",
+          "depth_m": 0.33
+        },
+        {
+          "name": "Ananda College",
+          "amenity": "school",
+          "depth_m": 1.09
+        },
+        {
+          "name": "Borella Private Hospital",
+          "amenity": "hospital",
+          "depth_m": 3.3
+        },
+        {
+          "name": "Gareway Int. School",
+          "amenity": "school",
+          "depth_m": 3.14
+        },
+        {
+          "name": "St Bridget Convent",
+          "amenity": "school",
+          "depth_m": 2.39
+        },
+        {
+          "name": "International French School of Colombo",
+          "amenity": "school",
+          "depth_m": 1.93
+        },
+        {
+          "name": "Nagasena Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.29
+        },
+        {
+          "name": "Sri Lanka Institute of Development Administration",
+          "amenity": "school",
+          "depth_m": 2.7
+        },
+        {
+          "name": "Isipathana College",
+          "amenity": "school",
+          "depth_m": 3.78
+        },
+        {
+          "name": "Subhodhi Junior School",
+          "amenity": "school",
+          "depth_m": 3.38
+        },
+        {
+          "name": "Police Station",
+          "amenity": "police",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Sri Sangaraja Central College",
+          "amenity": "school",
+          "depth_m": 3.42
+        },
+        {
+          "name": "Al-Hidaya Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Jaya Road Electric Substation",
+          "amenity": "nan",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Colombo Fire And Rescue (Sub Unit)",
+          "amenity": "fire_station",
+          "depth_m": 1.68
+        },
+        {
+          "name": "Police Station Bluemendhal",
+          "amenity": "police",
+          "depth_m": 1.15
+        },
+        {
+          "name": "Mutuwal Hindu College",
+          "amenity": "school",
+          "depth_m": 1.37
+        },
+        {
+          "name": "Agamethi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.41
+        },
+        {
+          "name": "Ai-Hijra Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.63
+        },
+        {
+          "name": "Al - Hikma College",
+          "amenity": "school",
+          "depth_m": 1.33
+        },
+        {
+          "name": "Al- Ameen Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.78
+        },
+        {
+          "name": "Al- Hidaya Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.18
+        },
+        {
+          "name": "Asian International School",
+          "amenity": "school",
+          "depth_m": 0.48
+        },
+        {
+          "name": "Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.87
+        },
+        {
+          "name": "Bandaranaike Junior School",
+          "amenity": "school",
+          "depth_m": 2.29
+        },
+        {
+          "name": "Buddhist Ladies College",
+          "amenity": "school",
+          "depth_m": 2.78
+        },
+        {
+          "name": "C.W.W. Kannangara Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.44
+        },
+        {
+          "name": "Catholic Church & School",
+          "amenity": "school",
+          "depth_m": 0.81
+        },
+        {
+          "name": "Catholic Tamil School",
+          "amenity": "school",
+          "depth_m": 0.91
+        },
+        {
+          "name": "Church & School",
+          "amenity": "school",
+          "depth_m": 1.21
+        },
+        {
+          "name": "Claremont Hotel School",
+          "amenity": "school",
+          "depth_m": 3.92
+        },
+        {
+          "name": "College of Indigenous Medicine",
+          "amenity": "school",
+          "depth_m": 1.96
+        },
+        {
+          "name": "Darus Salam Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.38
+        },
+        {
+          "name": "Dudley Senanayake Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.3
+        },
+        {
+          "name": "Elizabeth Moir Junior School",
+          "amenity": "school",
+          "depth_m": 0.96
+        },
+        {
+          "name": "Etul Kotte Primary School",
+          "amenity": "school",
+          "depth_m": 2.23
+        },
+        {
+          "name": "Gotami Balika Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.16
+        },
+        {
+          "name": "Jinaraja Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.45
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.22
+        },
+        {
+          "name": "Kotahena Govt. Tamil School",
+          "amenity": "school",
+          "depth_m": 2.19
+        },
+        {
+          "name": "Ladies College",
+          "amenity": "school",
+          "depth_m": 0.78
+        },
+        {
+          "name": "Lindsay Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.69
+        },
+        {
+          "name": "Mahabodhi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.91
+        },
+        {
+          "name": "Rajasingha Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.85
+        },
+        {
+          "name": "Methodist College",
+          "amenity": "school",
+          "depth_m": 2.68
+        },
+        {
+          "name": "Muslim Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.78
+        },
+        {
+          "name": "Padhanaghara Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.6
+        },
+        {
+          "name": "Parakramabahu Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.86
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.64
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.7
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Seevalee Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.8
+        },
+        {
+          "name": "School Ground of Roman Catholic Tamil Mixed Vidyalayam, Rajagiriya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "St. John's School;St.John's College",
+          "amenity": "school",
+          "depth_m": 0.34
+        },
+        {
+          "name": "St. Joseph's College",
+          "amenity": "school",
+          "depth_m": 2.99
+        },
+        {
+          "name": "St. Josephs Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.49
+        },
+        {
+          "name": "St. Mary's Girls' School",
+          "amenity": "school",
+          "depth_m": 1.62
+        },
+        {
+          "name": "St. Mary's Girls' School",
+          "amenity": "school",
+          "depth_m": 1.03
+        },
+        {
+          "name": "St. Michael's Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.84
+        },
+        {
+          "name": "Susamayawardana Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.27
+        },
+        {
+          "name": "Wekanda Pre School",
+          "amenity": "school",
+          "depth_m": 3.85
+        },
+        {
+          "name": "Wellawatta Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.23
+        },
+        {
+          "name": "Yasodara Balika Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.7
+        },
+        {
+          "name": "General",
+          "amenity": "hospital",
+          "depth_m": 1.01
+        },
+        {
+          "name": "Pamunuvila Maha Viduhala (Primary School)",
+          "amenity": "school",
+          "depth_m": 0.97
+        },
+        {
+          "name": "Dental Ward (Colombo National Hospital)",
+          "amenity": "hospital",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Academy of Design",
+          "amenity": "school",
+          "depth_m": 0.54
+        },
+        {
+          "name": "Western Dispensary",
+          "amenity": "hospital",
+          "depth_m": 2.82
+        },
+        {
+          "name": "Yaathra",
+          "amenity": "school",
+          "depth_m": 0.95
+        },
+        {
+          "name": "Alexor international college",
+          "amenity": "school",
+          "depth_m": 2.35
+        },
+        {
+          "name": "Gateway Achievers",
+          "amenity": "school",
+          "depth_m": 2.38
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 1.17
+        },
+        {
+          "name": "Community Policing Division",
+          "amenity": "police",
+          "depth_m": 2.18
+        },
+        {
+          "name": "Police Station  Armour Street",
+          "amenity": "police",
+          "depth_m": 3.45
+        },
+        {
+          "name": "Ceymed",
+          "amenity": "clinic",
+          "depth_m": 2.76
+        },
+        {
+          "name": "St Bridget's Convent - Primary School",
+          "amenity": "school",
+          "depth_m": 3.03
+        },
+        {
+          "name": "Western Dispensary",
+          "amenity": "hospital",
+          "depth_m": 0.65
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.39
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.85
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.99
+        },
+        {
+          "name": "Al Ikbal Girls College",
+          "amenity": "school",
+          "depth_m": 2.36
+        },
+        {
+          "name": "Norris Clinic;Sri Lanka Medical Council",
+          "amenity": "clinic",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Nidahas Ayurvedhic Clinic",
+          "amenity": "clinic",
+          "depth_m": 4.0
+        },
+        {
+          "name": "S Mahinda Himi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Sri Dharmaloka Vidyalya - Kelaniya",
+          "amenity": "school",
+          "depth_m": 0.33
+        },
+        {
+          "name": "Presidents College",
+          "amenity": "school",
+          "depth_m": 2.58
+        },
+        {
+          "name": "Kotahena Police Station",
+          "amenity": "police",
+          "depth_m": 0.94
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Roaman Catholic Primary School - Peliyagoda",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.58
+        },
+        {
+          "name": "Family Health Care Center",
+          "amenity": "clinic",
+          "depth_m": 3.05
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 2.1
+        },
+        {
+          "name": "Spinnaker International",
+          "amenity": "school",
+          "depth_m": 1.76
+        },
+        {
+          "name": "Police Station Dam Street",
+          "amenity": "police",
+          "depth_m": 0.49
+        },
+        {
+          "name": "Royal Institute",
+          "amenity": "school",
+          "depth_m": 0.56
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 1.43
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 2.13
+        },
+        {
+          "name": "Lanka Hospitals",
+          "amenity": "hospital",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Eye Clinic",
+          "amenity": "clinic",
+          "depth_m": 3.7
+        },
+        {
+          "name": "Mattakkuliya Police Station",
+          "amenity": "police",
+          "depth_m": 3.13
+        },
+        {
+          "name": "Nippon Computer Academy",
+          "amenity": "school",
+          "depth_m": 2.56
+        },
+        {
+          "name": "Rawana Arana",
+          "amenity": "hospital",
+          "depth_m": 0.5
+        },
+        {
+          "name": "Royal Way Minco College & Academy",
+          "amenity": "school",
+          "depth_m": 1.42
+        },
+        {
+          "name": "Vajira Sri Children Rehabitation Home",
+          "amenity": "school",
+          "depth_m": 3.33
+        },
+        {
+          "name": "London English College",
+          "amenity": "school",
+          "depth_m": 2.7
+        },
+        {
+          "name": "Gateway Kids School",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Special Task Force Post Aturugiriya",
+          "amenity": "police",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Shyamala School of Art",
+          "amenity": "school",
+          "depth_m": 1.6
+        },
+        {
+          "name": "Air Force Hospital - Colombo",
+          "amenity": "hospital",
+          "depth_m": 1.76
+        },
+        {
+          "name": "Kayo School of Japanese",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Nawaloka specialist centre",
+          "amenity": "hospital",
+          "depth_m": 3.31
+        },
+        {
+          "name": "Jeewaka Medical Center",
+          "amenity": "clinic",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 3.56
+        },
+        {
+          "name": "Kings Hospital Nurse Training School",
+          "amenity": "school",
+          "depth_m": 2.24
+        },
+        {
+          "name": "Police post - Vihara maha devi park",
+          "amenity": "police",
+          "depth_m": 2.35
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.67
+        },
+        {
+          "name": "Medi Channel Centre",
+          "amenity": "hospital",
+          "depth_m": 3.67
+        },
+        {
+          "name": "Budair diagnostic centre",
+          "amenity": "clinic",
+          "depth_m": 2.01
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 3.27
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 0.74
+        },
+        {
+          "name": "Siddhartha Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Grade 9",
+          "amenity": "school",
+          "depth_m": 0.18
+        },
+        {
+          "name": "Thurstan College",
+          "amenity": "school",
+          "depth_m": 2.3
+        },
+        {
+          "name": "Suvika Fertility Centre",
+          "amenity": "hospital",
+          "depth_m": 3.61
+        },
+        {
+          "name": "Lady Ridgeway Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.71
+        },
+        {
+          "name": "Zahira College Buildings",
+          "amenity": "school",
+          "depth_m": 0.94
+        },
+        {
+          "name": "Singapore Overseas School",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Mendis Aurvedic Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.81
+        },
+        {
+          "name": "University of Colombo Medical Center",
+          "amenity": "clinic",
+          "depth_m": 1.93
+        },
+        {
+          "name": "Asiri Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.68
+        },
+        {
+          "name": "SLTTI",
+          "amenity": "school",
+          "depth_m": 0.67
+        },
+        {
+          "name": "Kelanitissa Switch Yard",
+          "amenity": "nan",
+          "depth_m": 3.89
+        },
+        {
+          "name": "Durdans Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.83
+        },
+        {
+          "name": "Gothutuwa Mahavidyalaya Play Ground",
+          "amenity": "school",
+          "depth_m": 3.69
+        },
+        {
+          "name": "Horizon College International",
+          "amenity": "school",
+          "depth_m": 2.87
+        },
+        {
+          "name": "National Hospital of Sri Lanka",
+          "amenity": "hospital",
+          "depth_m": 2.04
+        },
+        {
+          "name": "I-Gate College",
+          "amenity": "school",
+          "depth_m": 3.97
+        },
+        {
+          "name": "Asiri Central Hospital",
+          "amenity": "hospital",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Isipathana College",
+          "amenity": "school",
+          "depth_m": 2.25
+        },
+        {
+          "name": "Maradana Police Station",
+          "amenity": "police",
+          "depth_m": 0.58
+        },
+        {
+          "name": "Colombo International School CIS",
+          "amenity": "school",
+          "depth_m": 3.69
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.29
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.42
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.42
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.09
+        },
+        {
+          "name": "Dutugemunu MV",
+          "amenity": "school",
+          "depth_m": 0.5
+        },
+        {
+          "name": "Helena Wijewardane Girls School",
+          "amenity": "school",
+          "depth_m": 1.69
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.95
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.99
+        },
+        {
+          "name": "SLPA Fire Brgade",
+          "amenity": "fire_station",
+          "depth_m": 0.18
+        },
+        {
+          "name": "Castle Street Hospital for Women",
+          "amenity": "hospital",
+          "depth_m": 4.0
+        },
+        {
+          "name": "President's College",
+          "amenity": "school",
+          "depth_m": 3.68
+        },
+        {
+          "name": "Nawaloka Hospital",
+          "amenity": "hospital",
+          "depth_m": 3.2
+        },
+        {
+          "name": "Rawana Arana Ayurveda Medical Center",
+          "amenity": "hospital",
+          "depth_m": 2.63
+        },
+        {
+          "name": "Joseph Fraser Memorial Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.97
+        },
+        {
+          "name": "Visakha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.66
+        },
+        {
+          "name": "Police Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.36
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 2.85
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.9
+        },
+        {
+          "name": "Hewawitharana Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.85
+        },
+        {
+          "name": "Sri Jayawardenapura 133/32kV Substation",
+          "amenity": "nan",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Asoka Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 2.23
+        },
+        {
+          "name": "Kelani Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Police Station Kelaniya",
+          "amenity": "police",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 1.72
+        },
+        {
+          "name": "President's College",
+          "amenity": "school",
+          "depth_m": 0.97
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.9
+        },
+        {
+          "name": "National STD / AIDS Control Programme (NSACP)",
+          "amenity": "hospital",
+          "depth_m": 2.54
+        },
+        {
+          "name": "Royal College",
+          "amenity": "school",
+          "depth_m": 1.24
+        },
+        {
+          "name": "Hemas Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.27
+        },
+        {
+          "name": "Ninewells Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.56
+        },
+        {
+          "name": "Stanley Substation",
+          "amenity": "nan",
+          "depth_m": 3.26
+        },
+        {
+          "name": "nan",
+          "amenity": "fire_station",
+          "depth_m": 3.46
+        },
+        {
+          "name": "D. S. Senanayake College",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Ramanathan Hindu Ladies College",
+          "amenity": "school",
+          "depth_m": 0.22
+        },
+        {
+          "name": "Kings Hospital",
+          "amenity": "hospital",
+          "depth_m": 3.56
+        },
+        {
+          "name": "Adara",
+          "amenity": "clinic",
+          "depth_m": 1.74
+        },
+        {
+          "name": "Practice ground",
+          "amenity": "school",
+          "depth_m": 3.68
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Heamamali balika vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.29
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.8
+        },
+        {
+          "name": "Mahanama Collage",
+          "amenity": "school",
+          "depth_m": 2.36
+        },
+        {
+          "name": "Ladies' College",
+          "amenity": "school",
+          "depth_m": 3.03
+        },
+        {
+          "name": "St. Anthony 's Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.97
+        },
+        {
+          "name": "Bishop's College",
+          "amenity": "school",
+          "depth_m": 3.73
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Asiri Surgical Hospital",
+          "amenity": "hospital",
+          "depth_m": 4.79
+        },
+        {
+          "name": "Joseph Fraser Memorial Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.97
+        },
+        {
+          "name": "Kingston College International",
+          "amenity": "school",
+          "depth_m": 3.26
+        },
+        {
+          "name": "Gateway College Colombo",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Muslim Ladies College",
+          "amenity": "school",
+          "depth_m": 3.19
+        },
+        {
+          "name": "Cinnamon Gardens Police",
+          "amenity": "police",
+          "depth_m": 3.23
+        },
+        {
+          "name": "Vidya Wardana",
+          "amenity": "school",
+          "depth_m": 1.52
+        },
+        {
+          "name": "Divisional Hospital Thalangama",
+          "amenity": "hospital",
+          "depth_m": 5.23
+        },
+        {
+          "name": "Ananda College",
+          "amenity": "school",
+          "depth_m": 0.91
+        },
+        {
+          "name": "Weluwana Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Seewali Vidyalaya",
+          "amenity": "school",
+          "depth_m": 5.98
+        },
+        {
+          "name": "Western Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.7
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.58
+        },
+        {
+          "name": "Welikada Police Station",
+          "amenity": "police",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Colombo General Hospital",
+          "amenity": "hospital",
+          "depth_m": 4.2
+        },
+        {
+          "name": "Ladies College",
+          "amenity": "school",
+          "depth_m": 2.62
+        },
+        {
+          "name": "Mahanama College",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Wedamulla Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.6
+        },
+        {
+          "name": "St. Mary's College",
+          "amenity": "school",
+          "depth_m": 3.77
+        },
+        {
+          "name": "Vidyaraja Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.23
+        },
+        {
+          "name": "Colombo Fire & Rescue",
+          "amenity": "fire_station",
+          "depth_m": 2.75
+        },
+        {
+          "name": "S W R D Bandaranayake School",
+          "amenity": "school",
+          "depth_m": 4.29
+        },
+        {
+          "name": "British School",
+          "amenity": "school",
+          "depth_m": 1.17
+        },
+        {
+          "name": "C.W.W Kannangara Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Rathnawali Balika Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 5.71
+        },
+        {
+          "name": "All Saints College",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Zahira College",
+          "amenity": "school",
+          "depth_m": 1.34
+        },
+        {
+          "name": "Nalanda College",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "N I B M",
+          "amenity": "school",
+          "depth_m": 2.68
+        },
+        {
+          "name": "Sulaiman",
+          "amenity": "hospital",
+          "depth_m": 5.66
+        },
+        {
+          "name": "St. Josephs College",
+          "amenity": "school",
+          "depth_m": 3.72
+        },
+        {
+          "name": "British Council",
+          "amenity": "school",
+          "depth_m": 3.1
+        },
+        {
+          "name": "St.Thomas Preparatory School",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Colombo South International College",
+          "amenity": "school",
+          "depth_m": 3.93
+        },
+        {
+          "name": "St. Lawrance Girls School",
+          "amenity": "school",
+          "depth_m": 1.9
+        },
+        {
+          "name": "Wycherley International School",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "St Mary's Girl School",
+          "amenity": "school",
+          "depth_m": 2.75
+        },
+        {
+          "name": "St. Micheals College",
+          "amenity": "school",
+          "depth_m": 2.84
+        },
+        {
+          "name": "Royal Institute Nugegoda",
+          "amenity": "school",
+          "depth_m": 0.91
+        },
+        {
+          "name": "Asian International School",
+          "amenity": "school",
+          "depth_m": 1.71
+        },
+        {
+          "name": "Institute of Architects",
+          "amenity": "school",
+          "depth_m": 2.45
+        },
+        {
+          "name": "Institute of Engineers (IESL)",
+          "amenity": "school",
+          "depth_m": 3.12
+        },
+        {
+          "name": "Dudley Senanayake College",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Dehiwala Medical Centre",
+          "amenity": "hospital",
+          "depth_m": 4.18
+        },
+        {
+          "name": "St. Clare's Girl School",
+          "amenity": "school",
+          "depth_m": 0.53
+        },
+        {
+          "name": "Lumbini Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 5.05
+        },
+        {
+          "name": "St. Margerets convent",
+          "amenity": "school",
+          "depth_m": 1.1
+        },
+        {
+          "name": "Kollupitiya",
+          "amenity": "police",
+          "depth_m": 2.41
+        },
+        {
+          "name": "St. Anthony's Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "St.Mary's Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.97
+        },
+        {
+          "name": "Wellawatta Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.04
+        },
+        {
+          "name": "McCarthy Private Hospital",
+          "amenity": "hospital",
+          "depth_m": 3.36
+        },
+        {
+          "name": "Sri Rewatha College",
+          "amenity": "school",
+          "depth_m": 1.72
+        },
+        {
+          "name": "Maligawatta Mahavidyalaya",
+          "amenity": "school",
+          "depth_m": 4.2
+        },
+        {
+          "name": "Sangamitta balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Aquinas College",
+          "amenity": "school",
+          "depth_m": 1.9
+        },
+        {
+          "name": "Carey College",
+          "amenity": "school",
+          "depth_m": 3.9
+        },
+        {
+          "name": "Yasodara Balika vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.7
+        },
+        {
+          "name": "Stafford College",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "De Soysa Hospital for Women",
+          "amenity": "hospital",
+          "depth_m": 2.22
+        },
+        {
+          "name": "Nurses Training Institute",
+          "amenity": "school",
+          "depth_m": 3.07
+        },
+        {
+          "name": "Alhijra School",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Vidyadaya Pirivena",
+          "amenity": "school",
+          "depth_m": 0.69
+        },
+        {
+          "name": "Anuruddha Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.59
+        },
+        {
+          "name": "Holy Family Convent Rajagiriya",
+          "amenity": "school",
+          "depth_m": 5.98
+        },
+        {
+          "name": "Vidyakeerthi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Sri Parakumbha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "ColHenry Olcat Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Gamini Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.18
+        },
+        {
+          "name": "Kiribathgoda Police Station",
+          "amenity": "police",
+          "depth_m": 5.76
+        },
+        {
+          "name": "Thalangama Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.93
+        },
+        {
+          "name": "Dental Surgery",
+          "amenity": "hospital",
+          "depth_m": 2.83
+        },
+        {
+          "name": "Police Station Peliyagoda",
+          "amenity": "police",
+          "depth_m": 3.9
+        },
+        {
+          "name": "Park Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.43
+        },
+        {
+          "name": "Amal International School",
+          "amenity": "school",
+          "depth_m": 3.62
+        },
+        {
+          "name": "Ilma International Girls School",
+          "amenity": "school",
+          "depth_m": 0.42
+        },
+        {
+          "name": "Gateway International School",
+          "amenity": "school",
+          "depth_m": 2.34
+        },
+        {
+          "name": "St Nicholas International School",
+          "amenity": "school",
+          "depth_m": 2.48
+        },
+        {
+          "name": "City Traffic Police",
+          "amenity": "police",
+          "depth_m": 2.63
+        },
+        {
+          "name": "Dr Hazari Clinic",
+          "amenity": "clinic",
+          "depth_m": 5.97
+        },
+        {
+          "name": "Dr Muhsin - Dental Clinic",
+          "amenity": "hospital",
+          "depth_m": 4.03
+        },
+        {
+          "name": "Neurology Ward",
+          "amenity": "hospital",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Cardiac Ward",
+          "amenity": "hospital",
+          "depth_m": 2.95
+        },
+        {
+          "name": "Accident Ward",
+          "amenity": "hospital",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Yashodhara Kanishta Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.55
+        },
+        {
+          "name": "Rotary Int. School",
+          "amenity": "school",
+          "depth_m": 5.81
+        },
+        {
+          "name": "Bishop's College",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Ediriweera Sarachchandra College - Himbutana",
+          "amenity": "school",
+          "depth_m": 2.16
+        },
+        {
+          "name": "St. Joseph's Girls College",
+          "amenity": "school",
+          "depth_m": 2.11
+        },
+        {
+          "name": "Lyceum International School",
+          "amenity": "school",
+          "depth_m": 2.51
+        },
+        {
+          "name": "Lindsay Girls College",
+          "amenity": "school",
+          "depth_m": 5.28
+        },
+        {
+          "name": "Stafford International School",
+          "amenity": "school",
+          "depth_m": 2.91
+        },
+        {
+          "name": "Sri Rathanapala Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.21
+        },
+        {
+          "name": "Belvoir Int. College",
+          "amenity": "school",
+          "depth_m": 5.65
+        },
+        {
+          "name": "Lumbini Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.48
+        },
+        {
+          "name": "Soma Devi Girls School",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Dharmapala Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.16
+        },
+        {
+          "name": "Gurukula Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Vijaya Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.42
+        },
+        {
+          "name": "Darus Salam Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.84
+        },
+        {
+          "name": "Nugegoda Nursing Home",
+          "amenity": "hospital",
+          "depth_m": 1.03
+        },
+        {
+          "name": "Colombo Friend-in-Need Society",
+          "amenity": "hospital",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Narahenpita Police Station",
+          "amenity": "police",
+          "depth_m": 2.74
+        },
+        {
+          "name": "Vidyawardana Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.31
+        },
+        {
+          "name": "Tamil School",
+          "amenity": "school",
+          "depth_m": 2.26
+        },
+        {
+          "name": "Sri Rahula Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.59
+        },
+        {
+          "name": "Police Station Wellampitiya",
+          "amenity": "police",
+          "depth_m": 0.21
+        },
+        {
+          "name": "Sangamitta Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.96
+        },
+        {
+          "name": "Medicare",
+          "amenity": "hospital",
+          "depth_m": 2.33
+        },
+        {
+          "name": "Ananda College",
+          "amenity": "school",
+          "depth_m": 3.09
+        },
+        {
+          "name": "Borella Private Hospital",
+          "amenity": "hospital",
+          "depth_m": 5.3
+        },
+        {
+          "name": "Gareway Int. School",
+          "amenity": "school",
+          "depth_m": 5.14
+        },
+        {
+          "name": "CCD",
+          "amenity": "police",
+          "depth_m": 0.74
+        },
+        {
+          "name": "St Bridget Convent",
+          "amenity": "school",
+          "depth_m": 4.39
+        },
+        {
+          "name": "International French School of Colombo",
+          "amenity": "school",
+          "depth_m": 3.93
+        },
+        {
+          "name": "Nagasena Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.29
+        },
+        {
+          "name": "Sri Lanka Institute of Development Administration",
+          "amenity": "school",
+          "depth_m": 4.7
+        },
+        {
+          "name": "Isipathana College",
+          "amenity": "school",
+          "depth_m": 5.78
+        },
+        {
+          "name": "Subhodhi Junior School",
+          "amenity": "school",
+          "depth_m": 5.38
+        },
+        {
+          "name": "Police Station",
+          "amenity": "police",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Sri Sangaraja Central College",
+          "amenity": "school",
+          "depth_m": 5.42
+        },
+        {
+          "name": "Al-Hidaya Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Jaya Road Electric Substation",
+          "amenity": "nan",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Colombo Fire And Rescue (Sub Unit)",
+          "amenity": "fire_station",
+          "depth_m": 3.68
+        },
+        {
+          "name": "Police Station Bluemendhal",
+          "amenity": "police",
+          "depth_m": 3.15
+        },
+        {
+          "name": "Ananda madya Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.93
+        },
+        {
+          "name": "St. John's Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.5
+        },
+        {
+          "name": "Totawatta Methodist College",
+          "amenity": "school",
+          "depth_m": 0.91
+        },
+        {
+          "name": "Mutuwal Hindu College",
+          "amenity": "school",
+          "depth_m": 3.37
+        },
+        {
+          "name": "A.E.Gunasinghe Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.61
+        },
+        {
+          "name": "Agamethi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.41
+        },
+        {
+          "name": "Ai-Hijra Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 5.63
+        },
+        {
+          "name": "Al - Hikma College",
+          "amenity": "school",
+          "depth_m": 3.33
+        },
+        {
+          "name": "Al- Ameen Vidyalaya",
+          "amenity": "school",
+          "depth_m": 5.78
+        },
+        {
+          "name": "Al- Hidaya Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.18
+        },
+        {
+          "name": "Asian International School",
+          "amenity": "school",
+          "depth_m": 2.48
+        },
+        {
+          "name": "Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.87
+        },
+        {
+          "name": "Bandaranaike Junior School",
+          "amenity": "school",
+          "depth_m": 4.29
+        },
+        {
+          "name": "Buddhist Ladies College",
+          "amenity": "school",
+          "depth_m": 4.78
+        },
+        {
+          "name": "C.W.W. Kannangara Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.44
+        },
+        {
+          "name": "Catholic Church & School",
+          "amenity": "school",
+          "depth_m": 2.81
+        },
+        {
+          "name": "Catholic Tamil School",
+          "amenity": "school",
+          "depth_m": 2.91
+        },
+        {
+          "name": "Church & School",
+          "amenity": "school",
+          "depth_m": 3.21
+        },
+        {
+          "name": "Claremont Hotel School",
+          "amenity": "school",
+          "depth_m": 5.92
+        },
+        {
+          "name": "College House",
+          "amenity": "school",
+          "depth_m": 1.68
+        },
+        {
+          "name": "College of Indigenous Medicine",
+          "amenity": "school",
+          "depth_m": 3.96
+        },
+        {
+          "name": "Darus Salam Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.38
+        },
+        {
+          "name": "Dudley Senanayake Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.3
+        },
+        {
+          "name": "Elizabeth Moir Junior School",
+          "amenity": "school",
+          "depth_m": 2.96
+        },
+        {
+          "name": "Etul Kotte Primary School",
+          "amenity": "school",
+          "depth_m": 4.23
+        },
+        {
+          "name": "Gotami Balika Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.16
+        },
+        {
+          "name": "Jayanthi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.33
+        },
+        {
+          "name": "Jinaraja Vidyalaya",
+          "amenity": "school",
+          "depth_m": 5.45
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.22
+        },
+        {
+          "name": "Kotahena Govt. Tamil School",
+          "amenity": "school",
+          "depth_m": 4.19
+        },
+        {
+          "name": "Kotahena Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.16
+        },
+        {
+          "name": "Ladies College",
+          "amenity": "school",
+          "depth_m": 2.78
+        },
+        {
+          "name": "Lawrence College",
+          "amenity": "school",
+          "depth_m": 1.55
+        },
+        {
+          "name": "Lindsay Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.69
+        },
+        {
+          "name": "Lumbini Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.48
+        },
+        {
+          "name": "Mahabodhi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.91
+        },
+        {
+          "name": "Rajasingha Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.85
+        },
+        {
+          "name": "Methodist College",
+          "amenity": "school",
+          "depth_m": 4.68
+        },
+        {
+          "name": "Museaus College",
+          "amenity": "school",
+          "depth_m": 1.44
+        },
+        {
+          "name": "Muslim Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.78
+        },
+        {
+          "name": "Padhanaghara Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.6
+        },
+        {
+          "name": "Parakramabahu Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.86
+        },
+        {
+          "name": "School of Sports",
+          "amenity": "school",
+          "depth_m": 0.81
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.64
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.7
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Seevalee Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.8
+        },
+        {
+          "name": "School Ground of Roman Catholic Tamil Mixed Vidyalayam, Rajagiriya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "St. Benedict Primery School",
+          "amenity": "school",
+          "depth_m": 0.78
+        },
+        {
+          "name": "St. Cleare's Girles' School",
+          "amenity": "school",
+          "depth_m": 1.36
+        },
+        {
+          "name": "St. John's School;St.John's College",
+          "amenity": "school",
+          "depth_m": 2.34
+        },
+        {
+          "name": "St. Joseph's College",
+          "amenity": "school",
+          "depth_m": 4.99
+        },
+        {
+          "name": "St. Josephs Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.49
+        },
+        {
+          "name": "St. Mary Sinhala Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.97
+        },
+        {
+          "name": "St. Mary's Girls' School",
+          "amenity": "school",
+          "depth_m": 3.62
+        },
+        {
+          "name": "St. Mary's Girls' School",
+          "amenity": "school",
+          "depth_m": 3.03
+        },
+        {
+          "name": "St. Michael's Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.84
+        },
+        {
+          "name": "Susamayawardana Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.27
+        },
+        {
+          "name": "Tamil School",
+          "amenity": "school",
+          "depth_m": 1.76
+        },
+        {
+          "name": "Wekanda Pre School",
+          "amenity": "school",
+          "depth_m": 5.85
+        },
+        {
+          "name": "Wellawatta Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.23
+        },
+        {
+          "name": "Yasodara Balika Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.7
+        },
+        {
+          "name": "General",
+          "amenity": "hospital",
+          "depth_m": 3.01
+        },
+        {
+          "name": "Usmaniyah Arabic College",
+          "amenity": "school",
+          "depth_m": 1.12
+        },
+        {
+          "name": "Pamunuvila Maha Viduhala (Primary School)",
+          "amenity": "school",
+          "depth_m": 2.97
+        },
+        {
+          "name": "Dental Ward (Colombo National Hospital)",
+          "amenity": "hospital",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Academy of Design",
+          "amenity": "school",
+          "depth_m": 2.54
+        },
+        {
+          "name": "Western Dispensary",
+          "amenity": "hospital",
+          "depth_m": 4.82
+        },
+        {
+          "name": "Yaathra",
+          "amenity": "school",
+          "depth_m": 2.95
+        },
+        {
+          "name": "Alexor international college",
+          "amenity": "school",
+          "depth_m": 4.35
+        },
+        {
+          "name": "Mercury Institute",
+          "amenity": "school",
+          "depth_m": 1.35
+        },
+        {
+          "name": "Gateway Achievers",
+          "amenity": "school",
+          "depth_m": 4.38
+        },
+        {
+          "name": "Oxford College of Business",
+          "amenity": "school",
+          "depth_m": 0.89
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 3.17
+        },
+        {
+          "name": "Community Policing Division",
+          "amenity": "police",
+          "depth_m": 4.18
+        },
+        {
+          "name": "Police Station  Armour Street",
+          "amenity": "police",
+          "depth_m": 5.45
+        },
+        {
+          "name": "Ceymed",
+          "amenity": "clinic",
+          "depth_m": 4.76
+        },
+        {
+          "name": "St Bridget's Convent - Primary School",
+          "amenity": "school",
+          "depth_m": 5.03
+        },
+        {
+          "name": "Western Dispensary",
+          "amenity": "hospital",
+          "depth_m": 2.65
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 1.31
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.39
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.85
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 5.99
+        },
+        {
+          "name": "Al Ikbal Girls College",
+          "amenity": "school",
+          "depth_m": 4.36
+        },
+        {
+          "name": "Norris Clinic;Sri Lanka Medical Council",
+          "amenity": "clinic",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Nidahas Ayurvedhic Clinic",
+          "amenity": "clinic",
+          "depth_m": 6.0
+        },
+        {
+          "name": "S Mahinda Himi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Sri Dharmaloka Vidyalya - Kelaniya",
+          "amenity": "school",
+          "depth_m": 2.33
+        },
+        {
+          "name": "Presidents College",
+          "amenity": "school",
+          "depth_m": 4.58
+        },
+        {
+          "name": "Kotahena Police Station",
+          "amenity": "police",
+          "depth_m": 2.94
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.98
+        },
+        {
+          "name": "Hamsa College",
+          "amenity": "school",
+          "depth_m": 0.58
+        },
+        {
+          "name": "OKI International School",
+          "amenity": "school",
+          "depth_m": 1.5
+        },
+        {
+          "name": "Sri Sangabodhi Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.33
+        },
+        {
+          "name": "Roaman Catholic Primary School - Peliyagoda",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.58
+        },
+        {
+          "name": "Kandy Medical Centre",
+          "amenity": "clinic",
+          "depth_m": 1.03
+        },
+        {
+          "name": "Family Health Care Center",
+          "amenity": "clinic",
+          "depth_m": 5.05
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 4.1
+        },
+        {
+          "name": "Spinnaker International",
+          "amenity": "school",
+          "depth_m": 3.76
+        },
+        {
+          "name": "Police Station Dam Street",
+          "amenity": "police",
+          "depth_m": 2.49
+        },
+        {
+          "name": "Royal Institute",
+          "amenity": "school",
+          "depth_m": 2.56
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 3.43
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 4.13
+        },
+        {
+          "name": "Lanka Hospitals",
+          "amenity": "hospital",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Eye Clinic",
+          "amenity": "clinic",
+          "depth_m": 5.7
+        },
+        {
+          "name": "Mattakkuliya Police Station",
+          "amenity": "police",
+          "depth_m": 5.13
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 1.92
+        },
+        {
+          "name": "Nippon Computer Academy",
+          "amenity": "school",
+          "depth_m": 4.56
+        },
+        {
+          "name": "Rawana Arana",
+          "amenity": "hospital",
+          "depth_m": 2.5
+        },
+        {
+          "name": "Royal Way Minco College & Academy",
+          "amenity": "school",
+          "depth_m": 3.42
+        },
+        {
+          "name": "Vajira Sri Children Rehabitation Home",
+          "amenity": "school",
+          "depth_m": 5.33
+        },
+        {
+          "name": "London English College",
+          "amenity": "school",
+          "depth_m": 4.7
+        },
+        {
+          "name": "Gateway Kids School",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Special Task Force Post Aturugiriya",
+          "amenity": "police",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.29
+        },
+        {
+          "name": "Shyamala School of Art",
+          "amenity": "school",
+          "depth_m": 3.6
+        },
+        {
+          "name": "Air Force Hospital - Colombo",
+          "amenity": "hospital",
+          "depth_m": 3.76
+        },
+        {
+          "name": "Kayo School of Japanese",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 1.65
+        },
+        {
+          "name": "Nawaloka specialist centre",
+          "amenity": "hospital",
+          "depth_m": 5.31
+        },
+        {
+          "name": "Methodist College Primary School",
+          "amenity": "school",
+          "depth_m": 2.03
+        },
+        {
+          "name": "Nightingale Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.96
+        },
+        {
+          "name": "Oxford Lanka Medical",
+          "amenity": "hospital",
+          "depth_m": 2.1
+        },
+        {
+          "name": "Diabetic Foot Care & Rehabilitation Centre",
+          "amenity": "hospital",
+          "depth_m": 1.97
+        },
+        {
+          "name": "Jeewaka Medical Center",
+          "amenity": "clinic",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 5.56
+        },
+        {
+          "name": "Kings Hospital Nurse Training School",
+          "amenity": "school",
+          "depth_m": 4.24
+        },
+        {
+          "name": "Police post - Vihara maha devi park",
+          "amenity": "police",
+          "depth_m": 4.35
+        },
+        {
+          "name": "Wellawatte police station",
+          "amenity": "police",
+          "depth_m": 1.96
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 5.67
+        },
+        {
+          "name": "Medi Channel Centre",
+          "amenity": "hospital",
+          "depth_m": 5.67
+        },
+        {
+          "name": "Budair diagnostic centre",
+          "amenity": "clinic",
+          "depth_m": 4.01
+        },
+        {
+          "name": "Body Clinic",
+          "amenity": "clinic",
+          "depth_m": 1.38
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 5.27
+        },
+        {
+          "name": "Colombo Fire & Rescue",
+          "amenity": "fire_station",
+          "depth_m": 0.75
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 2.74
+        },
+        {
+          "name": "Sumaga Special Needs School",
+          "amenity": "school",
+          "depth_m": 1.56
+        },
+        {
+          "name": "Siddhartha Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Grade 9",
+          "amenity": "school",
+          "depth_m": 2.18
+        },
+        {
+          "name": "Grade 7",
+          "amenity": "school",
+          "depth_m": 1.36
+        },
+        {
+          "name": "Grade 8",
+          "amenity": "school",
+          "depth_m": 0.46
+        },
+        {
+          "name": "Thurstan College",
+          "amenity": "school",
+          "depth_m": 4.3
+        },
+        {
+          "name": "Rajagiriya Ayurvedic Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.96
+        },
+        {
+          "name": "Prison Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.53
+        },
+        {
+          "name": "Suvika Fertility Centre",
+          "amenity": "hospital",
+          "depth_m": 5.61
+        },
+        {
+          "name": "Winlanka Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.78
+        },
+        {
+          "name": "Lady Ridgeway Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.71
+        },
+        {
+          "name": "Zahira College Buildings",
+          "amenity": "school",
+          "depth_m": 2.94
+        },
+        {
+          "name": "Singapore Overseas School",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Mendis Aurvedic Hospital",
+          "amenity": "hospital",
+          "depth_m": 4.81
+        },
+        {
+          "name": "University of Colombo Medical Center",
+          "amenity": "clinic",
+          "depth_m": 3.93
+        },
+        {
+          "name": "Asiri Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.68
+        },
+        {
+          "name": "SLTTI",
+          "amenity": "school",
+          "depth_m": 2.67
+        },
+        {
+          "name": "Kelanitissa Switch Yard",
+          "amenity": "nan",
+          "depth_m": 5.89
+        },
+        {
+          "name": "Durdans Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.83
+        },
+        {
+          "name": "Gothutuwa Mahavidyalaya Play Ground",
+          "amenity": "school",
+          "depth_m": 5.69
+        },
+        {
+          "name": "Horizon College International",
+          "amenity": "school",
+          "depth_m": 4.87
+        },
+        {
+          "name": "National Hospital of Sri Lanka",
+          "amenity": "hospital",
+          "depth_m": 4.04
+        },
+        {
+          "name": "I-Gate College",
+          "amenity": "school",
+          "depth_m": 5.97
+        },
+        {
+          "name": "Asiri Central Hospital",
+          "amenity": "hospital",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Isipathana College",
+          "amenity": "school",
+          "depth_m": 4.25
+        },
+        {
+          "name": "St. Andrew's College",
+          "amenity": "school",
+          "depth_m": 1.41
+        },
+        {
+          "name": "Devi Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.08
+        },
+        {
+          "name": "Maradana Police Station",
+          "amenity": "police",
+          "depth_m": 2.58
+        },
+        {
+          "name": "Colombo International School CIS",
+          "amenity": "school",
+          "depth_m": 5.69
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.29
+        },
+        {
+          "name": "Police Station Narahenpita",
+          "amenity": "police",
+          "depth_m": 1.02
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.02
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.42
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.42
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 5.09
+        },
+        {
+          "name": "Dutugemunu MV",
+          "amenity": "school",
+          "depth_m": 2.5
+        },
+        {
+          "name": "Helena Wijewardane Girls School",
+          "amenity": "school",
+          "depth_m": 3.69
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.95
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.99
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 0.25
+        },
+        {
+          "name": "SLPA Fire Brgade",
+          "amenity": "fire_station",
+          "depth_m": 2.18
+        },
+        {
+          "name": "Castle Street Hospital for Women",
+          "amenity": "hospital",
+          "depth_m": 6.0
+        },
+        {
+          "name": "President's College",
+          "amenity": "school",
+          "depth_m": 5.68
+        },
+        {
+          "name": "Vidura College",
+          "amenity": "school",
+          "depth_m": 0.23
+        },
+        {
+          "name": "Nawaloka Hospital",
+          "amenity": "hospital",
+          "depth_m": 5.2
+        },
+        {
+          "name": "Rawana Arana Ayurveda Medical Center",
+          "amenity": "hospital",
+          "depth_m": 4.63
+        },
+        {
+          "name": "Royal Institute Nugegoda",
+          "amenity": "school",
+          "depth_m": 0.91
+        },
+        {
+          "name": "Joseph Fraser Memorial Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.97
+        },
+        {
+          "name": "Visakha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.66
+        },
+        {
+          "name": "Police Hospital",
+          "amenity": "hospital",
+          "depth_m": 3.36
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 4.85
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 3.9
+        },
+        {
+          "name": "Hewawitharana Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.85
+        },
+        {
+          "name": "Sri Jayawardenapura 133/32kV Substation",
+          "amenity": "nan",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Asoka Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 4.23
+        },
+        {
+          "name": "Kelani Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Police Station Kelaniya",
+          "amenity": "police",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 3.72
+        },
+        {
+          "name": "President's College",
+          "amenity": "school",
+          "depth_m": 2.97
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.9
+        },
+        {
+          "name": "National STD / AIDS Control Programme (NSACP)",
+          "amenity": "hospital",
+          "depth_m": 4.54
+        },
+        {
+          "name": "Royal College",
+          "amenity": "school",
+          "depth_m": 3.24
+        },
+        {
+          "name": "Sirimavo Bandaranaike Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.45
+        },
+        {
+          "name": "Hemas Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.27
+        },
+        {
+          "name": "Ninewells Hospital",
+          "amenity": "hospital",
+          "depth_m": 3.56
+        },
+        {
+          "name": "Stanley Substation",
+          "amenity": "nan",
+          "depth_m": 5.26
+        },
+        {
+          "name": "nan",
+          "amenity": "fire_station",
+          "depth_m": 5.46
+        },
+        {
+          "name": "Sri Sobhitha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.9
+        },
+        {
+          "name": "National Eye Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.56
+        },
+        {
+          "name": "D. S. Senanayake College",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Ramanathan Hindu Ladies College",
+          "amenity": "school",
+          "depth_m": 2.22
+        },
+        {
+          "name": "Ceylinco Healthcare Centre",
+          "amenity": "hospital",
+          "depth_m": 0.33
+        },
+        {
+          "name": "Kings Hospital",
+          "amenity": "hospital",
+          "depth_m": 5.56
+        },
+        {
+          "name": "Adara",
+          "amenity": "clinic",
+          "depth_m": 3.74
+        },
+        {
+          "name": "Practice ground",
+          "amenity": "school",
+          "depth_m": 5.68
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Heamamali balika vidyalaya",
+          "amenity": "school",
+          "depth_m": 5.29
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 2.12
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.8
+        },
+        {
+          "name": "Mahanama Collage",
+          "amenity": "school",
+          "depth_m": 4.36
+        },
+        {
+          "name": "Ladies' College",
+          "amenity": "school",
+          "depth_m": 5.03
+        },
+        {
+          "name": "St. Anthony 's Balika Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.97
+        },
+        {
+          "name": "Bishop's College",
+          "amenity": "school",
+          "depth_m": 5.73
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0305,
+    "calibrated_threshold": 0.525,
+    "random_forest_roc_auc": 0.8852,
+    "gradient_boosting_roc_auc": 0.8679,
+    "ensemble_roc_auc": 0.883,
+    "ensemble_pr_auc": 0.1452,
+    "ensemble_f1_score": 0.2186,
+    "ensemble_precision": 0.1459,
+    "ensemble_recall": 0.4351,
+    "feature_importances": {
+      "dem_conditioned": 0.1936,
+      "hand_m": 0.1872,
+      "slope_deg": 0.1081,
+      "worldcover_lulc": 0.0924,
+      "scs_cn": 0.0767,
+      "twi": 0.0712,
+      "s2_ndwi": 0.0678,
+      "s2_ndvi": 0.0567,
+      "dist_to_river_m": 0.0384,
+      "drainage_density": 0.0306,
+      "spi": 0.0273,
+      "flow_accum": 0.027,
+      "gpm_imerg_extreme_mm": 0.0231
+    }
+  },
+  "exported_at_utc": "2026-12-29T09:57:41.795360+00:00"
+}

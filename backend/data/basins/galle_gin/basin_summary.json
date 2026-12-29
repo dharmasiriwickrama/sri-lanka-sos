@@ -1,0 +1,963 @@
+{
+  "basin_key": "galle_gin",
+  "name": "Galle / Baddegama (Gin Ganga Lower Basin), Sri Lanka",
+  "bbox_wgs84": [
+    80.14,
+    6.02,
+    80.28,
+    6.18
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Baddegama (Gin Ganga)",
+    "baseflow_m": 1.8,
+    "scenarios_m": {
+      "minor_flood_2m": 2.0,
+      "major_flood_4m": 4.0,
+      "critical_flood_6m": 6.0
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Galle / Baddegama (Gin Ganga Lower Basin), Sri Lanka",
+    "river_gauge": "Baddegama (Gin Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 156.744,
+        "population_exposed": 183318
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 21.0105,
+        "population_exposed": 34243
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 50.202,
+        "population_exposed": 64864
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 47.5677,
+        "population_exposed": 15519
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 2.0,
+        "inundated_area_km2": 114.2028,
+        "population_exposed": 107604,
+        "buildings_flooded": 11970,
+        "estimated_damage_usd": 220025248.0,
+        "estimated_damage_lkr": 66007574400.0,
+        "roads_inundated_km": 784.225,
+        "critical_facilities_exposed": 43
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 4.0,
+        "inundated_area_km2": 135.756,
+        "population_exposed": 140106,
+        "buildings_flooded": 18287,
+        "estimated_damage_usd": 429982752.0,
+        "estimated_damage_lkr": 128994825600.0,
+        "roads_inundated_km": 1133.925,
+        "critical_facilities_exposed": 55
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 6.0,
+        "inundated_area_km2": 154.6875,
+        "population_exposed": 166932,
+        "buildings_flooded": 23892,
+        "estimated_damage_usd": 622972800.0,
+        "estimated_damage_lkr": 186891840000.0,
+        "roads_inundated_km": 1445.382,
+        "critical_facilities_exposed": 69
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "Sanghamitta College",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Co-op Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.46
+        },
+        {
+          "name": "Dhamma School",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Yatagala Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Karapitiya Police Post",
+          "amenity": "police",
+          "depth_m": 0.55
+        },
+        {
+          "name": "Thasim Chest Clinic",
+          "amenity": "hospital",
+          "depth_m": 1.55
+        },
+        {
+          "name": "Anuladevi girl school",
+          "amenity": "school",
+          "depth_m": 0.87
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 0.46
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Car Park",
+          "amenity": "hospital",
+          "depth_m": 0.46
+        },
+        {
+          "name": "Sri Dheerananda Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.04
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Karapitiya Teaching Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.47
+        },
+        {
+          "name": "Malharasulliya Boys College",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Vidyaloka College",
+          "amenity": "school",
+          "depth_m": 1.57
+        },
+        {
+          "name": "Asiri Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.79
+        },
+        {
+          "name": "Co-op Hospital New Bullding",
+          "amenity": "hospital",
+          "depth_m": 1.55
+        },
+        {
+          "name": "C.W.W Kannangara Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.17
+        },
+        {
+          "name": "Athiligoda Sudharshi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.61
+        },
+        {
+          "name": "Rathgama Police Station",
+          "amenity": "police",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Urala Primary School",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Mahamodara Teaching Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.73
+        },
+        {
+          "name": "Jennath International School",
+          "amenity": "school",
+          "depth_m": 1.6
+        },
+        {
+          "name": "Leeds International College",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 2.0
+        },
+        {
+          "name": "The International School",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Srikatha Medical Center",
+          "amenity": "clinic",
+          "depth_m": 0.15
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.16
+        },
+        {
+          "name": "Suwani Health Care (Pvt) L",
+          "amenity": "hospital",
+          "depth_m": 1.36
+        },
+        {
+          "name": "A.R.M. Thassim College",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "Ginthota Sri Medhankara Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.75
+        },
+        {
+          "name": "Medical Center Dr. Dias G.A",
+          "amenity": "clinic",
+          "depth_m": 1.71
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 1.63
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 1.46
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 0.97
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 1.46
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 1.46
+        },
+        {
+          "name": "Rajgama Government Dispensary",
+          "amenity": "hospital",
+          "depth_m": 0.84
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 2.0
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 2.0
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Sanghamitta College",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Ceylinco Sussex College - Galle",
+          "amenity": "school",
+          "depth_m": 1.22
+        },
+        {
+          "name": "Co-op Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.46
+        },
+        {
+          "name": "Kalegana Piyatissa Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.7
+        },
+        {
+          "name": "Dhamma School",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Yatagala Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Karapitiya Police Post",
+          "amenity": "police",
+          "depth_m": 2.55
+        },
+        {
+          "name": "Thasim Chest Clinic",
+          "amenity": "hospital",
+          "depth_m": 3.55
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 1.96
+        },
+        {
+          "name": "Anuladevi girl school",
+          "amenity": "school",
+          "depth_m": 2.87
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 2.46
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Car Park",
+          "amenity": "hospital",
+          "depth_m": 2.46
+        },
+        {
+          "name": "Sri Dheerananda Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.04
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Cancer Unit Karapitiya",
+          "amenity": "hospital",
+          "depth_m": 0.92
+        },
+        {
+          "name": "Karapitiya Teaching Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.47
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 1.99
+        },
+        {
+          "name": "Malharasulliya Boys College",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Vidyaloka College",
+          "amenity": "school",
+          "depth_m": 3.57
+        },
+        {
+          "name": "Asiri Hospital",
+          "amenity": "hospital",
+          "depth_m": 3.79
+        },
+        {
+          "name": "Co-op Hospital New Bullding",
+          "amenity": "hospital",
+          "depth_m": 3.55
+        },
+        {
+          "name": "C.W.W Kannangara Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.17
+        },
+        {
+          "name": "Athiligoda Sudharshi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.61
+        },
+        {
+          "name": "Rathgama Police Station",
+          "amenity": "police",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Urala Primary School",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Mahamodara Teaching Hospital",
+          "amenity": "hospital",
+          "depth_m": 3.73
+        },
+        {
+          "name": "Jennath International School",
+          "amenity": "school",
+          "depth_m": 3.6
+        },
+        {
+          "name": "Leeds International College",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 4.0
+        },
+        {
+          "name": "The International School",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Srikatha Medical Center",
+          "amenity": "clinic",
+          "depth_m": 2.15
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.16
+        },
+        {
+          "name": "Suwani Health Care (Pvt) L",
+          "amenity": "hospital",
+          "depth_m": 3.36
+        },
+        {
+          "name": "Sudarma College",
+          "amenity": "school",
+          "depth_m": 1.38
+        },
+        {
+          "name": "A.R.M. Thassim College",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "Sahana Medical Centre & Laboratory Complex",
+          "amenity": "clinic",
+          "depth_m": 1.62
+        },
+        {
+          "name": "Ruhunu Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.49
+        },
+        {
+          "name": "Ginthota Sri Medhankara Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.75
+        },
+        {
+          "name": "Zahira College",
+          "amenity": "school",
+          "depth_m": 0.21
+        },
+        {
+          "name": "Gintota Central Dispensary",
+          "amenity": "clinic",
+          "depth_m": 1.88
+        },
+        {
+          "name": "Jannath International School",
+          "amenity": "school",
+          "depth_m": 0.49
+        },
+        {
+          "name": "Al-Bayan Arabic College",
+          "amenity": "school",
+          "depth_m": 1.36
+        },
+        {
+          "name": "Medical Center Dr. Dias G.A",
+          "amenity": "clinic",
+          "depth_m": 3.71
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 3.63
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 3.46
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 2.97
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 3.46
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 3.46
+        },
+        {
+          "name": "Rajgama Government Dispensary",
+          "amenity": "hospital",
+          "depth_m": 2.84
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 4.0
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 4.0
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Sanghamitta College",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Ceylinco Sussex College - Galle",
+          "amenity": "school",
+          "depth_m": 3.22
+        },
+        {
+          "name": "Co-op Hospital",
+          "amenity": "hospital",
+          "depth_m": 4.46
+        },
+        {
+          "name": "Kalegana Piyatissa Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.7
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 1.75
+        },
+        {
+          "name": "Southlands College",
+          "amenity": "school",
+          "depth_m": 0.98
+        },
+        {
+          "name": "C.W.W Kannangara Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.84
+        },
+        {
+          "name": "Dhamma School",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Yatagala Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Baddegama Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.21
+        },
+        {
+          "name": "Karapitiya Police Post",
+          "amenity": "police",
+          "depth_m": 4.55
+        },
+        {
+          "name": "Thasim Chest Clinic",
+          "amenity": "hospital",
+          "depth_m": 5.55
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 3.96
+        },
+        {
+          "name": "Anuladevi girl school",
+          "amenity": "school",
+          "depth_m": 4.87
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 4.46
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Car Park",
+          "amenity": "hospital",
+          "depth_m": 4.46
+        },
+        {
+          "name": "Sri Dheerananda Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 5.04
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 1.28
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Sri Lanka Police Galle",
+          "amenity": "police",
+          "depth_m": 1.17
+        },
+        {
+          "name": "Cancer Unit Karapitiya",
+          "amenity": "hospital",
+          "depth_m": 2.92
+        },
+        {
+          "name": "Karapitiya Teaching Hospital",
+          "amenity": "hospital",
+          "depth_m": 4.47
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 3.99
+        },
+        {
+          "name": "Malharasulliya Boys College",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Vidyaloka College",
+          "amenity": "school",
+          "depth_m": 5.57
+        },
+        {
+          "name": "Asiri Hospital",
+          "amenity": "hospital",
+          "depth_m": 5.79
+        },
+        {
+          "name": "Co-op Hospital New Bullding",
+          "amenity": "hospital",
+          "depth_m": 5.55
+        },
+        {
+          "name": "C.W.W Kannangara Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.17
+        },
+        {
+          "name": "Athiligoda Sudharshi Vidyalaya",
+          "amenity": "school",
+          "depth_m": 4.61
+        },
+        {
+          "name": "Rathgama Police Station",
+          "amenity": "police",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Urala Primary School",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Mahamodara Teaching Hospital",
+          "amenity": "hospital",
+          "depth_m": 5.73
+        },
+        {
+          "name": "Jennath International School",
+          "amenity": "school",
+          "depth_m": 5.6
+        },
+        {
+          "name": "Leeds International College",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 6.0
+        },
+        {
+          "name": "The International School",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "Srikatha Medical Center",
+          "amenity": "clinic",
+          "depth_m": 4.15
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.16
+        },
+        {
+          "name": "Suwani Health Care (Pvt) L",
+          "amenity": "hospital",
+          "depth_m": 5.36
+        },
+        {
+          "name": "Sudarma College",
+          "amenity": "school",
+          "depth_m": 3.38
+        },
+        {
+          "name": "A.R.M. Thassim College",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "AHS Hostel (university of ruhuna)",
+          "amenity": "hospital",
+          "depth_m": 0.8
+        },
+        {
+          "name": "Sahana Medical Centre & Laboratory Complex",
+          "amenity": "clinic",
+          "depth_m": 3.62
+        },
+        {
+          "name": "Ruhunu Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.49
+        },
+        {
+          "name": "Ginthota Sri Medhankara Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 5.75
+        },
+        {
+          "name": "nan",
+          "amenity": "clinic",
+          "depth_m": 1.91
+        },
+        {
+          "name": "German Sri Lanka Friendship Hospital For Women",
+          "amenity": "hospital",
+          "depth_m": 1.72
+        },
+        {
+          "name": "Zahira College",
+          "amenity": "school",
+          "depth_m": 2.21
+        },
+        {
+          "name": "Gintota Central Dispensary",
+          "amenity": "clinic",
+          "depth_m": 3.88
+        },
+        {
+          "name": "Jannath International School",
+          "amenity": "school",
+          "depth_m": 2.49
+        },
+        {
+          "name": "Al-Bayan Arabic College",
+          "amenity": "school",
+          "depth_m": 3.36
+        },
+        {
+          "name": "Richard Pathirana Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.74
+        },
+        {
+          "name": "Richard Pathirana Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.81
+        },
+        {
+          "name": "Watareka Sri Sohitha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.42
+        },
+        {
+          "name": "Medical Center Dr. Dias G.A",
+          "amenity": "clinic",
+          "depth_m": 5.71
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 0.66
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 5.63
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 5.46
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 4.97
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 5.46
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 5.46
+        },
+        {
+          "name": "Wanduramba Central College",
+          "amenity": "school",
+          "depth_m": 1.57
+        },
+        {
+          "name": "Rajgama Government Dispensary",
+          "amenity": "hospital",
+          "depth_m": 4.84
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 6.0
+        },
+        {
+          "name": "SriSuman Kanitu Viduhala",
+          "amenity": "school",
+          "depth_m": 6.0
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0659,
+    "calibrated_threshold": 0.575,
+    "random_forest_roc_auc": 0.9289,
+    "gradient_boosting_roc_auc": 0.9298,
+    "ensemble_roc_auc": 0.9306,
+    "ensemble_pr_auc": 0.3928,
+    "ensemble_f1_score": 0.5098,
+    "ensemble_precision": 0.3717,
+    "ensemble_recall": 0.8112,
+    "feature_importances": {
+      "dem_conditioned": 0.235,
+      "slope_deg": 0.1496,
+      "worldcover_lulc": 0.1372,
+      "scs_cn": 0.118,
+      "s2_ndwi": 0.0853,
+      "hand_m": 0.0767,
+      "s2_ndvi": 0.0651,
+      "twi": 0.0429,
+      "drainage_density": 0.0268,
+      "flow_accum": 0.0172,
+      "spi": 0.0159,
+      "gpm_imerg_extreme_mm": 0.0158,
+      "dist_to_river_m": 0.0145
+    }
+  },
+  "exported_at_utc": "2026-12-29T09:57:56.774119+00:00"
+}
