@@ -1,0 +1,347 @@
+"""API Router for Extended Sri Lanka Hazards (7 Live Hazards):
+- Lightning & Severe Thunderstorms
+- Reservoir Spillway & Dam Release Risk
+- Urban Flash Flood / Drainage Overflow
+- Coastal High Waves, Rip Currents & Storm Surge
+- Coastal Erosion & Marine Oil-Spill / Algal Bloom Watch
+- Dengue / Vector-Borne Climate Outbreak Risk
+- Geomagnetic / Space Weather Storms
+"""
+from __future__ import annotations
+
+import json
+from typing import Any
+from fastapi import APIRouter, Query
+
+from app.config import settings
+from app.db_duckdb import query_dicts
+from app.db_sqlite import SessionLocal
+from app.models import Dataset
+from app.services.intelligence import get_gn_division_ml_risks
+from pipeline.extended_hazards_ingest import run_all_extended_hazards
+
+router = APIRouter(prefix="/hazards/extended", tags=["Extended Multi-Hazard Intelligence"])
+
+
+def _ds_meta(slug: str) -> dict[str, Any]:
+    db = SessionLocal()
+    try:
+        ds = db.query(Dataset).filter_by(slug=slug).first()
+        if not ds:
+            return {"last_updated_at": None, "freshness_status": "unknown", "metadata": {}}
+        return {
+            "last_updated_at": ds.last_updated_at.isoformat() if ds.last_updated_at else None,
+            "freshness_status": ds.freshness_status,
+            "metadata": json.loads(ds.metadata_json) if ds.metadata_json else {},
+        }
+    finally:
+        db.close()
+
+
+def _safe_query(sql: str) -> list[dict[str, Any]]:
+    try:
+        return query_dicts(sql)
+    except Exception:
+        return []
+
+
+@router.get("/lightning")
+def lightning_risk() -> dict[str, Any]:
+    rows = _safe_query("SELECT * FROM lightning_risk_live ORDER BY lightning_risk_score DESC")
+    ds_rows = _safe_query("SELECT * FROM lightning_risk_ds_live ORDER BY lightning_risk_score DESC, cape_24h_peak_jkg DESC")
+    st = _ds_meta("lightning_urban_flash_flood")
+    return {
+        "product_type": "lightning_severe_thunderstorm_risk_ds_level",
+        "is_official_warning": False,
+        "source_resolution_m": 9000,
+        "coarse_source_downscaled": True,
+        "last_detected_at": rows[0]["last_detected_at"] if rows else st["last_updated_at"],
+        "last_updated_at": st["last_updated_at"],
+        "elevated_count": sum(1 for r in rows if r.get("risk_level") in ("Moderate", "High", "Extreme")),
+        "count": len(rows),
+        "items": rows,
+        "ds_count": len(ds_rows),
+        "ds_elevated_count": sum(1 for r in ds_rows if r.get("risk_level") in ("Moderate", "High", "Extreme")),
+        "ds_high_count": sum(1 for r in ds_rows if r.get("risk_level") in ("High", "Extreme")),
+        "ds_items": ds_rows,
+        "disclaimer": "DS-level CIN-gated convective CAPE, Lifted Index & orographic uplift screening (~9 km ECMWF/GFS downscaled to 339 DS divisions). Not direct lightning strike telemetry; follow Dept. of Meteorology Sri Lanka advisories.",
+    }
+
+
+@router.get("/reservoir-spillway")
+def reservoir_spillway_risk() -> dict[str, Any]:
+    rows = _safe_query("SELECT * FROM reservoir_spillway_live ORDER BY spill_risk_score DESC, est_downstream_rise_m DESC, storage_pct DESC")
+    st = _ds_meta("reservoir_spillway_risk")
+    return {
+        "product_type": "reservoir_spillway_dam_release_risk",
+        "is_official_warning": False,
+        "last_detected_at": rows[0]["last_detected_at"] if rows else st["last_updated_at"],
+        "last_updated_at": st["last_updated_at"],
+        "spilling_or_high_count": sum(1 for r in rows if int(r.get("spill_risk_score") or 0) >= 80),
+        "downstream_impact_count": sum(1 for r in rows if float(r.get("est_downstream_rise_m") or 0.0) > 0.0),
+        "count": len(rows),
+        "items": rows,
+        "disclaimer": "Live Mahaweli WMS & Irrigation Dept reservoir storage levels coupled with downstream river gauges. Official spill gate releases are issued by the Irrigation Dept & Mahaweli Authority.",
+    }
+
+
+@router.get("/urban-flash-flood")
+def urban_flash_flood_risk() -> dict[str, Any]:
+    rows = _safe_query("SELECT * FROM urban_flash_flood_live ORDER BY drainage_risk_score DESC")
+    gn_rows = _safe_query("SELECT * FROM urban_flash_flood_gn_live ORDER BY drainage_risk_score DESC, urban_runoff_3h_mm DESC, pop_density_km2 DESC LIMIT 150")
+    gn_stats = _safe_query("SELECT COUNT(*) AS total, SUM(CASE WHEN risk_level IN ('Moderate','High','Extreme') THEN 1 ELSE 0 END) AS elevated FROM urban_flash_flood_gn_live")
+    gn_total = int(gn_stats[0]["total"]) if gn_stats else 0
+    gn_elev = int(gn_stats[0]["elevated"] or 0) if gn_stats else 0
+    st = _ds_meta("lightning_urban_flash_flood")
+    return {
+        "product_type": "urban_flash_flood_drainage_overflow_gn_level",
+        "is_official_warning": False,
+        "last_detected_at": rows[0]["last_detected_at"] if rows else st["last_updated_at"],
+        "last_updated_at": st["last_updated_at"],
+        "elevated_count": sum(1 for r in rows if r.get("risk_level") in ("Moderate", "High", "Extreme")),
+        "count": len(rows),
+        "items": rows,
+        "gn_total": gn_total,
+        "gn_elevated_count": gn_elev,
+        "gn_items": gn_rows,
+        "disclaimer": "14,043-GN Urban SCS-CN runoff, local HAND drainage bottleneck & 1h/3h intense rainfall screening. NOT an official municipal flood warning.",
+    }
+
+
+@router.get("/urban-flash-flood/gn")
+def urban_flash_flood_gn(
+    q: str | None = Query(default=None),
+    district: str | None = Query(default=None),
+    limit: int = Query(default=150, ge=1, le=500),
+) -> dict[str, Any]:
+    """Search Urban Flash Flood / Drainage Overflow risk across all 14,043 Sri Lanka GN divisions."""
+    where_clauses: list[str] = []
+    params: list[Any] = []
+    if district:
+        where_clauses.append("LOWER(district) = LOWER(?)")
+        params.append(district.strip())
+    if q:
+        pat = f"%{q.strip().lower()}%"
+        where_clauses.append("(LOWER(gn_division) LIKE ? OR LOWER(ds_division) LIKE ? OR LOWER(district) LIKE ?)")
+        params.extend([pat, pat, pat])
+    where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+    try:
+        items = query_dicts(
+            f"SELECT * FROM urban_flash_flood_gn_live {where_sql} ORDER BY drainage_risk_score DESC, urban_runoff_3h_mm DESC, pop_density_km2 DESC LIMIT ?",
+            params + [limit],
+        )
+    except Exception:
+        items = []
+    return {
+        "product_type": "urban_flash_flood_gn_search",
+        "is_official_warning": False,
+        "count": len(items),
+        "items": items,
+    }
+
+
+@router.get("/coastal-waves")
+def coastal_waves_risk() -> dict[str, Any]:
+    rows = _safe_query("SELECT * FROM coastal_waves_live ORDER BY wave_24h_peak_m DESC")
+    st = _ds_meta("marine_coastal_hazards")
+    return {
+        "product_type": "coastal_high_waves_rip_currents_storm_surge",
+        "is_official_warning": False,
+        "last_detected_at": rows[0]["last_detected_at"] if rows else st["last_updated_at"],
+        "last_updated_at": st["last_updated_at"],
+        "elevated_count": sum(1 for r in rows if r.get("risk_level") in ("Moderate", "High")),
+        "count": len(rows),
+        "items": rows,
+        "disclaimer": "Open-Meteo Marine (ECMWF WAM/CMEMS) wave & surge screening. Follow Dept. of Meteorology naval & fishing advisories.",
+    }
+
+
+@router.get("/coastal-erosion")
+def coastal_erosion_marine_watch() -> dict[str, Any]:
+    rows = _safe_query("SELECT * FROM coastal_erosion_marine_live ORDER BY wave_energy_kw_m DESC")
+    st = _ds_meta("marine_coastal_hazards")
+    return {
+        "product_type": "coastal_erosion_oil_spill_algal_bloom_watch",
+        "is_official_warning": False,
+        "last_detected_at": rows[0]["last_detected_at"] if rows else st["last_updated_at"],
+        "last_updated_at": st["last_updated_at"],
+        "elevated_count": sum(1 for r in rows if r.get("erosion_risk_level") in ("Moderate", "High") or r.get("algal_bloom_risk") == "Elevated"),
+        "count": len(rows),
+        "items": rows,
+        "disclaimer": "Wave-energy erosion index, SST/runoff algal suitability, and shipping-corridor watch. Follow MEPA Sri Lanka for official marine pollution alerts.",
+    }
+
+
+@router.get("/dengue")
+def dengue_climate_risk(
+    q: str | None = Query(default=None),
+    district: str | None = Query(default=None),
+    limit: int = Query(default=350, ge=1, le=500),
+) -> dict[str, Any]:
+    rows = _safe_query("SELECT * FROM dengue_climate_live ORDER BY dengue_suitability_score DESC, pop_density_km2 DESC")
+    if district:
+        t = district.strip().lower()
+        rows = [r for r in rows if str(r.get("district", "")).lower() == t]
+    if q:
+        t = q.strip().lower()
+        rows = [
+            r for r in rows
+            if t in str(r.get("ds_division", "")).lower() or t in str(r.get("district", "")).lower()
+        ]
+    st = _ds_meta("dengue_climate_suitability")
+    return {
+        "product_type": "dengue_vector_climate_suitability_ds_level",
+        "is_official_warning": False,
+        "last_detected_at": rows[0]["last_detected_at"] if rows else st["last_updated_at"],
+        "last_updated_at": st["last_updated_at"],
+        "high_suitability_count": sum(1 for r in rows if r.get("risk_level") == "High"),
+        "count": len(rows),
+        "items": rows[:limit],
+        "disclaimer": "DS-division climatic Aedes aegypti vector suitability index (IDW rain, lapse-adjusted temp, humidity, pop density) — NOT an official Epidemiology Unit Sri Lanka dengue case count.",
+    }
+
+
+@router.get("/space-weather")
+def space_weather_storms() -> dict[str, Any]:
+    rows = _safe_query("SELECT * FROM space_weather_live LIMIT 1")
+    st = _ds_meta("noaa_swpc_space_weather")
+    item = rows[0] if rows else None
+    return {
+        "product_type": "geomagnetic_space_weather_storms",
+        "is_official_warning": False,
+        "last_detected_at": item["last_detected_at"] if item else st["last_updated_at"],
+        "last_updated_at": st["last_updated_at"],
+        "current": item,
+        "disclaimer": "Live NOAA SWPC Kp-index, solar wind IMF Bz, and GOES X-ray flux monitoring for Sri Lanka GNSS, aviation, and HF radio resilience.",
+    }
+
+
+@router.get("/all")
+def all_extended_hazards() -> dict[str, Any]:
+    """Single-call bundle returning all 7 extended live hazards for the dashboard."""
+    return {
+        "lightning": lightning_risk(),
+        "reservoir_spillway": reservoir_spillway_risk(),
+        "urban_flash_flood": urban_flash_flood_risk(),
+        "coastal_waves": coastal_waves_risk(),
+        "coastal_erosion": coastal_erosion_marine_watch(),
+        "dengue": dengue_climate_risk(q=None, district=None, limit=350),
+        "space_weather": space_weather_storms(),
+    }
+
+
+@router.post("/refresh")
+def refresh_extended_hazards() -> dict[str, Any]:
+    """Manually refresh all 7 extended live hazard feeds."""
+    return run_all_extended_hazards()
+
+
+@router.get("/affected-gns")
+def affected_gn_divisions(
+    hazard: str = Query(default="reservoir_spillway"),
+    limit: int = Query(default=1000, ge=1, le=5000),
+) -> dict[str, Any]:
+    """Return all affected GN divisions for Spillway, River Floods, Landslides, or Urban Flash Floods."""
+    import numpy as np
+    import pandas as pd
+    from scipy.spatial import cKDTree
+
+    h = hazard.strip().lower()
+    items: list[dict[str, Any]] = []
+
+    if h == "landslides":
+        gns, _ = get_gn_division_ml_risks(limit=5000)
+        for g in gns:
+            if g.get("dynamic_risk_level") in ("Very High", "High"):
+                items.append(
+                    {
+                        "code": g.get("gn_code", ""),
+                        "name": g.get("name", ""),
+                        "ds_division": g.get("ds_division", ""),
+                        "district": g.get("district", ""),
+                        "level": g.get("dynamic_risk_level", "High"),
+                        "metric": f"{(float(g.get('dynamic_risk_score') or 0) * 100):.1f}% Risk • Slope {g.get('slope_deg')}° • 48h {g.get('rain_48h_mm') or 0}mm",
+                    }
+                )
+    elif h == "urban_flash_flood":
+        rows = _safe_query(
+            f"SELECT * FROM urban_flash_flood_gn_live WHERE risk_level IN ('Extreme','High','Moderate') ORDER BY drainage_risk_score DESC, urban_runoff_3h_mm DESC LIMIT {int(limit)}"
+        )
+        for r in rows:
+            items.append(
+                {
+                    "code": r.get("gn_code", ""),
+                    "name": r.get("gn_division", ""),
+                    "ds_division": r.get("ds_division", ""),
+                    "district": r.get("district", ""),
+                    "level": r.get("risk_level", "Moderate"),
+                    "metric": f"Score {r.get('drainage_risk_score')}/100 • 1h {r.get('rain_1h_peak_mm')}mm • Runoff {r.get('urban_runoff_3h_mm')}mm • HAND {r.get('hand_m')}m",
+                }
+            )
+    elif h in ("reservoir_spillway", "rivers"):
+        gn_parquet = settings.analytics_dir / "sri_lanka_gn_master.parquet"
+        if gn_parquet.exists():
+            df_gn = pd.read_parquet(
+                gn_parquet,
+                columns=["gn_code", "name", "ds_division", "district", "lat", "lon", "elev_m", "slope_deg"],
+            )
+            if h == "reservoir_spillway":
+                sp_rows = _safe_query(
+                    "SELECT reservoir, district, receiving_river_basin, spill_status, est_downstream_rise_m FROM reservoir_spillway_live WHERE spill_risk_score >= 80"
+                )
+                dist_res: dict[str, list[str]] = {}
+                for sr in sp_rows:
+                    d = str(sr.get("district") or "")
+                    if d:
+                        lbl = f"{sr.get('reservoir')} ({sr.get('receiving_river_basin') or ''})"
+                        dist_res.setdefault(d, []).append(lbl)
+                if dist_res:
+                    sub = df_gn[df_gn["district"].isin(dist_res.keys()) & (df_gn["slope_deg"] <= 5.0)].copy()
+                    # Prioritize lowest elevation / valley floor GNs per district
+                    sub["dist_p35_elev"] = sub.groupby("district")["elev_m"].transform(lambda s: np.percentile(s.dropna(), 35) if len(s.dropna()) else 50.0)
+                    lowland = sub[sub["elev_m"] <= sub["dist_p35_elev"]].sort_values(by=["elev_m", "slope_deg"])
+                    for row in lowland.head(limit).itertuples(index=False):
+                        res_list = ", ".join(dist_res.get(str(row.district), [])[:2])
+                        items.append(
+                            {
+                                "code": str(row.gn_code),
+                                "name": str(row.name),
+                                "ds_division": str(row.ds_division),
+                                "district": str(row.district),
+                                "level": "Downstream Flood Watch",
+                                "metric": f"Downstream of {res_list} • Elev {round(float(row.elev_m), 1)}m • Slope {round(float(row.slope_deg), 1)}°",
+                            }
+                        )
+            else:
+                g_rows = _safe_query(
+                    "SELECT gauge, basin, district, lat, lon, current_stage, water_level_m FROM river_gauges_live WHERE current_stage != 'Normal'"
+                )
+                valid_g = [g for g in g_rows if g.get("lat") is not None and g.get("lon") is not None]
+                if valid_g:
+                    tree = cKDTree(df_gn[["lat", "lon"]].to_numpy(dtype=float))
+                    seen_codes: set[str] = set()
+                    for g in valid_g:
+                        idxs = tree.query_ball_point([float(g["lat"]), float(g["lon"])], r=0.10)
+                        local = df_gn.iloc[idxs]
+                        lowland = local[local["slope_deg"] <= 5.5].sort_values(by=["elev_m", "slope_deg"]).head(80)
+                        for row in lowland.itertuples(index=False):
+                            code = str(row.gn_code)
+                            if code in seen_codes:
+                                continue
+                            seen_codes.add(code)
+                            items.append(
+                                {
+                                    "code": code,
+                                    "name": str(row.name),
+                                    "ds_division": str(row.ds_division),
+                                    "district": str(row.district),
+                                    "level": str(g.get("current_stage") or "Alert"),
+                                    "metric": f"{g.get('gauge')} ({g.get('basin')}: {g.get('water_level_m')}m) • Elev {round(float(row.elev_m), 1)}m",
+                                }
+                            )
+
+    return {
+        "hazard": h,
+        "count": len(items),
+        "items": items[:limit],
+    }

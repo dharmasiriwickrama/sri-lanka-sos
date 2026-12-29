@@ -1,0 +1,1308 @@
+"""Extended Multi-Hazard Ingestion Pipelines for LankaWeather (7 Live Hazards):
+1. Lightning & Severe Thunderstorms (Open-Meteo CAPE + CIN initiation gate + Lifted Index + convective showers + WMO 95/96/99)
+2. Urban Flash Flood / Drainage Overflow (Urban SCS-CN antecedent soil-moisture runoff + 1h/3h peak intensity + urban density + low-HAND GNs)
+3. Reservoir Spillway & Dam Release Risk (Verified districts, exact dam coords, receiving river basin & downstream river flood impact)
+4. Coastal High Waves, Rip Currents & Storm Surge (Open-Meteo Marine API across 12 SL coastal sectors)
+5. Coastal Erosion & Marine Oil-Spill / Algal Bloom Watch (Wave energy flux 0.49*Hs^2*Tp + SST + shipping corridor)
+6. Dengue / Vector-Borne Climate Outbreak Risk at DS-Division Level (~331 DS divisions with IDW + elevation lapse rate + pop density)
+7. Geomagnetic / Space Weather Storms (NOAA SWPC live Kp-index, IMF Bz, GOES X-ray flux -> G/R scales)
+"""
+from __future__ import annotations
+
+import json
+import logging
+import math
+from datetime import datetime, timezone
+from typing import Any
+
+import httpx
+import numpy as np
+import pandas as pd
+from scipy.spatial import cKDTree
+
+from app.config import settings
+from app.db_duckdb import get_duckdb, query_dicts
+from app.db_sqlite import SessionLocal
+from app.geodata import SRI_LANKA_DISTRICTS
+from app.models import Dataset, ProcessingJob
+
+logger = logging.getLogger("lankaweather.pipeline.extended_hazards")
+
+OPEN_METEO_FORECAST_URL = "https://api.open-meteo.com/v1/forecast"
+OPEN_METEO_MARINE_URL = "https://marine-api.open-meteo.com/v1/marine"
+NOAA_SWPC_KP_URL = "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json"
+NOAA_SWPC_XRAY_URL = "https://services.swpc.noaa.gov/json/goes/primary/xrays-6-hour.json"
+NOAA_SWPC_MAG_URL = "https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json"
+
+SL_COASTAL_SECTORS: list[dict[str, Any]] = [
+    {"sector": "Colombo Port / West", "district": "Colombo", "coast": "West", "lat": 6.94, "lon": 79.80, "shipping_lane": "High (Main E-W Lane / Port)"},
+    {"sector": "Negombo Lagoon / West", "district": "Gampaha", "coast": "West", "lat": 7.21, "lon": 79.79, "shipping_lane": "Moderate (Approach)"},
+    {"sector": "Kalutara / Beruwala", "district": "Kalutara", "coast": "West", "lat": 6.56, "lon": 79.91, "shipping_lane": "High (Coastal Lane)"},
+    {"sector": "Galle / Unawatuna", "district": "Galle", "coast": "South", "lat": 6.00, "lon": 80.22, "shipping_lane": "Very High (Main E-W TSS)"},
+    {"sector": "Matara / Dondra Head", "district": "Matara", "coast": "South", "lat": 5.90, "lon": 80.59, "shipping_lane": "Very High (Dondra TSS)"},
+    {"sector": "Hambantota / Tangalle", "district": "Hambantota", "coast": "South", "lat": 6.10, "lon": 81.14, "shipping_lane": "Very High (Port / E-W Lane)"},
+    {"sector": "Pottuvil / Arugam Bay", "district": "Ampara", "coast": "East", "lat": 6.84, "lon": 81.88, "shipping_lane": "Low"},
+    {"sector": "Batticaloa / Pasikudah", "district": "Batticaloa", "coast": "East", "lat": 7.75, "lon": 81.75, "shipping_lane": "Low"},
+    {"sector": "Trincomalee Harbour", "district": "Trincomalee", "coast": "East", "lat": 8.56, "lon": 81.28, "shipping_lane": "Moderate (Natural Harbour)"},
+    {"sector": "Mullaitivu Coast", "district": "Mullaitivu", "coast": "Northeast", "lat": 9.28, "lon": 80.85, "shipping_lane": "Low"},
+    {"sector": "Jaffna / Point Pedro", "district": "Jaffna", "coast": "North", "lat": 9.84, "lon": 80.25, "shipping_lane": "Moderate (Palk Strait)"},
+    {"sector": "Mannar / Kalpitiya", "district": "Puttalam", "coast": "Northwest", "lat": 8.24, "lon": 79.70, "shipping_lane": "Moderate (Gulf of Mannar)"},
+]
+
+DISTRICT_COORD_MAP: dict[str, tuple[float, float]] = {
+    d["name"].lower(): (float(d["lat"]), float(d["lon"])) for d in SRI_LANKA_DISTRICTS
+}
+
+DISTRICT_ALIASES: dict[str, str] = {
+    "anuradapura": "Anuradhapura",
+    "moneragala": "Monaragala",
+    "nuwaraeliya": "Nuwara Eliya",
+    "mullativu": "Mullaitivu",
+    "hambanthota": "Hambantota",
+    "polonnaruva": "Polonnaruwa",
+}
+
+# Verified major Sri Lanka reservoir -> (correct_district, receiving_river_basin, lat, lon)
+RESERVOIR_EXACT_REGISTRY: dict[str, tuple[str, str, float, float]] = {
+    "victoria": ("Kandy", "Mahaweli Ganga", 7.241, 80.785),
+    "randenigala": ("Kandy", "Mahaweli Ganga", 7.202, 80.923),
+    "rantambe": ("Kandy", "Mahaweli Ganga", 7.203, 80.950),
+    "polgolla": ("Kandy", "Mahaweli Ganga", 7.322, 80.646),
+    "kotmale": ("Nuwara Eliya", "Mahaweli Ganga", 7.063, 80.597),
+    "upper kotmale": ("Nuwara Eliya", "Mahaweli Ganga", 6.949, 80.659),
+    "castlereigh": ("Nuwara Eliya", "Kelani Ganga", 6.871, 80.562),
+    "moussakele": ("Nuwara Eliya", "Kelani Ganga", 6.842, 80.545),
+    "samanalawewa": ("Ratnapura", "Walawe Ganga", 6.678, 80.799),
+    "udawalawa": ("Ratnapura", "Walawe Ganga", 6.439, 80.842),
+    "chandrikawewa": ("Ratnapura", "Walawe Ganga", 6.322, 80.854),
+    "bowatenna": ("Matale", "Mahaweli Ganga", 7.667, 80.669),
+    "moragahakanda": ("Matale", "Mahaweli Ganga", 7.694, 80.777),
+    "kaluganga": ("Matale", "Mahaweli Ganga", 7.619, 80.822),
+    "kandalama": ("Matale", "Kala Oya", 7.893, 80.708),
+    "dambuluoya": ("Matale", "Kala Oya", 7.878, 80.648),
+    "maduruoya": ("Ampara", "Maduru Oya", 7.648, 81.209),
+    "ulhitiya": ("Badulla", "Mahaweli Ganga", 7.456, 81.053),
+    "loggaloya": ("Badulla", "Mahaweli Ganga", 7.241, 81.028),
+    "hepolaoya": ("Badulla", "Mahaweli Ganga", 7.291, 81.031),
+    "mapakada": ("Badulla", "Mahaweli Ganga", 7.259, 81.012),
+    "sorabora": ("Badulla", "Mahaweli Ganga", 7.367, 81.012),
+    "dambarawa": ("Badulla", "Mahaweli Ganga", 7.326, 81.019),
+    "nagadeepa": ("Badulla", "Mahaweli Ganga", 7.203, 81.045),
+    "senanayaka sam": ("Ampara", "Gal Oya", 7.204, 81.531),
+    "namal oya": ("Ampara", "Gal Oya", 7.272, 81.559),
+    "ekgal oya": ("Ampara", "Gal Oya", 7.246, 81.694),
+    "ambalan oya": ("Ampara", "Gal Oya", 7.256, 81.662),
+    "kalawewa": ("Anuradhapura", "Kala Oya", 8.015, 80.531),
+    "rajangana": ("Anuradhapura", "Kala Oya", 8.136, 80.228),
+    "rajanganaya": ("Anuradhapura", "Kala Oya", 8.136, 80.228),
+    "nachchaduwa": ("Anuradhapura", "Malwathu Oya", 8.257, 80.478),
+    "nuwara wewa": ("Anuradhapura", "Malwathu Oya", 8.338, 80.427),
+    "nuwarawewa": ("Anuradhapura", "Malwathu Oya", 8.338, 80.427),
+    "tissawewa": ("Anuradhapura", "Malwathu Oya", 8.339, 80.386),
+    "mahakandarawa": ("Anuradhapura", "Malwathu Oya", 8.382, 80.543),
+    "huruluwewa": ("Anuradhapura", "Yan Oya", 8.211, 80.722),
+    "yan oya": ("Anuradhapura", "Yan Oya", 8.765, 80.822),
+    "padaviya": ("Anuradhapura", "Ma Oya", 8.828, 80.774),
+    "minneriya": ("Polonnaruwa", "Mahaweli Ganga", 8.032, 80.892),
+    "kaudulla": ("Polonnaruwa", "Mahaweli Ganga", 8.158, 80.918),
+    "giritale": ("Polonnaruwa", "Mahaweli Ganga", 7.997, 80.922),
+    "pss": ("Polonnaruwa", "Mahaweli Ganga", 7.916, 80.985),
+    "kantale": ("Trincomalee", "Mahaweli Ganga", 8.356, 80.983),
+    "lunugamwehera": ("Hambantota", "Kirindi Oya", 6.357, 81.204),
+    "ridiyagama": ("Hambantota", "Walawe Ganga", 6.215, 80.985),
+    "deduru oya": ("Kurunegala", "Deduru Oya", 7.721, 80.273),
+    "inginimitiya": ("Puttalam", "Mee Oya", 7.943, 80.163),
+    "tabbowa": ("Puttalam", "Mee Oya", 8.075, 79.946),
+}
+
+# Fallback district -> primary river basin
+DISTRICT_PRIMARY_BASIN: dict[str, str] = {
+    "Kandy": "Mahaweli Ganga",
+    "Nuwara Eliya": "Mahaweli Ganga",
+    "Matale": "Mahaweli Ganga",
+    "Badulla": "Mahaweli Ganga",
+    "Polonnaruwa": "Mahaweli Ganga",
+    "Trincomalee": "Mahaweli Ganga",
+    "Ratnapura": "Walawe Ganga",
+    "Ampara": "Gal Oya",
+    "Anuradhapura": "Malwathu Oya",
+    "Hambantota": "Kirindi Oya",
+    "Monaragala": "Menik Ganga",
+    "Kurunegala": "Deduru Oya",
+    "Puttalam": "Mee Oya",
+    "Matara": "Nilwala Ganga",
+    "Galle": "Gin Ganga",
+    "Kalutara": "Kalu Ganga",
+    "Colombo": "Kelani Ganga",
+    "Gampaha": "Aththanagalu Oya",
+    "Batticaloa": "Maduru Oya",
+}
+
+
+def _normalize_district(raw: str | None) -> str:
+    if not raw:
+        return "Unknown"
+    s = str(raw).strip()
+    if not s or s.isdigit():
+        return "Unknown"
+    return DISTRICT_ALIASES.get(s.lower(), s.title())
+
+
+def _upsert_dataset(
+    db,
+    slug: str,
+    name: str,
+    category: str,
+    provider: str,
+    resolution_m: int,
+    temporal_res: str,
+    freshness: str,
+    now: datetime,
+    meta: dict[str, Any],
+) -> None:
+    ds = db.query(Dataset).filter_by(slug=slug).first()
+    if ds is None:
+        db.add(
+            Dataset(
+                slug=slug,
+                name=name,
+                category=category,
+                provider=provider,
+                license="Open Data",
+                native_resolution_m=resolution_m,
+                temporal_resolution=temporal_res,
+                crs="EPSG:4326",
+                last_observed_at=now,
+                last_updated_at=now,
+                freshness_status=freshness,
+                metadata_json=json.dumps(meta),
+            )
+        )
+    else:
+        ds.last_observed_at = now
+        ds.last_updated_at = now
+        ds.freshness_status = freshness
+        ds.metadata_json = json.dumps(meta)
+
+
+def _save_duckdb_table(table_name: str, parquet_name: str, rows: list[dict[str, Any]], schema_cols: list[str]) -> None:
+    settings.analytics_dir.mkdir(parents=True, exist_ok=True)
+    p = settings.analytics_dir / parquet_name
+    df = pd.DataFrame(rows, columns=schema_cols)
+    df.to_parquet(p, index=False)
+    with get_duckdb(read_only=False) as conn:
+        conn.execute(f"CREATE OR REPLACE TABLE {table_name} AS SELECT * FROM read_parquet('{p.as_posix()}')")
+
+
+def ingest_lightning_and_flash_flood() -> dict[str, Any]:
+    """Physics-gated Lightning/Thunderstorm (CAPE + CIN + LI + convective showers + WMO 95/96/99)
+    and Urban Flash Flood (Urban SCS-CN antecedent soil-moisture runoff + 1h/3h peak intensity + urban density)."""
+    now = datetime.now(timezone.utc)
+    db = SessionLocal()
+    job = ProcessingJob(
+        job_name="ingest_lightning_and_flash_flood",
+        dataset_slug="lightning_urban_flash_flood",
+        status="running",
+        started_at=now,
+    )
+    db.add(job)
+    db.commit()
+
+    try:
+        lats = ",".join(str(d["lat"]) for d in SRI_LANKA_DISTRICTS)
+        lons = ",".join(str(d["lon"]) for d in SRI_LANKA_DISTRICTS)
+        r = httpx.get(
+            OPEN_METEO_FORECAST_URL,
+            params={
+                "latitude": lats,
+                "longitude": lons,
+                "current": "weather_code,precipitation,showers,cape",
+                "hourly": "cape,convective_inhibition,lifted_index,precipitation,showers,cloud_cover",
+                "forecast_days": 1,
+                "timezone": "Asia/Colombo",
+            },
+            timeout=20.0,
+        )
+        r.raise_for_status()
+        payload = r.json()
+        items_raw = payload if isinstance(payload, list) else [payload]
+
+        # Pull antecedent soil moisture & trailing 24h rain for Urban SCS-CN Flash Flood runoff
+        soil_map: dict[str, float] = {}
+        rain24_obs_map: dict[str, float] = {}
+        try:
+            for sr in query_dicts("SELECT district, sm_rootzone_m3m3 FROM soil_moisture"):
+                if sr.get("sm_rootzone_m3m3") is not None:
+                    soil_map[str(sr["district"])] = float(sr["sm_rootzone_m3m3"])
+            for rr in query_dicts("SELECT district, rain_24h_mm FROM rainfall_accumulations"):
+                if rr.get("rain_24h_mm") is not None:
+                    rain24_obs_map[str(rr["district"])] = float(rr["rain_24h_mm"])
+        except Exception:
+            pass
+
+        # Compute flat urban lowland GN count & district urban population density from 14,043 GN master
+        urban_flat_gns: dict[str, int] = {}
+        pop_density: dict[str, float] = {}
+        gn_parquet = settings.analytics_dir / "sri_lanka_gn_master.parquet"
+        if gn_parquet.exists():
+            df_gn = pd.read_parquet(gn_parquet, columns=["district", "slope_deg", "elev_m", "population", "area_km2"])
+            flat = df_gn[(df_gn["slope_deg"] <= 3.0) & (df_gn["elev_m"] <= 50.0)]
+            urban_flat_gns = flat.groupby("district").size().to_dict()
+            grp = df_gn.groupby("district").agg(pop=("population", "sum"), area=("area_km2", "sum"))
+            for dist_name, row in grp.iterrows():
+                pop_density[str(dist_name)] = round(float(row["pop"] or 0.0) / max(1.0, float(row["area"] or 1.0)), 1)
+
+        lightning_rows: list[dict[str, Any]] = []
+        flash_rows: list[dict[str, Any]] = []
+
+        for d, rec in zip(SRI_LANKA_DISTRICTS, items_raw):
+            dn = d["name"]
+            cur = rec.get("current", {})
+            hr = rec.get("hourly", {})
+            obs_time = str(cur.get("time") or now.isoformat())
+            wcode = int(cur.get("weather_code") or 0)
+            cape_now = float(cur.get("cape") or 0.0)
+            capes = [float(v) for v in (hr.get("cape") or []) if v is not None]
+            cins = [float(v) for v in (hr.get("convective_inhibition") or []) if v is not None]
+            lis = [float(v) for v in (hr.get("lifted_index") or []) if v is not None]
+            precs = [float(v) for v in (hr.get("precipitation") or []) if v is not None]
+            showers = [float(v) for v in (hr.get("showers") or []) if v is not None]
+
+            cape_peak_24h = round(max([cape_now] + capes), 0) if capes else round(cape_now, 0)
+            # Evaluate CIN at the hour of peak CAPE so capping inversion is measured accurately
+            if capes and cins and len(cins) == len(capes):
+                peak_idx = int(np.argmax(capes))
+                cin_at_peak = round(abs(cins[peak_idx]), 1)
+            else:
+                cin_at_peak = round(abs(min(cins)), 1) if cins else 0.0
+            min_li = round(min(lis), 1) if lis else 0.0
+            conv_peak = round(max([float(cur.get("showers") or 0.0)] + showers), 1) if showers else 0.0
+            rain_1h_peak = round(max([float(cur.get("precipitation") or 0.0)] + precs), 1) if precs else 0.0
+            storm_now = wcode in (95, 96, 99)
+
+            # Physics-based Lightning Initiation Gate:
+            # 1) CIN suppression: strong capping (|CIN| > 50 J/kg) prevents convective storms even with high tropical CAPE
+            cin_gate = math.exp(-max(0.0, cin_at_peak - 40.0) / 110.0)
+            # 2) Convective moisture/trigger gate: if zero showers (<0.4 mm/h) and <1.0 mm/h rain, storms are not initiating
+            has_convective_trigger = storm_now or conv_peak >= 0.4 or rain_1h_peak >= 1.5
+            raw_instability = (cape_peak_24h / 45.0) + max(0.0, (-min_li) * 6.5) + min(30.0, conv_peak * 4.5 + rain_1h_peak * 2.0)
+            gated_score = raw_instability * cin_gate
+            if not has_convective_trigger:
+                gated_score = min(32.0, gated_score * 0.45)
+            if storm_now:
+                gated_score = max(82.0, gated_score + 25.0)
+            l_score = int(max(0, min(100, round(gated_score))))
+
+            if storm_now and (cape_peak_24h >= 1500 or conv_peak >= 5.0):
+                l_level = "Extreme"
+                trigger_txt = "Active Thunderstorm Cell (WMO 95–99)"
+            elif storm_now or l_score >= 70:
+                l_level = "High"
+                trigger_txt = f"Convective Initiation ({conv_peak}mm/h showers, CIN {cin_at_peak})"
+            elif l_score >= 42:
+                l_level = "Moderate"
+                trigger_txt = f"Unstable Air Mass (CAPE {int(cape_peak_24h)}, LI {min_li})"
+            else:
+                l_level = "Low"
+                trigger_txt = "Capped / Dry Convective Layer" if cape_peak_24h >= 1000 else "Stable Atmosphere"
+
+            lightning_rows.append(
+                {
+                    "district_code": d["code"],
+                    "district": dn,
+                    "province": d["province"],
+                    "lat": float(d["lat"]),
+                    "lon": float(d["lon"]),
+                    "cape_now_jkg": round(cape_now, 0),
+                    "cape_24h_peak_jkg": cape_peak_24h,
+                    "cin_jkg": cin_at_peak,
+                    "min_lifted_index": min_li,
+                    "convective_rain_peak_mm": conv_peak,
+                    "weather_code": wcode,
+                    "thunderstorm_active_now": storm_now,
+                    "trigger_summary": trigger_txt,
+                    "lightning_risk_score": l_score,
+                    "risk_level": l_level,
+                    "last_detected_at": obs_time,
+                    "updated_at": now.isoformat(),
+                }
+            )
+
+            # Accurate Urban Flash Flood / Drainage Overflow Detection:
+            # Urban SCS-CN Runoff modulated by live antecedent soil moisture + urban density + 1h/3h peak intensity
+            rain_3h_peak = (
+                round(max(sum(precs[i : i + 3]) for i in range(max(1, len(precs) - 2))), 1)
+                if precs
+                else rain_1h_peak
+            )
+            rain_24h_sum = round(sum(precs), 1)
+            obs_r24 = rain24_obs_map.get(dn, 0.0)
+            sm = soil_map.get(dn, 0.30)
+            dens = pop_density.get(dn, 350.0)
+            flat_gns = int(urban_flat_gns.get(dn, 20))
+
+            # Urban Curve Number (80 rural/dry -> 94 dense impervious saturated city)
+            imperv_boost = min(8.0, math.log1p(dens) * 0.9)
+            sat_boost = max(0.0, (sm - 0.25) * 28.0) + min(4.0, obs_r24 * 0.06)
+            cn_urban = max(78.0, min(95.0, 78.0 + imperv_boost + sat_boost))
+            s_ret = (25400.0 / cn_urban) - 254.0
+            ia = 0.15 * s_ret
+            runoff_3h_mm = round(((rain_3h_peak - ia) ** 2 / (rain_3h_peak - ia + s_ret)), 1) if rain_3h_peak > ia else 0.0
+
+            # Drainage bottleneck score (0-100)
+            f_score = int(
+                min(
+                    100,
+                    round(
+                        rain_1h_peak * 1.9
+                        + runoff_3h_mm * 1.45
+                        + (min(12.0, obs_r24 * 0.15) if rain_3h_peak >= 8.0 else 0.0)
+                    ),
+                )
+            )
+            if rain_1h_peak >= 45.0 or rain_3h_peak >= 75.0 or runoff_3h_mm >= 55.0 or f_score >= 85:
+                f_level = "Extreme"
+            elif rain_1h_peak >= 25.0 or rain_3h_peak >= 45.0 or runoff_3h_mm >= 35.0 or f_score >= 65:
+                f_level = "High"
+            elif rain_1h_peak >= 12.0 or rain_3h_peak >= 22.0 or runoff_3h_mm >= 15.0 or f_score >= 35:
+                f_level = "Moderate"
+            else:
+                f_level = "Low"
+
+            flash_rows.append(
+                {
+                    "district_code": d["code"],
+                    "district": dn,
+                    "province": d["province"],
+                    "lat": float(d["lat"]),
+                    "lon": float(d["lon"]),
+                    "rain_1h_peak_mm": rain_1h_peak,
+                    "rain_3h_peak_mm": rain_3h_peak,
+                    "urban_runoff_3h_mm": runoff_3h_mm,
+                    "antecedent_rain_24h_mm": round(obs_r24, 1),
+                    "soil_moisture_m3m3": round(sm, 3),
+                    "rain_24h_mm": rain_24h_sum,
+                    "lowland_drainage_gns": flat_gns,
+                    "urban_pop_density_km2": dens,
+                    "drainage_risk_score": f_score,
+                    "risk_level": f_level,
+                    "last_detected_at": obs_time,
+                    "updated_at": now.isoformat(),
+                }
+            )
+
+        lightning_rows.sort(key=lambda x: x["lightning_risk_score"], reverse=True)
+        flash_rows.sort(key=lambda x: x["drainage_risk_score"], reverse=True)
+
+        _save_duckdb_table("lightning_risk_live", "lightning_risk_live.parquet", lightning_rows, list(lightning_rows[0].keys()))
+        _save_duckdb_table("urban_flash_flood_live", "urban_flash_flood_live.parquet", flash_rows, list(flash_rows[0].keys()))
+
+        # Extend Lightning & Severe Thunderstorms to all ~339 official Sri Lanka DS Divisions
+        # (4-nearest IDW of 9-13 km ECMWF/GFS CAPE, CIN, LI & convective showers + orographic uplift)
+        ds_lightning_count = 0
+        ds_lightning_high = 0
+        if gn_parquet.exists() and lightning_rows:
+            df_gn_lt = pd.read_parquet(
+                gn_parquet,
+                columns=["ds_division", "district", "province", "lat", "lon", "elev_m", "slope_deg"],
+            )
+            ds_grp = (
+                df_gn_lt.groupby(["district", "ds_division", "province"], as_index=False)
+                .agg(
+                    lat=("lat", "mean"),
+                    lon=("lon", "mean"),
+                    mean_elev_m=("elev_m", "mean"),
+                    max_slope_deg=("slope_deg", "max"),
+                    gn_count=("lat", "count"),
+                )
+            )
+            l_pts = np.asarray([[r["lat"], r["lon"]] for r in lightning_rows], dtype=float)
+            l_cape = np.asarray([r["cape_24h_peak_jkg"] for r in lightning_rows], dtype=float)
+            l_cin = np.asarray([r["cin_jkg"] for r in lightning_rows], dtype=float)
+            l_li = np.asarray([r["min_lifted_index"] for r in lightning_rows], dtype=float)
+            l_shw = np.asarray([r["convective_rain_peak_mm"] for r in lightning_rows], dtype=float)
+            l_storm = {r["district"]: bool(r["thunderstorm_active_now"]) for r in lightning_rows}
+            l_obs = lightning_rows[0]["last_detected_at"]
+
+            ltree = cKDTree(l_pts)
+            ds_xy = ds_grp[["lat", "lon"]].to_numpy(dtype=float)
+            ldists, lidxs = ltree.query(ds_xy, k=4)
+            lw = 1.0 / (ldists + 0.02) ** 1.5
+            lw = lw / lw.sum(axis=1, keepdims=True)
+
+            cape_ds = (l_cape[lidxs] * lw).sum(axis=1)
+            cin_ds = (l_cin[lidxs] * lw).sum(axis=1)
+            li_ds = (l_li[lidxs] * lw).sum(axis=1)
+            shw_ds = (l_shw[lidxs] * lw).sum(axis=1)
+
+            ds_lt_rows: list[dict[str, Any]] = []
+            for i, row in enumerate(ds_grp.itertuples(index=False)):
+                dn = str(row.district)
+                elev = float(row.mean_elev_m) if pd.notna(row.mean_elev_m) else 50.0
+                mslp_deg = float(row.max_slope_deg) if pd.notna(row.max_slope_deg) else 3.0
+                c_val = round(float(cape_ds[i]), 0)
+                cin_val = round(float(cin_ds[i]), 1)
+                li_val = round(float(li_ds[i]), 1)
+                shw_val = round(float(shw_ds[i]), 1)
+                storm_flag = l_storm.get(dn, False)
+
+                cin_gate = math.exp(-max(0.0, cin_val - 40.0) / 110.0)
+                has_trig = storm_flag or shw_val >= 0.4
+                # Orographic convective uplift over foothills/highlands when convective trigger is active
+                oro_boost = 1.0 + 0.14 * max(0.0, min(1.0, (elev - 150.0) / 1000.0)) * max(0.3, min(1.0, mslp_deg / 18.0))
+                raw_inst = ((c_val / 45.0) + max(0.0, (-li_val) * 6.5) + min(30.0, shw_val * 4.5)) * (oro_boost if has_trig else 1.0)
+                gated = raw_inst * cin_gate
+                if not has_trig:
+                    gated = min(32.0, gated * 0.45)
+                if storm_flag:
+                    gated = max(82.0, gated + 25.0)
+                sc = int(max(0, min(100, round(gated))))
+
+                if storm_flag and (c_val >= 1500 or shw_val >= 5.0):
+                    lvl, trig = "Extreme", "Active Thunderstorm Cell (WMO 95–99)"
+                elif storm_flag or sc >= 70:
+                    lvl = "High"
+                    trig = f"Convective Initiation ({shw_val}mm/h, CIN {cin_val})"
+                elif sc >= 42:
+                    lvl = "Moderate"
+                    trig = f"Unstable Air Mass (CAPE {int(c_val)}, LI {li_val})"
+                else:
+                    lvl = "Low"
+                    trig = "Capped / Dry Convective Layer" if c_val >= 1000 else "Stable Atmosphere"
+
+                ds_lt_rows.append(
+                    {
+                        "ds_division": str(row.ds_division),
+                        "district": dn,
+                        "province": str(row.province),
+                        "lat": round(float(row.lat), 4),
+                        "lon": round(float(row.lon), 4),
+                        "mean_elev_m": round(elev, 0),
+                        "cape_24h_peak_jkg": c_val,
+                        "cin_jkg": cin_val,
+                        "min_lifted_index": li_val,
+                        "convective_rain_peak_mm": shw_val,
+                        "thunderstorm_active_now": storm_flag,
+                        "trigger_summary": trig,
+                        "lightning_risk_score": sc,
+                        "risk_level": lvl,
+                        "source_resolution_m": 9000,
+                        "coarse_source_downscaled": True,
+                        "last_detected_at": l_obs,
+                        "updated_at": now.isoformat(),
+                    }
+                )
+
+            ds_lt_rows.sort(key=lambda x: (x["lightning_risk_score"], x["cape_24h_peak_jkg"]), reverse=True)
+            _save_duckdb_table("lightning_risk_ds_live", "lightning_risk_ds_live.parquet", ds_lt_rows, list(ds_lt_rows[0].keys()))
+            ds_lightning_count = len(ds_lt_rows)
+            ds_lightning_high = sum(1 for r in ds_lt_rows if r["risk_level"] in ("High", "Extreme"))
+
+        # Vectorized 14,043-GN Urban Flash Flood / Drainage Overflow scoring (IDW rain + local HAND + NDVI imperviousness + SCS-CN)
+        gn_flash_count = 0
+        gn_high_count = 0
+        if gn_parquet.exists() and flash_rows:
+            df_all_gn = pd.read_parquet(
+                gn_parquet,
+                columns=["gn_code", "name", "ds_division", "district", "province", "lat", "lon", "elev_m", "slope_deg", "ndvi", "population", "area_km2"],
+            )
+            d_pts = np.asarray([[r["lat"], r["lon"]] for r in flash_rows], dtype=float)
+            d_r1 = np.asarray([r["rain_1h_peak_mm"] for r in flash_rows], dtype=float)
+            d_r3 = np.asarray([r["rain_3h_peak_mm"] for r in flash_rows], dtype=float)
+            d_obs24 = np.asarray([r["antecedent_rain_24h_mm"] for r in flash_rows], dtype=float)
+            d_sm = np.asarray([r["soil_moisture_m3m3"] for r in flash_rows], dtype=float)
+            obs_time_gn = flash_rows[0]["last_detected_at"]
+
+            dtree = cKDTree(d_pts)
+            gn_xy = df_all_gn[["lat", "lon"]].to_numpy(dtype=float)
+            ddists, didxs = dtree.query(gn_xy, k=4)
+            dw = 1.0 / (ddists + 0.02) ** 1.5
+            dw = dw / dw.sum(axis=1, keepdims=True)
+
+            r1_gn = (d_r1[didxs] * dw).sum(axis=1)
+            r3_gn = (d_r3[didxs] * dw).sum(axis=1)
+            obs24_gn = (d_obs24[didxs] * dw).sum(axis=1)
+            sm_gn = (d_sm[didxs] * dw).sum(axis=1)
+
+            # Local HAND proxy via 15-nearest GN neighborhood (12th percentile valley floor elevation)
+            gn_tree = cKDTree(gn_xy)
+            _, nb_idxs = gn_tree.query(gn_xy, k=min(15, len(df_all_gn)))
+            elev_arr = pd.to_numeric(df_all_gn["elev_m"], errors="coerce").fillna(40.0).to_numpy(dtype=float)
+            valley_elev = np.percentile(elev_arr[nb_idxs], 12, axis=1)
+            hand_arr = np.clip(elev_arr - valley_elev, 0.0, 500.0)
+
+            slope_arr = pd.to_numeric(df_all_gn["slope_deg"], errors="coerce").fillna(3.0).to_numpy(dtype=float)
+            ndvi_arr = np.clip(pd.to_numeric(df_all_gn["ndvi"], errors="coerce").fillna(0.5).to_numpy(dtype=float), -0.2, 1.0)
+            pop_arr = pd.to_numeric(df_all_gn["population"], errors="coerce").fillna(0.0).to_numpy(dtype=float)
+            area_arr = np.clip(pd.to_numeric(df_all_gn["area_km2"], errors="coerce").fillna(1.0).to_numpy(dtype=float), 0.05, 500.0)
+            dens_arr = pop_arr / area_arr
+
+            # GN Urban Imperviousness (low NDVI + high pop density) -> Urban SCS-CN (68..96)
+            imperv_arr = np.clip((1.0 - ndvi_arr) * 0.50 + np.clip(np.log1p(dens_arr) / 10.0, 0.0, 1.0) * 0.50, 0.05, 0.95)
+            cn_gn = np.clip(68.0 + imperv_arr * 24.0 + np.maximum(0.0, (sm_gn - 0.25) * 20.0), 68.0, 96.0)
+            s_gn = (25400.0 / cn_gn) - 254.0
+            ia_gn = 0.15 * s_gn
+            runoff_3h_gn = np.where(r3_gn > ia_gn, ((r3_gn - ia_gn) ** 2) / (r3_gn - ia_gn + s_gn), 0.0)
+
+            # Ponding bottleneck: flat lowland GNs (low slope & low HAND) pool water; steep ridges drain off
+            slope_pond = 1.0 / (1.0 + np.exp((slope_arr - 4.5) / 1.5))
+            hand_pond = 1.0 / (1.0 + np.exp((hand_arr - 6.0) / 2.5))
+            pond_factor = 0.40 + 0.60 * slope_pond * hand_pond
+
+            raw_score = (r1_gn * 1.9 + runoff_3h_gn * 1.55 + np.where(r3_gn >= 8.0, np.minimum(10.0, obs24_gn * 0.12), 0.0)) * pond_factor * (0.85 + 0.35 * imperv_arr)
+            score_gn = np.clip(np.round(raw_score), 0, 100).astype(int)
+            lvl_gn = np.where(
+                (r1_gn >= 45.0) | (r3_gn >= 75.0) | (runoff_3h_gn >= 55.0) | (score_gn >= 85),
+                "Extreme",
+                np.where(
+                    (r1_gn >= 25.0) | (r3_gn >= 45.0) | (runoff_3h_gn >= 35.0) | (score_gn >= 65),
+                    "High",
+                    np.where((r1_gn >= 12.0) | (r3_gn >= 22.0) | (runoff_3h_gn >= 15.0) | (score_gn >= 35), "Moderate", "Low"),
+                ),
+            )
+
+            df_gn_out = pd.DataFrame(
+                {
+                    "gn_code": df_all_gn["gn_code"].astype(str),
+                    "gn_division": df_all_gn["name"].astype(str),
+                    "ds_division": df_all_gn["ds_division"].astype(str),
+                    "district": df_all_gn["district"].astype(str),
+                    "province": df_all_gn["province"].astype(str),
+                    "lat": np.round(df_all_gn["lat"].to_numpy(dtype=float), 5),
+                    "lon": np.round(df_all_gn["lon"].to_numpy(dtype=float), 5),
+                    "elev_m": np.round(elev_arr, 1),
+                    "slope_deg": np.round(slope_arr, 1),
+                    "hand_m": np.round(hand_arr, 1),
+                    "impervious_index": np.round(imperv_arr, 2),
+                    "pop_density_km2": np.round(dens_arr, 1),
+                    "rain_1h_peak_mm": np.round(r1_gn, 1),
+                    "rain_3h_peak_mm": np.round(r3_gn, 1),
+                    "urban_runoff_3h_mm": np.round(runoff_3h_gn, 1),
+                    "drainage_risk_score": score_gn,
+                    "risk_level": lvl_gn,
+                    "last_detected_at": obs_time_gn,
+                    "updated_at": now.isoformat(),
+                }
+            ).sort_values(by=["drainage_risk_score", "urban_runoff_3h_mm", "pop_density_km2"], ascending=[False, False, False])
+
+            p_gn = settings.analytics_dir / "urban_flash_flood_gn_live.parquet"
+            df_gn_out.to_parquet(p_gn, index=False)
+            with get_duckdb(read_only=False) as conn:
+                conn.execute(f"CREATE OR REPLACE TABLE urban_flash_flood_gn_live AS SELECT * FROM read_parquet('{p_gn.as_posix()}')")
+            gn_flash_count = len(df_gn_out)
+            gn_high_count = int((df_gn_out["risk_level"].isin(["High", "Extreme"])).sum())
+
+        meta = {
+            "districts": len(lightning_rows),
+            "gn_flash_flood_divisions": gn_flash_count,
+            "high_lightning_districts": sum(1 for r in lightning_rows if r["risk_level"] in ("High", "Extreme")),
+            "high_flash_flood_districts": sum(1 for r in flash_rows if r["risk_level"] in ("High", "Extreme")),
+            "high_flash_flood_gns": gn_high_count,
+            "updated_at": now.isoformat(),
+        }
+        _upsert_dataset(
+            db,
+            "lightning_urban_flash_flood",
+            "Lightning / Severe Thunderstorms (CIN-Gated) & Urban SCS-CN Flash Flood Monitor",
+            "hazard",
+            "Open-Meteo GFS/ECMWF Convective & Hourly Precipitation + SMAP Soil Moisture",
+            11000,
+            "hourly",
+            "fresh",
+            now,
+            meta,
+        )
+        job.status = "success"
+        job.finished_at = now
+        job.records_processed = len(lightning_rows)
+        job.details_json = json.dumps(meta)
+        db.commit()
+        return meta
+    except Exception as exc:
+        job.status = "failed"
+        job.finished_at = datetime.now(timezone.utc)
+        job.error_message = str(exc)
+        db.commit()
+        raise
+    finally:
+        db.close()
+
+
+def ingest_reservoir_spillway_risk() -> dict[str, Any]:
+    """Combine live Mahaweli WMS (48) + Irrigation Dept reservoirs with verified districts, exact coordinates,
+    realistic weather-coupled spill risk, and downstream river gauge flood-impact assessment."""
+    now = datetime.now(timezone.utc)
+    db = SessionLocal()
+    job = ProcessingJob(
+        job_name="ingest_reservoir_spillway_risk",
+        dataset_slug="reservoir_spillway_risk",
+        status="running",
+        started_at=now,
+    )
+    db.add(job)
+    db.commit()
+
+    try:
+        # Build lookup of live downstream river gauges by receiving river basin
+        gauges_by_basin: dict[str, list[dict[str, Any]]] = {}
+        try:
+            for g in query_dicts("SELECT * FROM river_gauges_live"):
+                b = str(g.get("basin") or "").strip().lower()
+                if b:
+                    gauges_by_basin.setdefault(b, []).append(g)
+        except Exception:
+            pass
+
+        def _assess_downstream(basin: str, spill_m3s: float, pct: float, fc72_mm: float) -> tuple[str, str, float, str]:
+            """Assess downstream river water-level rise & flood contribution when spillway releases water."""
+            b_gauges = gauges_by_basin.get(basin.lower(), [])
+            # Pick the most stressed (highest % of minor flood) downstream gauge in this basin
+            primary_g = (
+                max(b_gauges, key=lambda x: float(x.get("pct_of_minor_flood") or 0.0))
+                if b_gauges
+                else None
+            )
+            g_name = str(primary_g["gauge"]) if primary_g else f"{basin} Downstream"
+            g_stage = str(primary_g.get("current_stage") or "Normal") if primary_g else "Unmonitored"
+            wl = float(primary_g["water_level_m"]) if (primary_g and primary_g.get("water_level_m") is not None) else None
+            minor_m = float(primary_g["minor_flood_m"]) if (primary_g and primary_g.get("minor_flood_m") is not None) else None
+            alert_m = float(primary_g["alert_level_m"]) if (primary_g and primary_g.get("alert_level_m") is not None) else None
+
+            # Estimate stage rise (+m) from active spillway discharge Q_spill or imminent FSL overflow
+            est_rise = 0.0
+            if spill_m3s > 0.0:
+                est_rise = round(min(2.5, 0.085 * (spill_m3s ** 0.45)), 2)
+            elif pct >= 100.0:
+                est_rise = round(min(1.6, 0.35 + fc72_mm * 0.008), 2)
+            elif pct >= 96.0 and fc72_mm >= 30.0:
+                est_rise = round(min(1.2, (fc72_mm - 20.0) * 0.007), 2)
+
+            if est_rise <= 0.0:
+                return g_name, g_stage, 0.0, "None (No Spill Release)"
+
+            if wl is not None and minor_m is not None and (wl + est_rise) >= minor_m:
+                contrib = f"High — Could Push {g_name} to Minor Flood (+{est_rise}m)"
+            elif wl is not None and alert_m is not None and (wl + est_rise) >= alert_m:
+                contrib = f"Moderate — Pushing {g_name} Toward Alert (+{est_rise}m)"
+            elif est_rise >= 0.45:
+                contrib = f"Moderate — Noticeable Downstream Rise (+{est_rise}m)"
+            else:
+                contrib = f"Low — Absorbed Within Channel (+{est_rise}m)"
+            return g_name, g_stage, est_rise, contrib
+
+        def _score_real_spill_risk(pct: float, proj72: float, spill_m3s: float, fc72_mm: float, downstream_rise: float) -> tuple[int, str]:
+            """Realistic weather-coupled spillway risk (prevents dry-weather 90% tanks from triggering false alarms)."""
+            if spill_m3s > 0.0 or pct >= 100.0:
+                return (96 if downstream_rise >= 0.4 else 90), "Spilling Now"
+            if pct >= 98.0 or (pct >= 93.0 and fc72_mm >= 35.0 and proj72 >= 98.0):
+                return 84, "Critical Spill Risk"
+            if (pct >= 95.0 and fc72_mm >= 15.0) or (pct >= 90.0 and proj72 >= 96.0 and fc72_mm >= 25.0):
+                return 68, "High Watch"
+            if pct >= 90.0:
+                return 48, "High Storage (Dry — Low Immediate Spill)"
+            if pct >= 80.0:
+                return 34, "Moderate Storage"
+            return int(min(30, pct * 0.32)), "Normal"
+
+        rows: list[dict[str, Any]] = []
+
+        # 1. Mahaweli WMS PDF reservoirs (using CORRECT columns: catchment_district & spilling_m3s)
+        try:
+            mah = query_dicts("SELECT * FROM mahaweli_reservoirs_live")
+        except Exception:
+            mah = []
+        for m in mah:
+            rname = str(m.get("reservoir") or "Unknown").strip()
+            reg = RESERVOIR_EXACT_REGISTRY.get(rname.lower())
+            dist = reg[0] if reg else _normalize_district(m.get("catchment_district"))
+            basin = reg[1] if reg else DISTRICT_PRIMARY_BASIN.get(dist, "Mahaweli Ganga")
+            lat, lon = (reg[2], reg[3]) if reg else DISTRICT_COORD_MAP.get(dist.lower(), (7.29, 80.63))
+            pct = float(m["storage_pct"]) if m.get("storage_pct") is not None else 0.0
+            proj72 = float(m["projected_storage_72h_pct"]) if m.get("projected_storage_72h_pct") is not None else pct
+            fc72 = float(m["forecast_rain_72h_mm"]) if m.get("forecast_rain_72h_mm") is not None else 0.0
+            spill_m3s = float(m["spilling_m3s"]) if m.get("spilling_m3s") is not None else 0.0
+
+            dg, dstage, drise, dcontrib = _assess_downstream(basin, spill_m3s, pct, fc72)
+            score, status = _score_real_spill_risk(pct, proj72, spill_m3s, fc72, drise)
+
+            rows.append(
+                {
+                    "reservoir": rname,
+                    "authority": "Mahaweli Authority (WMS)",
+                    "district": dist,
+                    "receiving_river_basin": basin,
+                    "lat": lat,
+                    "lon": lon,
+                    "storage_pct": round(pct, 1),
+                    "projected_72h_pct": round(proj72, 1),
+                    "forecast_rain_72h_mm": round(fc72, 1),
+                    "spill_m3s": round(spill_m3s, 2),
+                    "downstream_gauge": dg,
+                    "downstream_gauge_stage": dstage,
+                    "est_downstream_rise_m": drise,
+                    "downstream_flood_contribution": dcontrib,
+                    "spill_risk_score": score,
+                    "spill_status": status,
+                    "last_detected_at": str(m.get("report_date") or m.get("fetched_at") or now.isoformat()),
+                    "updated_at": now.isoformat(),
+                }
+            )
+
+        # 2. Irrigation Dept Major/Medium reservoirs (cleanly excluding summary digit rows & normalizing spellings)
+        try:
+            irr = query_dicts("SELECT * FROM irrigation_reservoirs_live")
+        except Exception:
+            irr = []
+        seen = {r["reservoir"].lower() for r in rows}
+        for ir in irr:
+            rname = str(ir.get("reservoir") or "Unknown").strip()
+            raw_d = str(ir.get("district") or "").strip()
+            if not raw_d or raw_d.isdigit() or ir.get("storage_pct") is None:
+                continue
+            if rname.lower() in seen:
+                continue
+            reg = RESERVOIR_EXACT_REGISTRY.get(rname.lower())
+            dist = reg[0] if reg else _normalize_district(raw_d)
+            basin = reg[1] if reg else DISTRICT_PRIMARY_BASIN.get(dist, "Malwathu Oya")
+            lat, lon = (reg[2], reg[3]) if reg else DISTRICT_COORD_MAP.get(dist.lower(), (8.31, 80.40))
+            pct = float(ir["storage_pct"])
+            proj72 = float(ir["projected_storage_72h_pct"]) if ir.get("projected_storage_72h_pct") is not None else pct
+            fc72 = float(ir["forecast_rain_72h_mm"]) if ir.get("forecast_rain_72h_mm") is not None else 0.0
+
+            dg, dstage, drise, dcontrib = _assess_downstream(basin, 0.0, pct, fc72)
+            score, status = _score_real_spill_risk(pct, proj72, 0.0, fc72, drise)
+
+            rows.append(
+                {
+                    "reservoir": rname,
+                    "authority": "Irrigation Dept",
+                    "district": dist,
+                    "receiving_river_basin": basin,
+                    "lat": lat,
+                    "lon": lon,
+                    "storage_pct": round(pct, 1),
+                    "projected_72h_pct": round(proj72, 1),
+                    "forecast_rain_72h_mm": round(fc72, 1),
+                    "spill_m3s": 0.0,
+                    "downstream_gauge": dg,
+                    "downstream_gauge_stage": dstage,
+                    "est_downstream_rise_m": drise,
+                    "downstream_flood_contribution": dcontrib,
+                    "spill_risk_score": score,
+                    "spill_status": status,
+                    "last_detected_at": str(ir.get("report_date") or ir.get("fetched_at") or now.isoformat()),
+                    "updated_at": now.isoformat(),
+                }
+            )
+
+        rows.sort(key=lambda x: (x["spill_risk_score"], x["est_downstream_rise_m"], x["storage_pct"]), reverse=True)
+        schema_cols = [
+            "reservoir", "authority", "district", "receiving_river_basin", "lat", "lon",
+            "storage_pct", "projected_72h_pct", "forecast_rain_72h_mm", "spill_m3s",
+            "downstream_gauge", "downstream_gauge_stage", "est_downstream_rise_m",
+            "downstream_flood_contribution", "spill_risk_score", "spill_status",
+            "last_detected_at", "updated_at",
+        ]
+        _save_duckdb_table("reservoir_spillway_live", "reservoir_spillway_live.parquet", rows, schema_cols)
+
+        meta = {
+            "total_reservoirs": len(rows),
+            "spilling_or_critical": sum(1 for r in rows if r["spill_risk_score"] >= 80),
+            "downstream_flood_impact_count": sum(1 for r in rows if r["est_downstream_rise_m"] > 0.0),
+            "updated_at": now.isoformat(),
+        }
+        _upsert_dataset(
+            db,
+            "reservoir_spillway_risk",
+            "Reservoir Spillway, Dam Release & Downstream Flood Impact (Mahaweli + Irrigation)",
+            "hazard",
+            "Mahaweli Authority WMS + Sri Lanka Irrigation Dept",
+            1000,
+            "daily / 30m sync",
+            "fresh" if rows else "unavailable",
+            now,
+            meta,
+        )
+        job.status = "success"
+        job.finished_at = now
+        job.records_processed = len(rows)
+        job.details_json = json.dumps(meta)
+        db.commit()
+        return meta
+    finally:
+        db.close()
+
+
+def ingest_marine_and_coastal_hazards() -> dict[str, Any]:
+    """Ingest live Open-Meteo Marine wave height, swell, currents & SST across 12 Sri Lanka coastal sectors."""
+    now = datetime.now(timezone.utc)
+    db = SessionLocal()
+    job = ProcessingJob(
+        job_name="ingest_marine_and_coastal_hazards",
+        dataset_slug="marine_coastal_hazards",
+        status="running",
+        started_at=now,
+    )
+    db.add(job)
+    db.commit()
+
+    try:
+        lats = ",".join(str(s["lat"]) for s in SL_COASTAL_SECTORS)
+        lons = ",".join(str(s["lon"]) for s in SL_COASTAL_SECTORS)
+        r = httpx.get(
+            OPEN_METEO_MARINE_URL,
+            params={
+                "latitude": lats,
+                "longitude": lons,
+                "current": "wave_height,wave_period,swell_wave_height,ocean_current_velocity,sea_surface_temperature",
+                "hourly": "wave_height,swell_wave_height",
+                "forecast_days": 2,
+                "timezone": "Asia/Colombo",
+            },
+            timeout=20.0,
+        )
+        r.raise_for_status()
+        payload = r.json()
+        items_raw = payload if isinstance(payload, list) else [payload]
+
+        pressure_map: dict[str, float] = {}
+        wind_map: dict[str, float] = {}
+        rain7_map: dict[str, float] = {}
+        try:
+            for wr in query_dicts("SELECT district, pressure_hpa, wind_speed_kmh FROM weather_current"):
+                if wr.get("pressure_hpa") is not None:
+                    pressure_map[str(wr["district"])] = float(wr["pressure_hpa"])
+                if wr.get("wind_speed_kmh") is not None:
+                    wind_map[str(wr["district"])] = float(wr["wind_speed_kmh"])
+            for rr in query_dicts("SELECT district, rain_7d_mm FROM rainfall_accumulations"):
+                if rr.get("rain_7d_mm") is not None:
+                    rain7_map[str(rr["district"])] = float(rr["rain_7d_mm"])
+        except Exception:
+            pass
+
+        wave_rows: list[dict[str, Any]] = []
+        erosion_rows: list[dict[str, Any]] = []
+
+        for s, rec in zip(SL_COASTAL_SECTORS, items_raw):
+            cur = rec.get("current", {})
+            hr = rec.get("hourly", {})
+            obs_time = str(cur.get("time") or now.isoformat())
+            hs = float(cur.get("wave_height") or 0.0)
+            tp = max(2.0, float(cur.get("wave_period") or 6.0))
+            swell = float(cur.get("swell_wave_height") or 0.0)
+            curr_v = float(cur.get("ocean_current_velocity") or 0.0)
+            sst = float(cur["sea_surface_temperature"]) if cur.get("sea_surface_temperature") is not None else 28.5
+            h_waves = [float(v) for v in (hr.get("wave_height") or [])[:24] if v is not None]
+            hs_24h_peak = round(max([hs] + h_waves), 2) if h_waves else round(hs, 2)
+
+            # Deep-water wavelength L0 = 1.56 * Tp^2 (m), wave steepness Hs/L0, and Komar-Gaughan breaker height Hb
+            l0_m = 1.56 * (tp ** 2)
+            steepness = round(hs_24h_peak / max(1.0, l0_m), 4)
+            breaker_h_m = round(0.56 * hs_24h_peak * ((max(0.001, hs_24h_peak / l0_m)) ** -0.2), 2) if hs_24h_peak > 0.05 else 0.0
+
+            # Inverse barometer + onshore wind-setup (W^2) + wave-setup storm surge (cm)
+            mslp = pressure_map.get(s["district"], 1011.0)
+            wind_ms = wind_map.get(s["district"], 12.0) / 3.6
+            wind_setup_cm = min(40.0, 0.08 * (wind_ms ** 2))
+            surge_cm = round(max(0.0, (1011.0 - mslp) * 1.05 + wind_setup_cm + max(0.0, hs - 1.2) * 12.0), 1)
+
+            rip_idx = swell * tp + curr_v * 6.0
+            rip_risk = "High" if (rip_idx >= 18.0 or hs_24h_peak >= 2.5) else ("Moderate" if (rip_idx >= 10.0 or hs_24h_peak >= 1.6) else "Low")
+            w_level = "High" if (hs_24h_peak >= 2.8 or breaker_h_m >= 3.2 or surge_cm >= 35.0) else ("Moderate" if (hs_24h_peak >= 1.8 or surge_cm >= 18.0 or rip_risk == "High") else "Low")
+
+            wave_rows.append(
+                {
+                    "sector": s["sector"],
+                    "district": s["district"],
+                    "coast": s["coast"],
+                    "lat": s["lat"],
+                    "lon": s["lon"],
+                    "wave_height_m": round(hs, 2),
+                    "wave_24h_peak_m": hs_24h_peak,
+                    "breaker_height_m": breaker_h_m,
+                    "swell_height_m": round(swell, 2),
+                    "wave_period_s": round(tp, 1),
+                    "current_speed_ms": round(curr_v, 2),
+                    "storm_surge_est_cm": surge_cm,
+                    "rip_current_risk": rip_risk,
+                    "risk_level": w_level,
+                    "last_detected_at": obs_time,
+                    "updated_at": now.isoformat(),
+                }
+            )
+
+            # Bruun-style Coastal Erosion: wave energy flux P = 0.49 * Hs^2 * Tp (kW/m) + steepness erosion boost (>0.025)
+            wave_power_kw_m = round(0.49 * (hs_24h_peak ** 2) * tp, 1)
+            erosion_eff = wave_power_kw_m * (1.35 if steepness >= 0.025 else 1.0)
+            erosion_lvl = "High" if erosion_eff >= 35.0 else ("Moderate" if erosion_eff >= 15.0 else "Low")
+            # NOAA GNOME oil-slick drift rate (km/24h): 3% wind speed + 100% surface current
+            oil_drift_km_24h = round((0.03 * wind_ms + curr_v) * 86.4, 1)
+            r7 = rain7_map.get(s["district"], 0.0)
+            algal_risk = "Elevated" if (sst >= 29.5 and r7 >= 50.0) else ("Moderate" if (sst >= 28.8 and r7 >= 20.0) else "Low")
+
+            erosion_rows.append(
+                {
+                    "sector": s["sector"],
+                    "district": s["district"],
+                    "coast": s["coast"],
+                    "lat": s["lat"],
+                    "lon": s["lon"],
+                    "wave_energy_kw_m": wave_power_kw_m,
+                    "wave_steepness": steepness,
+                    "erosion_risk_level": erosion_lvl,
+                    "sea_surface_temp_c": round(sst, 1),
+                    "algal_bloom_risk": algal_risk,
+                    "oil_drift_km_24h": oil_drift_km_24h,
+                    "shipping_lane_exposure": s["shipping_lane"],
+                    "oil_spill_watch_status": f"No Confirmed Slick (Drift ~{oil_drift_km_24h} km/24h)",
+                    "last_detected_at": obs_time,
+                    "updated_at": now.isoformat(),
+                }
+            )
+
+        wave_rows.sort(key=lambda x: x["wave_24h_peak_m"], reverse=True)
+        erosion_rows.sort(key=lambda x: x["wave_energy_kw_m"], reverse=True)
+
+        _save_duckdb_table("coastal_waves_live", "coastal_waves_live.parquet", wave_rows, list(wave_rows[0].keys()))
+        _save_duckdb_table("coastal_erosion_marine_live", "coastal_erosion_marine_live.parquet", erosion_rows, list(erosion_rows[0].keys()))
+
+        meta = {
+            "sectors": len(wave_rows),
+            "max_wave_24h_m": max(r["wave_24h_peak_m"] for r in wave_rows),
+            "high_erosion_sectors": sum(1 for r in erosion_rows if r["erosion_risk_level"] == "High"),
+            "updated_at": now.isoformat(),
+        }
+        _upsert_dataset(
+            db,
+            "marine_coastal_hazards",
+            "Coastal High Waves, Rip Currents, Storm Surge & Marine Erosion/Algal Watch",
+            "hazard",
+            "Open-Meteo Marine (ECMWF WAM / Copernicus CMEMS)",
+            8000,
+            "hourly",
+            "fresh",
+            now,
+            meta,
+        )
+        job.status = "success"
+        job.finished_at = now
+        job.records_processed = len(wave_rows)
+        job.details_json = json.dumps(meta)
+        db.commit()
+        return meta
+    except Exception as exc:
+        job.status = "failed"
+        job.finished_at = datetime.now(timezone.utc)
+        job.error_message = str(exc)
+        db.commit()
+        raise
+    finally:
+        db.close()
+
+
+def ingest_dengue_climate_risk() -> dict[str, Any]:
+    """Compute Climatic Vector Suitability Index for Dengue (Aedes aegypti) at DS-DIVISION level (~331 DS divisions)
+    using 4-nearest IDW climate interpolation + elevation lapse rate (-0.65C/100m) + exact DS population density."""
+    now = datetime.now(timezone.utc)
+    db = SessionLocal()
+    job = ProcessingJob(
+        job_name="ingest_dengue_climate_risk",
+        dataset_slug="dengue_climate_suitability",
+        status="running",
+        started_at=now,
+    )
+    db.add(job)
+    db.commit()
+
+    try:
+        weather = {r["district"]: r for r in query_dicts("SELECT * FROM weather_current")}
+        accums = {r["district"]: r for r in query_dicts("SELECT * FROM rainfall_accumulations")}
+
+        # Build IDW arrays across all 25 Sri Lanka districts
+        dist_pts, dist_temp, dist_rh, dist_r14 = [], [], [], []
+        obs_fallback = now.isoformat()
+        for d in SRI_LANKA_DISTRICTS:
+            dn = d["name"]
+            w = weather.get(dn, {})
+            ac = accums.get(dn, {})
+            if w.get("observed_at"):
+                obs_fallback = str(w["observed_at"])
+            dist_pts.append([float(d["lat"]), float(d["lon"])])
+            dist_temp.append(float(w.get("temperature_c") or 27.5))
+            dist_rh.append(float(w.get("humidity_pct") or 75.0))
+            r7 = float(ac.get("rain_7d_mm") or 0.0)
+            dist_r14.append(float(ac.get("rain_14d_mm") or r7 * 1.6))
+
+        tree = cKDTree(np.asarray(dist_pts, dtype=float))
+
+        # Aggregate all 14,043 GN divisions into ~331 official Sri Lanka DS Divisions
+        ds_rows: list[dict[str, Any]] = []
+        gn_parquet = settings.analytics_dir / "sri_lanka_gn_master.parquet"
+        if gn_parquet.exists():
+            df_gn = pd.read_parquet(
+                gn_parquet,
+                columns=["ds_division", "district", "province", "lat", "lon", "elev_m", "population", "area_km2"],
+            )
+            grp = (
+                df_gn.groupby(["district", "ds_division", "province"], as_index=False)
+                .agg(
+                    lat=("lat", "mean"),
+                    lon=("lon", "mean"),
+                    mean_elev_m=("elev_m", "mean"),
+                    population=("population", "sum"),
+                    area_km2=("area_km2", "sum"),
+                    gn_count=("lat", "count"),
+                )
+            )
+            # District mean elevation for lapse-rate adjustment
+            dist_mean_elev = df_gn.groupby("district")["elev_m"].mean().to_dict()
+
+            ds_xy = grp[["lat", "lon"]].to_numpy(dtype=float)
+            dists, idxs = tree.query(ds_xy, k=4)
+            wts = 1.0 / (dists + 0.02) ** 1.5
+            wts = wts / wts.sum(axis=1, keepdims=True)
+
+            t_idw = (np.asarray(dist_temp)[idxs] * wts).sum(axis=1)
+            rh_idw = (np.asarray(dist_rh)[idxs] * wts).sum(axis=1)
+            r14_idw = (np.asarray(dist_r14)[idxs] * wts).sum(axis=1)
+
+            for i, row in enumerate(grp.itertuples(index=False)):
+                dn = str(row.district)
+                elev = float(row.mean_elev_m) if pd.notna(row.mean_elev_m) else 50.0
+                d_elev = float(dist_mean_elev.get(dn, 80.0))
+                # Environmental lapse rate (-0.65 C per 100 m) + Urban Heat Island (+0.8 C for dense urban DS > 3,000/km2)
+                area = max(0.5, float(row.area_km2 or 1.0))
+                pop = int(row.population or 0)
+                dens = round(pop / area, 1)
+                uhi_c = 0.8 if dens >= 3000.0 else (0.4 if dens >= 1200.0 else 0.0)
+                temp_c = round(float(t_idw[i]) - ((elev - d_elev) / 100.0) * 0.65 + uhi_c, 1)
+                rh = round(float(rh_idw[i]), 0)
+                r14 = round(float(r14_idw[i]), 1)
+
+                # Aedes aegypti thermal suitability peaks at 26-31C, drops sharply in cool hill-country (<20C)
+                temp_factor = math.exp(-((temp_c - 28.5) ** 2) / (2.0 * (4.2 ** 2)))
+                if r14 < 10.0:
+                    rain_factor = r14 / 20.0
+                elif r14 <= 180.0:
+                    rain_factor = 0.5 + 0.5 * min(1.0, (r14 - 10.0) / 80.0)
+                else:
+                    rain_factor = max(0.55, 1.0 - (r14 - 180.0) / 500.0)
+                rh_factor = min(1.0, max(0.2, (rh - 45.0) / 40.0))
+                pop_factor = min(1.0, 0.25 + math.log1p(dens) / 10.5)
+
+                score = int(round(100.0 * (0.34 * temp_factor + 0.30 * rain_factor + 0.14 * rh_factor + 0.22 * pop_factor)))
+                lvl = "High" if score >= 75 else ("Moderate" if score >= 55 else "Low")
+
+                ds_rows.append(
+                    {
+                        "ds_division": str(row.ds_division),
+                        "district": dn,
+                        "province": str(row.province),
+                        "lat": round(float(row.lat), 4),
+                        "lon": round(float(row.lon), 4),
+                        "mean_elev_m": round(elev, 0),
+                        "gn_count": int(row.gn_count),
+                        "population": pop,
+                        "pop_density_km2": dens,
+                        "temperature_c": temp_c,
+                        "humidity_pct": rh,
+                        "breeding_rain_14d_mm": r14,
+                        "dengue_suitability_score": score,
+                        "risk_level": lvl,
+                        "last_detected_at": str(weather.get(dn, {}).get("observed_at") or obs_fallback),
+                        "updated_at": now.isoformat(),
+                    }
+                )
+
+        ds_rows.sort(key=lambda x: (x["dengue_suitability_score"], x["pop_density_km2"]), reverse=True)
+        _save_duckdb_table("dengue_climate_live", "dengue_climate_live.parquet", ds_rows, list(ds_rows[0].keys()))
+
+        meta = {
+            "ds_divisions": len(ds_rows),
+            "high_suitability_ds": sum(1 for r in ds_rows if r["risk_level"] == "High"),
+            "updated_at": now.isoformat(),
+        }
+        _upsert_dataset(
+            db,
+            "dengue_climate_suitability",
+            "Dengue / Vector-Borne Climate Suitability Index (331 DS Divisions)",
+            "hazard",
+            "LankaWeather Bio-Climate Model (IDW + Elevation Lapse Rate + National GN Population)",
+            2000,
+            "hourly",
+            "fresh",
+            now,
+            meta,
+        )
+        job.status = "success"
+        job.finished_at = now
+        job.records_processed = len(ds_rows)
+        job.details_json = json.dumps(meta)
+        db.commit()
+        return meta
+    finally:
+        db.close()
+
+
+def ingest_space_weather_geomagnetic() -> dict[str, Any]:
+    """Ingest live NOAA SWPC Planetary K-index, IMF Bz, and GOES X-ray flux -> official NOAA G & R scales."""
+    now = datetime.now(timezone.utc)
+    db = SessionLocal()
+    job = ProcessingJob(
+        job_name="ingest_space_weather_geomagnetic",
+        dataset_slug="noaa_swpc_space_weather",
+        status="running",
+        started_at=now,
+    )
+    db.add(job)
+    db.commit()
+
+    kp_val: float | None = None
+    kp_time: str = now.isoformat()
+    bz_nt: float | None = None
+    xray_flux: float | None = None
+    xray_class: str = "A/B (Quiet)"
+    errors: list[str] = []
+
+    try:
+        with httpx.Client(timeout=15.0) as client:
+            try:
+                rk = client.get(NOAA_SWPC_KP_URL)
+                rk.raise_for_status()
+                data = rk.json()
+                if isinstance(data, list) and len(data) > 0:
+                    last = data[-1]
+                    if isinstance(last, dict):
+                        raw_kt = str(last.get("time_tag") or now.isoformat()).strip()
+                        kp_time = raw_kt if ("Z" in raw_kt or "+" in raw_kt) else f"{raw_kt.replace(' ', 'T')}Z"
+                        kp_val = float(last.get("Kp") if last.get("Kp") is not None else last.get("kp_index", 0.0))
+                    elif isinstance(last, list) and len(last) >= 2:
+                        raw_kt = str(last[0]).strip()
+                        kp_time = raw_kt if ("Z" in raw_kt or "+" in raw_kt) else f"{raw_kt.replace(' ', 'T')}Z"
+                        kp_val = float(last[1])
+            except Exception as exc:
+                errors.append(f"Kp: {exc}")
+
+            try:
+                rm = client.get(NOAA_SWPC_MAG_URL)
+                rm.raise_for_status()
+                mdata = rm.json()
+                if isinstance(mdata, list) and len(mdata) > 0:
+                    for row in reversed(mdata):
+                        if isinstance(row, dict) and row.get("bz_gsm") not in (None, ""):
+                            bz_nt = round(float(row["bz_gsm"]), 1)
+                            break
+                        if isinstance(row, list) and len(row) > 3 and row[3] not in (None, ""):
+                            bz_nt = round(float(row[3]), 1)
+                            break
+            except Exception as exc:
+                errors.append(f"Mag: {exc}")
+
+            try:
+                rx = client.get(NOAA_SWPC_XRAY_URL)
+                rx.raise_for_status()
+                xdata = rx.json()
+                long_ch = [x for x in xdata if x.get("energy") == "0.1-0.8nm" and x.get("flux") is not None]
+                if long_ch:
+                    xray_flux = float(long_ch[-1]["flux"])
+                    if xray_flux >= 1e-4:
+                        xray_class = f"X{xray_flux / 1e-4:.1f}"
+                    elif xray_flux >= 1e-5:
+                        xray_class = f"M{xray_flux / 1e-5:.1f}"
+                    elif xray_flux >= 1e-6:
+                        xray_class = f"C{xray_flux / 1e-6:.1f}"
+                    else:
+                        xray_class = "A/B (Quiet)"
+            except Exception as exc:
+                errors.append(f"Xray: {exc}")
+
+        kp_num = kp_val if kp_val is not None else 0.0
+        if kp_num >= 9.0:
+            g_scale, risk_lvl = "G5 (Extreme)", "Extreme"
+        elif kp_num >= 8.0:
+            g_scale, risk_lvl = "G4 (Severe)", "High"
+        elif kp_num >= 7.0:
+            g_scale, risk_lvl = "G3 (Strong)", "High"
+        elif kp_num >= 6.0:
+            g_scale, risk_lvl = "G2 (Moderate)", "Moderate"
+        elif kp_num >= 5.0:
+            g_scale, risk_lvl = "G1 (Minor)", "Moderate"
+        else:
+            g_scale, risk_lvl = "G0 (Quiet)", "Low"
+
+        if xray_flux is not None and xray_flux >= 1e-3:
+            r_scale = "R4–R5 (Severe/Extreme Radio Blackout)"
+        elif xray_flux is not None and xray_flux >= 1e-4:
+            r_scale = "R3 (Strong Radio Blackout)"
+        elif xray_flux is not None and xray_flux >= 5e-5:
+            r_scale = "R2 (Moderate Radio Blackout)"
+        elif xray_flux is not None and xray_flux >= 1e-5:
+            r_scale = "R1 (Minor Radio Blackout)"
+        else:
+            r_scale = "R0 (Normal HF Radio)"
+
+        if kp_num >= 6.0 or (xray_flux is not None and xray_flux >= 5e-5):
+            sl_impact = "Elevated Equatorial Ionospheric Scintillation — GNSS/Aviation & HF Radio Degradation Possible"
+        elif kp_num >= 5.0 or (xray_flux is not None and xray_flux >= 1e-5):
+            sl_impact = "Minor GNSS Timing Drift & Weak HF Radio Fade on Sunlit Side"
+        else:
+            sl_impact = "Nominal GNSS, Maritime Comms & Power Grid Conditions"
+
+        row = {
+            "kp_index": round(kp_num, 2),
+            "g_scale": g_scale,
+            "r_scale": r_scale,
+            "imf_bz_nt": bz_nt,
+            "xray_class": xray_class,
+            "risk_level": risk_lvl,
+            "sri_lanka_impact": sl_impact,
+            "last_detected_at": kp_time,
+            "updated_at": now.isoformat(),
+        }
+        _save_duckdb_table("space_weather_live", "space_weather_live.parquet", [row], list(row.keys()))
+
+        freshness = "fresh" if kp_val is not None else "degraded"
+        meta = {**row, "errors": errors}
+        _upsert_dataset(
+            db,
+            "noaa_swpc_space_weather",
+            "Geomagnetic & Space Weather Storms (NOAA SWPC)",
+            "hazard",
+            "NOAA Space Weather Prediction Center (SWPC)",
+            100000,
+            "3-hourly / 1-min real-time",
+            freshness,
+            now,
+            meta,
+        )
+        job.status = "success" if kp_val is not None else "partial"
+        job.finished_at = now
+        job.records_processed = 1
+        job.error_message = "; ".join(errors) if errors else None
+        job.details_json = json.dumps(meta)
+        db.commit()
+        return meta
+    finally:
+        db.close()
+
+
+def run_all_extended_hazards() -> dict[str, Any]:
+    """Run all 7 extended live hazard ingestion pipelines."""
+    out: dict[str, Any] = {}
+    for name, fn in [
+        ("lightning_flash_flood", ingest_lightning_and_flash_flood),
+        ("reservoir_spillway", ingest_reservoir_spillway_risk),
+        ("marine_coastal", ingest_marine_and_coastal_hazards),
+        ("dengue_climate", ingest_dengue_climate_risk),
+        ("space_weather", ingest_space_weather_geomagnetic),
+    ]:
+        try:
+            out[name] = fn()
+        except Exception as exc:
+            logger.exception("Extended hazard job %s failed", name)
+            out[name] = {"status": "failed", "error": str(exc)}
+    return out
+
+
+if __name__ == "__main__":
+    print(json.dumps(run_all_extended_hazards(), indent=2))

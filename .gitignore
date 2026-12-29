@@ -1,0 +1,39 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+
+# Next.js / Node
+frontend/node_modules/
+frontend/.next/
+frontend/out/
+frontend/.env.local
+frontend/.env.*.local
+
+# Environment & secrets
+.env
+.env.*
+!.env.example
+
+# Runtime / Ephemeral DBs & Backups (rebuilt automatically on server startup)
+data/backups/
+data/raw/
+data/intermediate/
+data/lankaweather.db
+data/lankaweather.db-shm
+data/lankaweather.db-wal
+data/analytics/lankaweather.duckdb
+data/analytics/lankaweather.duckdb.wal
+data/static/sri_lanka_gn_14043.gpkg
+
+# Keep essential compact assets for Render deployment:
+# - data/static/sri_lanka_vectors.gpkg (0.57 MB)
+# - data/analytics/sri_lanka_gn_master.parquet (0.89 MB)
+# - data/processed/models/landslide_models.joblib (1.27 MB)
+# - data/processed/models/model_metrics.json
+
+# OS / Editor
+.DS_Store
+Thumbs.db

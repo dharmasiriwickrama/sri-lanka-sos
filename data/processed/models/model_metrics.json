@@ -1,0 +1,184 @@
+{
+  "trained_at": "2026-12-27T14:57:39.826290+00:00",
+  "dataset_rows": 7875,
+  "static_dataset_rows": 2914,
+  "dynamic_dataset_rows": 7875,
+  "positive_rate": 0.1844,
+  "n_spatial_blocks": 51,
+  "training_sources": "30m Cyclone Ditwah Landslide Inventory (SRTM 30m, Sentinel-2 NDVI, SoilGrids 250m, IMERG, SMAP) + ECMWF ERA5-Land (~9 km) 2024 Multi-Regime Highland Controls (dry, moderate, monsoon)",
+  "monotonic_constraints_applied": [
+    "Raw_Slope_Value",
+    "Raw_IMERG_48hr",
+    "Raw_IMERG_7day",
+    "Raw_SMAP_Moisture",
+    "slope_x_rain48",
+    "slope_x_moisture",
+    "antecedent_saturation_index"
+  ],
+  "validation_note": "Spatial Block 5-fold CV (GroupKFold on ~16 km grid blocks) on the 7,270-row spatiotemporal case-control dataset prevents spatial autocorrelation leakage and single-storm memorization.",
+  "disclaimer": "Modelled susceptibility & risk estimates only. Not an official NBRO landslide warning.",
+  "static_susceptibility": {
+    "features": [
+      "Raw_Slope_Value",
+      "Raw_SRTM_Elevation",
+      "Raw_Aspect",
+      "Raw_Plan_Curvature",
+      "Raw_Profile_Curvature",
+      "Raw_NDVI",
+      "Raw_Sand",
+      "Raw_Clay",
+      "Raw_Silt",
+      "Raw_BD",
+      "Raw_Soil_Depth",
+      "Raw_Road_Distance"
+    ],
+    "random_forest": {
+      "spatial_block_cv": {
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "f1": 0.9584,
+        "brier_score": 0.0267
+      },
+      "random_stratified_cv": {
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "f1": 1.0,
+        "brier_score": 0.0005
+      }
+    },
+    "xgboost": {
+      "spatial_block_cv": {
+        "roc_auc": 0.997,
+        "pr_auc": 0.9971,
+        "f1": 0.9699,
+        "brier_score": 0.033
+      },
+      "random_stratified_cv": {
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "f1": 1.0,
+        "brier_score": 0.0
+      }
+    }
+  },
+  "dynamic_risk": {
+    "features": [
+      "Raw_Slope_Value",
+      "Raw_SRTM_Elevation",
+      "Raw_Aspect",
+      "Raw_Plan_Curvature",
+      "Raw_Profile_Curvature",
+      "Raw_NDVI",
+      "Raw_Sand",
+      "Raw_Clay",
+      "Raw_Silt",
+      "Raw_BD",
+      "Raw_Soil_Depth",
+      "Raw_Road_Distance",
+      "Raw_IMERG_48hr",
+      "Raw_IMERG_7day",
+      "Raw_SMAP_Moisture",
+      "Calculated_E_Wind_Factor",
+      "rain_intensity_ratio",
+      "slope_x_rain48",
+      "slope_x_moisture",
+      "antecedent_saturation_index"
+    ],
+    "random_forest": {
+      "spatial_block_cv": {
+        "roc_auc": 1.0,
+        "pr_auc": 0.9999,
+        "f1": 0.9651,
+        "brier_score": 0.0117
+      },
+      "random_stratified_cv": {
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "f1": 0.9993,
+        "brier_score": 0.0003
+      }
+    },
+    "xgboost": {
+      "spatial_block_cv": {
+        "roc_auc": 0.9997,
+        "pr_auc": 0.9988,
+        "f1": 0.9578,
+        "brier_score": 0.0101
+      },
+      "random_stratified_cv": {
+        "roc_auc": 1.0,
+        "pr_auc": 1.0,
+        "f1": 0.9993,
+        "brier_score": 0.0004
+      }
+    }
+  },
+  "physical_scenario_sanity_checks": {
+    "steep_highland_dry_day": {
+      "static_susc": 0.9998,
+      "rf": 0.0,
+      "xgb": 0.0004,
+      "coupled_dynamic": 0.0004
+    },
+    "steep_highland_moderate_rain": {
+      "static_susc": 0.9998,
+      "rf": 0.0,
+      "xgb": 0.0009,
+      "coupled_dynamic": 0.0069
+    },
+    "steep_highland_heavy_monsoon": {
+      "static_susc": 0.9998,
+      "rf": 0.0054,
+      "xgb": 0.0009,
+      "coupled_dynamic": 0.5649
+    },
+    "steep_highland_extreme_cyclone": {
+      "static_susc": 0.9998,
+      "rf": 0.7474,
+      "xgb": 0.9949,
+      "coupled_dynamic": 0.8708
+    },
+    "flat_coastal_extreme_rain": {
+      "static_susc": 0.8934,
+      "rf": 0.4518,
+      "xgb": 0.2179,
+      "coupled_dynamic": 0.0525
+    }
+  },
+  "static_feature_importance": {
+    "Raw_SRTM_Elevation": 0.3547,
+    "Raw_Clay": 0.2197,
+    "Raw_BD": 0.1553,
+    "Raw_Sand": 0.1014,
+    "Raw_Slope_Value": 0.0852,
+    "Raw_Silt": 0.0637,
+    "Raw_Road_Distance": 0.0121,
+    "Raw_NDVI": 0.0037,
+    "Raw_Soil_Depth": 0.0035,
+    "Raw_Aspect": 0.0003,
+    "Raw_Profile_Curvature": 0.0003,
+    "Raw_Plan_Curvature": 0.0002
+  },
+  "dynamic_feature_importance": {
+    "Raw_IMERG_7day": 0.3051,
+    "Raw_Slope_Value": 0.2704,
+    "Raw_SRTM_Elevation": 0.1724,
+    "Raw_IMERG_48hr": 0.1272,
+    "slope_x_rain48": 0.0422,
+    "antecedent_saturation_index": 0.0336,
+    "Calculated_E_Wind_Factor": 0.0191,
+    "Raw_Clay": 0.0161,
+    "Raw_BD": 0.0062,
+    "Raw_Silt": 0.0023,
+    "Raw_Sand": 0.0018,
+    "rain_intensity_ratio": 0.0017,
+    "Raw_NDVI": 0.0009,
+    "slope_x_moisture": 0.0009,
+    "Raw_Aspect": 0.0,
+    "Raw_Plan_Curvature": 0.0,
+    "Raw_Profile_Curvature": 0.0,
+    "Raw_Soil_Depth": 0.0,
+    "Raw_Road_Distance": 0.0,
+    "Raw_SMAP_Moisture": 0.0
+  }
+}
