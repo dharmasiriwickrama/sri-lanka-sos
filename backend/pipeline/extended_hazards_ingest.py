@@ -291,52 +291,72 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             fzl_m = round(float(np.median(fzl)), 0) if fzl else 4900.0
             storm_now = wcode in (95, 96, 99)
 
-            # Cloud-to-Ground (CG) Lightning Physics Model (Romps et al. 2014 CAPE*P + Mixed-Phase Ice Charging + CIN + Td + Gusts):
-            # 1) CIN initiation gate: strong capping inversion blocks deep convection
-            cin_gate = math.exp(-max(0.0, cin_at_peak - 35.0) / 100.0)
-            # 2) Boundary-layer moisture fuel (Td >= 22C optimal for tropical CG lightning)
-            moisture_factor = max(0.35, min(1.15, 0.55 + (dew_pt - 18.0) * 0.085))
-            # 3) Mixed-phase charging zone factor: requires deep mid/high cloud anvil penetrating freezing level (~4.8-5.2 km)
-            ice_charge_factor = max(0.45, min(1.20, 0.50 + (deep_cloud_pct / 100.0) * 0.65))
-            # 4) Romps et al. CAPE * Convective Precip proxy (flashes / km2 / hr)
-            eff_conv_rate = max(conv_peak, rain_1h_peak * 0.7)
+            # Strict Cloud-to-Ground (CG) Lightning Physics Model (Romps CAPE*P + Deep Mixed-Phase Ice Core + CIN + Td + Gusts):
+            # Filters out normal warm humid afternoons & light showers so ONLY genuine deep convective storm cores trigger High/Extreme.
+            cin_gate = math.exp(-max(0.0, cin_at_peak - 25.0) / 65.0)
+            moisture_factor = max(0.40, min(1.05, 0.65 + (dew_pt - 20.0) * 0.06))
+            ice_charge_factor = max(0.35, min(1.05, 0.35 + (deep_cloud_pct / 100.0) * 0.70))
+            eff_conv_rate = max(conv_peak, rain_1h_peak * 0.65)
             romps_flux = (cape_peak_24h / 1000.0) * eff_conv_rate
-            est_cg_flashes = round(min(15.0, 0.28 * romps_flux * cin_gate * ice_charge_factor), 2) if (storm_now or eff_conv_rate >= 0.3) else 0.0
+            est_cg_flashes = round(min(15.0, 0.22 * romps_flux * cin_gate * ice_charge_factor), 2) if (storm_now or (eff_conv_rate >= 1.2 and deep_cloud_pct >= 45.0)) else 0.0
             if storm_now:
                 est_cg_flashes = max(2.5, est_cg_flashes)
 
-            # 5) Gust-front / downdraft severity bonus (>= 40 km/h gusts signal active storm outflow)
-            gust_bonus = min(18.0, max(0.0, (gust_peak - 32.0) * 0.6))
-            has_cg_trigger = storm_now or (eff_conv_rate >= 0.4 and deep_cloud_pct >= 25.0)
+            gust_bonus = min(15.0, max(0.0, (gust_peak - 38.0) * 0.65))
+            # Strict storm-core initiation gates:
+            has_strong_core = (
+                storm_now
+                or (
+                    eff_conv_rate >= 3.0
+                    and deep_cloud_pct >= 60.0
+                    and cape_peak_24h >= 1600.0
+                    and min_li <= -3.5
+                    and cin_at_peak <= 40.0
+                )
+            )
+            has_moderate_core = (
+                has_strong_core
+                or (
+                    eff_conv_rate >= 1.2
+                    and deep_cloud_pct >= 45.0
+                    and cape_peak_24h >= 1100.0
+                    and cin_at_peak <= 60.0
+                )
+            )
 
             raw_cg = (
-                min(42.0, (cape_peak_24h / 55.0))
-                + min(22.0, max(0.0, (-min_li) * 4.5))
-                + min(28.0, math.log1p(romps_flux * 2.0) * 10.5)
+                min(34.0, (cape_peak_24h / 75.0))
+                + min(18.0, max(0.0, (-min_li) * 3.5))
+                + min(33.0, math.log1p(romps_flux * 1.2) * 11.0)
                 + gust_bonus
             ) * cin_gate * moisture_factor * ice_charge_factor
-            if not has_cg_trigger:
-                raw_cg = min(28.0, raw_cg * 0.40)
+
+            if not has_moderate_core:
+                # Suppress light drizzle, shallow clouds (<45%), or capped layers (|CIN|>60) strictly to Low (<=35)
+                raw_cg = min(35.0, raw_cg * 0.42)
+            elif not has_strong_core:
+                # Moderate convective instability without a strong deep core is capped below High (<=65)
+                raw_cg = min(65.0, raw_cg)
             if storm_now:
-                raw_cg = max(84.0, raw_cg + 22.0)
+                raw_cg = max(84.0, raw_cg + 20.0)
             l_score = int(max(0, min(100, round(raw_cg))))
 
             if storm_now and (cape_peak_24h >= 1500 or gust_peak >= 45.0 or conv_peak >= 4.0):
                 l_level = "Extreme"
                 storm_type = "Active Cloud-to-Ground Thunderstorm Cell"
                 trigger_txt = f"Active CG Storm (WMO {wcode} • Gust {gust_peak}km/h • Td {dew_pt}°C)"
-            elif storm_now or l_score >= 70:
+            elif storm_now or (has_strong_core and l_score >= 72):
                 l_level = "High"
-                storm_type = "Severe Squall & CG Lightning Risk" if gust_peak >= 42.0 else "High Cloud-to-Ground Lightning Risk"
-                trigger_txt = f"CG Flux {est_cg_flashes}/km²h • Deep Cloud {int(deep_cloud_pct)}% • Td {dew_pt}°C"
-            elif l_score >= 42:
+                storm_type = "Severe Squall & CG Lightning Core" if gust_peak >= 42.0 else "Deep Convective CG Lightning Risk"
+                trigger_txt = f"CG Flux {est_cg_flashes}/km²h • Rain {eff_conv_rate:.1f}mm/h • Cloud {int(deep_cloud_pct)}%"
+            elif has_moderate_core and l_score >= 42:
                 l_level = "Moderate"
-                storm_type = "Scattered Convective CG Risk"
-                trigger_txt = f"CAPE {int(cape_peak_24h)} • CIN {cin_at_peak} • Cloud {int(deep_cloud_pct)}%"
+                storm_type = "Isolated Convective CG Watch"
+                trigger_txt = f"Showers {eff_conv_rate:.1f}mm/h • CAPE {int(cape_peak_24h)} • Cloud {int(deep_cloud_pct)}%"
             else:
                 l_level = "Low"
-                storm_type = "Capped / Shallow Convection"
-                trigger_txt = f"Suppressed CG (CIN {cin_at_peak}, Cloud {int(deep_cloud_pct)}%)" if cape_peak_24h >= 1000 else "Stable Atmosphere"
+                storm_type = "No Deep Storm Core"
+                trigger_txt = f"No Storm Core (Showers {eff_conv_rate:.1f}mm/h, CIN {cin_at_peak})"
 
             lightning_rows.append(
                 {
@@ -494,41 +514,49 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 cld_val = round(float(cld_ds[i]), 0)
                 storm_flag = l_storm.get(dn, False)
 
-                cin_gate = math.exp(-max(0.0, cin_val - 35.0) / 100.0)
-                moist_f = max(0.35, min(1.15, 0.55 + (dew_val - 18.0) * 0.085))
-                ice_f = max(0.45, min(1.20, 0.50 + (cld_val / 100.0) * 0.65))
+                cin_gate = math.exp(-max(0.0, cin_val - 25.0) / 65.0)
+                moist_f = max(0.40, min(1.05, 0.65 + (dew_val - 20.0) * 0.06))
+                ice_f = max(0.35, min(1.05, 0.35 + (cld_val / 100.0) * 0.70))
                 romps_f = (c_val / 1000.0) * shw_val
-                cg_flashes = round(min(15.0, 0.28 * romps_f * cin_gate * ice_f), 2) if (storm_flag or shw_val >= 0.3) else 0.0
+                cg_flashes = round(min(15.0, 0.22 * romps_f * cin_gate * ice_f), 2) if (storm_flag or (shw_val >= 1.2 and cld_val >= 45.0)) else 0.0
                 if storm_flag:
                     cg_flashes = max(2.5, cg_flashes)
 
-                has_trig = storm_flag or (shw_val >= 0.4 and cld_val >= 25.0)
-                # Orographic convective uplift + higher CG strike exposure on elevated highland ridges
-                oro_boost = 1.0 + 0.16 * max(0.0, min(1.0, (elev - 150.0) / 1000.0)) * max(0.35, min(1.0, mslp_deg / 18.0))
-                gust_b = min(18.0, max(0.0, (gust_val - 32.0) * 0.6))
+                has_strong = (
+                    storm_flag
+                    or (shw_val >= 3.0 and cld_val >= 60.0 and c_val >= 1600.0 and li_val <= -3.5 and cin_val <= 40.0)
+                )
+                has_mod = (
+                    has_strong
+                    or (shw_val >= 1.2 and cld_val >= 45.0 and c_val >= 1100.0 and cin_val <= 60.0)
+                )
+                oro_boost = 1.0 + 0.14 * max(0.0, min(1.0, (elev - 150.0) / 1000.0)) * max(0.35, min(1.0, mslp_deg / 18.0))
+                gust_b = min(15.0, max(0.0, (gust_val - 38.0) * 0.65))
                 raw_inst = (
-                    min(42.0, (c_val / 55.0))
-                    + min(22.0, max(0.0, (-li_val) * 4.5))
-                    + min(28.0, math.log1p(romps_f * 2.0) * 10.5)
+                    min(34.0, (c_val / 75.0))
+                    + min(18.0, max(0.0, (-li_val) * 3.5))
+                    + min(33.0, math.log1p(romps_f * 1.2) * 11.0)
                     + gust_b
-                ) * cin_gate * moist_f * ice_f * (oro_boost if has_trig else 1.0)
-                if not has_trig:
-                    raw_inst = min(28.0, raw_inst * 0.40)
+                ) * cin_gate * moist_f * ice_f * (oro_boost if has_mod else 1.0)
+                if not has_mod:
+                    raw_inst = min(35.0, raw_inst * 0.42)
+                elif not has_strong:
+                    raw_inst = min(65.0, raw_inst)
                 if storm_flag:
-                    raw_inst = max(84.0, raw_inst + 22.0)
+                    raw_inst = max(84.0, raw_inst + 20.0)
                 sc = int(max(0, min(100, round(raw_inst))))
 
                 if storm_flag and (c_val >= 1500 or gust_val >= 45.0 or shw_val >= 4.0):
                     lvl, trig = "Extreme", f"Active CG Storm (Gust {gust_val}km/h • Td {dew_val}°C)"
-                elif storm_flag or sc >= 70:
+                elif storm_flag or (has_strong and sc >= 72):
                     lvl = "High"
-                    trig = f"CG Flux {cg_flashes}/km²h • Deep Cloud {int(cld_val)}% • Td {dew_val}°C"
-                elif sc >= 42:
+                    trig = f"CG Flux {cg_flashes}/km²h • Showers {shw_val}mm/h • Cloud {int(cld_val)}%"
+                elif has_mod and sc >= 42:
                     lvl = "Moderate"
-                    trig = f"CAPE {int(c_val)} • CIN {cin_val} • Cloud {int(cld_val)}%"
+                    trig = f"Showers {shw_val}mm/h • CAPE {int(c_val)} • Cloud {int(cld_val)}%"
                 else:
                     lvl = "Low"
-                    trig = f"Suppressed CG (CIN {cin_val}, Cloud {int(cld_val)}%)" if c_val >= 1000 else "Stable Atmosphere"
+                    trig = f"No Storm Core (Showers {shw_val}mm/h, CIN {cin_val})"
 
                 ds_lt_rows.append(
                     {

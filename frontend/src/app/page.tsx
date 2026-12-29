@@ -111,6 +111,17 @@ export default function LankaWeatherLiveDashboard() {
     return () => clearInterval(timer);
   }, [loadAllCards, gnFilter]);
 
+  // Dedicated 30-second live auto-refresh for Colombo FIR (VCCF) Aircraft Emergencies
+  useEffect(() => {
+    const avTimer = setInterval(async () => {
+      const av = await apiGet("/api/v1/hazards/extended/aviation").catch(() => null);
+      if (av) {
+        setExtendedHazards((prev: any) => (prev ? { ...prev, aviation: av } : { aviation: av }));
+      }
+    }, 30_000);
+    return () => clearInterval(avTimer);
+  }, []);
+
   async function openAffectedDivisions(
     hazardKey: HazardMapKey,
     divisionType: "GN" | "DS",
@@ -1748,7 +1759,7 @@ export default function LankaWeatherLiveDashboard() {
                       <MapPin className="w-3 h-3" /> Map
                     </span>
                   </h2>
-                  <p className="text-[11px] text-slate-400">Sri Lanka Air Traffic Control Region • Live ADS-B Radar</p>
+                  <p className="text-[11px] text-slate-400">Sri Lanka Air Traffic Control Region • Live ADS-B Radar (Auto-refreshes every 30s)</p>
                 </div>
               </div>
               <div className="text-right">

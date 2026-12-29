@@ -176,6 +176,10 @@ async def api_security_and_usage_middleware(request: Request, call_next):
         path = request.url.path
         if path.endswith("/health") or "/auth/" in path:
             response.headers["Cache-Control"] = "no-store"
+        elif path.endswith("/hazards/extended/aviation"):
+            # Near-real-time Colombo FIR aircraft emergencies: 30s edge cache
+            response.headers["Cache-Control"] = "public, max-age=20, s-maxage=30, stale-while-revalidate=15"
+            response.headers["CDN-Cache-Control"] = "public, max-age=30, stale-while-revalidate=15"
         elif (
             "/map/geojson/" in path
             or "/hydrology/flood-footprints" in path
