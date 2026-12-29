@@ -64,5 +64,6 @@ jobs:
             echo "No basin model changes to commit."
           else
             git commit -m "chore(flood-models): refresh 30m HAND & Sentinel-1 ML basin models"
+            git pull --rebase origin main
             git push
           fi

@@ -25,12 +25,14 @@ import { apiGet, apiPost } from "@/lib/api";
 import { formatFirmsUtcToSLST, formatSriLankaClockNow, formatSriLankaDateTime } from "@/lib/time";
 import HazardMapModal, { HazardMapKey } from "@/components/HazardMapModal";
 import AffectedDivisionsModal, { AffectedDivisionRow } from "@/components/AffectedDivisionsModal";
+import BasinFloodModelsCard from "@/components/BasinFloodModelsCard";
 
 export default function LankaWeatherLiveDashboard() {
   const [weather, setWeather] = useState<any>(null);
   const [gnStats, setGnStats] = useState<any>(null);
   const [gnFilter, setGnFilter] = useState<string>("");
   const [liveRivers, setLiveRivers] = useState<any>(null);
+  const [basinModels, setBasinModels] = useState<any>(null);
   const [cyclone, setCyclone] = useState<any>(null);
   const [powerOutages, setPowerOutages] = useState<any>(null);
   const [fires, setFires] = useState<any>(null);
@@ -65,10 +67,11 @@ export default function LankaWeatherLiveDashboard() {
   });
 
   const loadAllCards = useCallback(async (gnQuery = "") => {
-    const [w, gn, lr, cyc, po, fr, eq, tsu, aq, ext] = await Promise.all([
+    const [w, gn, lr, bm, cyc, po, fr, eq, tsu, aq, ext] = await Promise.all([
       apiGet("/api/v1/weather/current").catch(() => null),
       apiGet(`/api/v1/analytics/gn-division?limit=250${gnQuery ? `&q=${encodeURIComponent(gnQuery)}` : ""}`).catch(() => null),
       apiGet("/api/v1/hydrology/rivers").catch(() => null),
+      apiGet("/api/v1/hydrology/basin-models").catch(() => null),
       apiGet("/api/v1/cyclone").catch(() => null),
       apiGet("/api/v1/hazards/power-outages").catch(() => null),
       apiGet("/api/v1/hazards/fires").catch(() => null),
@@ -80,6 +83,7 @@ export default function LankaWeatherLiveDashboard() {
     if (w) setWeather(w);
     if (gn) setGnStats(gn);
     if (lr) setLiveRivers(lr);
+    if (bm) setBasinModels(bm);
     if (cyc) setCyclone(cyc);
     if (po) setPowerOutages(po);
     if (fr) setFires(fr);
@@ -887,6 +891,9 @@ export default function LankaWeatherLiveDashboard() {
               Last detected gauge reading: <span className="text-slate-200">{formatDetectedTime(liveRivers?.items?.[0]?.observed_at)}</span>
             </p>
           </section>
+
+          {/* 30m HAND + SENTINEL-1 ML COMPOUND BASIN FLOOD MODELS (RIVER + URBAN FLASH) */}
+          <BasinFloodModelsCard basinModels={basinModels} />
 
           {/* CARD 3: CYCLONE RISKS */}
           <section className={cardBase} onClick={() => setActiveMapHazard("cyclone")}>
