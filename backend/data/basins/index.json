@@ -1,6 +1,6 @@
 {
-  "updated_at_utc": "2026-12-29T09:58:03.624583+00:00",
-  "total_basins": 7,
+  "updated_at_utc": "2026-12-29T16:50:42.456435+00:00",
+  "total_basins": 12,
   "basins": [
     {
       "basin_key": "horana_kaluganga",
@@ -12,13 +12,13 @@
         6.78
       ],
       "river_gauge_name": "Millakanda / Ellagawa (Kalu Ganga)",
-      "ensemble_roc_auc": 0.9403,
+      "ensemble_roc_auc": 0.9405,
       "stages": [
         "minor_flood_2m",
         "major_flood_4m",
         "critical_flood_6m"
       ],
-      "exported_at_utc": "2026-12-29T09:57:37.677638+00:00"
+      "exported_at_utc": "2026-12-29T16:50:41.300626+00:00"
     },
     {
       "basin_key": "colombo_kelani",
@@ -30,13 +30,13 @@
         6.98
       ],
       "river_gauge_name": "Nagalagam Street / Hanwella (Kelani Ganga)",
-      "ensemble_roc_auc": 0.883,
+      "ensemble_roc_auc": 0.8842,
       "stages": [
         "minor_flood_2m",
         "major_flood_4m",
         "critical_flood_6m"
       ],
-      "exported_at_utc": "2026-12-29T09:57:41.795360+00:00"
+      "exported_at_utc": "2026-12-29T16:50:41.433571+00:00"
     },
     {
       "basin_key": "kandy_mahaweli",
@@ -48,13 +48,13 @@
         7.38
       ],
       "river_gauge_name": "Peradeniya (Mahaweli Ganga)",
-      "ensemble_roc_auc": 0.8674,
+      "ensemble_roc_auc": 0.8525,
       "stages": [
         "minor_flood_2m",
         "major_flood_4m",
         "critical_flood_6m"
       ],
-      "exported_at_utc": "2026-12-29T09:57:44.060190+00:00"
+      "exported_at_utc": "2026-12-29T16:50:41.464087+00:00"
     },
     {
       "basin_key": "ratnapura_kaluganga",
@@ -66,13 +66,13 @@
         6.74
       ],
       "river_gauge_name": "Ratnapura / Muwagama (Kalu Ganga)",
-      "ensemble_roc_auc": 0.8903,
+      "ensemble_roc_auc": 0.8863,
       "stages": [
         "minor_flood_2m",
         "major_flood_4m",
         "critical_flood_6m"
       ],
-      "exported_at_utc": "2026-12-29T09:57:46.172015+00:00"
+      "exported_at_utc": "2026-12-29T16:50:41.536049+00:00"
     },
     {
       "basin_key": "gampaha_attanagalu",
@@ -84,13 +84,13 @@
         7.15
       ],
       "river_gauge_name": "Dunamale (Attanagalu Oya)",
-      "ensemble_roc_auc": 0.9724,
+      "ensemble_roc_auc": 0.9726,
       "stages": [
         "minor_flood_2m",
         "major_flood_4m",
         "critical_flood_6m"
       ],
-      "exported_at_utc": "2026-12-29T09:57:51.693360+00:00"
+      "exported_at_utc": "2026-12-29T16:50:41.637036+00:00"
     },
     {
       "basin_key": "galle_gin",
@@ -102,13 +102,13 @@
         6.18
       ],
       "river_gauge_name": "Baddegama (Gin Ganga)",
-      "ensemble_roc_auc": 0.9306,
+      "ensemble_roc_auc": 0.9296,
       "stages": [
         "minor_flood_2m",
         "major_flood_4m",
         "critical_flood_6m"
       ],
-      "exported_at_utc": "2026-12-29T09:57:56.774119+00:00"
+      "exported_at_utc": "2026-12-29T16:50:41.809729+00:00"
     },
     {
       "basin_key": "matara_nilwala",
@@ -120,13 +120,103 @@
         6.09
       ],
       "river_gauge_name": "Panadugama (Nilwala Ganga)",
-      "ensemble_roc_auc": 0.9579,
+      "ensemble_roc_auc": 0.9637,
       "stages": [
         "minor_flood_2m",
         "major_flood_4m",
         "critical_flood_6m"
       ],
-      "exported_at_utc": "2026-12-29T09:58:03.446095+00:00"
+      "exported_at_utc": "2026-12-29T16:50:41.969834+00:00"
+    },
+    {
+      "basin_key": "batticaloa_eastern",
+      "name": "Batticaloa / Mundeni Aru & Lagoon Basin, Sri Lanka",
+      "bbox_wgs84": [
+        81.6,
+        7.64,
+        81.75,
+        7.8
+      ],
+      "river_gauge_name": "Batticaloa / Unnichchai Catchment",
+      "ensemble_roc_auc": 0.8313,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-29T16:50:42.090072+00:00"
+    },
+    {
+      "basin_key": "negombo_maha_oya",
+      "name": "Negombo / Kochchikade (Maha Oya Lower Basin & Lagoon), Sri Lanka",
+      "bbox_wgs84": [
+        79.82,
+        7.18,
+        79.96,
+        7.31
+      ],
+      "river_gauge_name": "Badalgama / Giriulla (Maha Oya)",
+      "ensemble_roc_auc": 0.8971,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-29T16:50:42.202553+00:00"
+    },
+    {
+      "basin_key": "kurunegala_deduru_oya",
+      "name": "Kurunegala (Deduru Oya Basin), Sri Lanka",
+      "bbox_wgs84": [
+        80.28,
+        7.43,
+        80.43,
+        7.56
+      ],
+      "river_gauge_name": "Deduru Oya Reservoir / Moragaswewa",
+      "ensemble_roc_auc": 0.9055,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-29T16:50:42.277023+00:00"
+    },
+    {
+      "basin_key": "anuradhapura_malwathu_oya",
+      "name": "Anuradhapura (Malwathu Oya & Tank Cascade Basin), Sri Lanka",
+      "bbox_wgs84": [
+        80.34,
+        8.26,
+        80.48,
+        8.39
+      ],
+      "river_gauge_name": "Tantirimale / Kappachchi (Malwathu Oya)",
+      "ensemble_roc_auc": 0.941,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-29T16:50:42.358984+00:00"
+    },
+    {
+      "basin_key": "jaffna_peninsula",
+      "name": "Jaffna Peninsula (Lagoon & Urban Pluvial Drainage), Sri Lanka",
+      "bbox_wgs84": [
+        79.96,
+        9.63,
+        80.12,
+        9.76
+      ],
+      "river_gauge_name": "Jaffna Lagoon / Valukkai Aru Drainage",
+      "ensemble_roc_auc": 0.9427,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-29T16:50:42.456092+00:00"
     }
   ]
 }

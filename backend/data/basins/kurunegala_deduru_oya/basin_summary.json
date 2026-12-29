@@ -1,0 +1,268 @@
+{
+  "basin_key": "kurunegala_deduru_oya",
+  "name": "Kurunegala (Deduru Oya Basin), Sri Lanka",
+  "bbox_wgs84": [
+    80.28,
+    7.43,
+    80.43,
+    7.56
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Deduru Oya Reservoir / Moragaswewa",
+    "baseflow_m": 2.0,
+    "scenarios_m": {
+      "minor_flood_2m": 2.0,
+      "major_flood_4m": 4.0,
+      "critical_flood_6m": 6.0
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Kurunegala (Deduru Oya Basin), Sri Lanka",
+    "river_gauge": "Deduru Oya Reservoir / Moragaswewa",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 205.452,
+        "population_exposed": 145743
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 29.3994,
+        "population_exposed": 19143
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 4.1337,
+        "population_exposed": 2976
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.4086,
+        "population_exposed": 250
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 2.0,
+        "inundated_area_km2": 10.6929,
+        "population_exposed": 9116,
+        "buildings_flooded": 1330,
+        "estimated_damage_usd": 12496916.0,
+        "estimated_damage_lkr": 3749074800.0,
+        "roads_inundated_km": 79.384,
+        "critical_facilities_exposed": 4
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 4.0,
+        "inundated_area_km2": 19.197,
+        "population_exposed": 15897,
+        "buildings_flooded": 2785,
+        "estimated_damage_usd": 57331544.0,
+        "estimated_damage_lkr": 17199463200.0,
+        "roads_inundated_km": 160.462,
+        "critical_facilities_exposed": 7
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 6.0,
+        "inundated_area_km2": 27.3807,
+        "population_exposed": 22420,
+        "buildings_flooded": 4445,
+        "estimated_damage_usd": 106860464.0,
+        "estimated_damage_lkr": 32058139200.0,
+        "roads_inundated_km": 240.627,
+        "critical_facilities_exposed": 17
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "Kurunegala Teaching Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.62
+        },
+        {
+          "name": "Wellawa",
+          "amenity": "hospital",
+          "depth_m": 0.74
+        },
+        {
+          "name": "Hadirawala Muslim School",
+          "amenity": "school",
+          "depth_m": 0.54
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.68
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Maliyadeva College",
+          "amenity": "school",
+          "depth_m": 2.13
+        },
+        {
+          "name": "Kurunegala Teaching Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.62
+        },
+        {
+          "name": "Durdans Medical Laboratory",
+          "amenity": "hospital",
+          "depth_m": 0.72
+        },
+        {
+          "name": "Wellawa",
+          "amenity": "hospital",
+          "depth_m": 2.74
+        },
+        {
+          "name": "Hadirawala Muslim School",
+          "amenity": "school",
+          "depth_m": 2.54
+        },
+        {
+          "name": "Maspotha Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.08
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.68
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Dharmajaya ground",
+          "amenity": "hospital",
+          "depth_m": 1.29
+        },
+        {
+          "name": "Teaching Hospital, Kurunegala",
+          "amenity": "hospital",
+          "depth_m": 0.7
+        },
+        {
+          "name": "Maliadeva Model School",
+          "amenity": "school",
+          "depth_m": 1.33
+        },
+        {
+          "name": "Maliyadeva College",
+          "amenity": "school",
+          "depth_m": 4.13
+        },
+        {
+          "name": "Kurunegala Teaching Hospital",
+          "amenity": "hospital",
+          "depth_m": 4.62
+        },
+        {
+          "name": "Co-operative Hospital Kurunegala",
+          "amenity": "hospital",
+          "depth_m": 1.63
+        },
+        {
+          "name": "Durdans Medical Laboratory",
+          "amenity": "hospital",
+          "depth_m": 2.72
+        },
+        {
+          "name": "Navinna Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.4
+        },
+        {
+          "name": "Nawinna Channeling Centre",
+          "amenity": "hospital",
+          "depth_m": 1.57
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.57
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.57
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 2.03
+        },
+        {
+          "name": "Wellawa",
+          "amenity": "hospital",
+          "depth_m": 4.74
+        },
+        {
+          "name": "Hadirawala Muslim School",
+          "amenity": "school",
+          "depth_m": 4.54
+        },
+        {
+          "name": "Maspotha Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 3.08
+        },
+        {
+          "name": "St. Anne's College",
+          "amenity": "school",
+          "depth_m": 1.2
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 4.68
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0238,
+    "calibrated_threshold": 0.75,
+    "random_forest_roc_auc": 0.9088,
+    "gradient_boosting_roc_auc": 0.8961,
+    "ensemble_roc_auc": 0.9055,
+    "ensemble_pr_auc": 0.1881,
+    "ensemble_f1_score": 0.2707,
+    "ensemble_precision": 0.2247,
+    "ensemble_recall": 0.3403,
+    "feature_importances": {
+      "slope_deg": 0.1784,
+      "worldcover_lulc": 0.1298,
+      "s2_ndwi": 0.125,
+      "scs_cn": 0.1041,
+      "s2_ndvi": 0.0895,
+      "spi": 0.0764,
+      "hand_m": 0.068,
+      "twi": 0.0641,
+      "dem_conditioned": 0.0518,
+      "dist_to_river_m": 0.0421,
+      "drainage_density": 0.0369,
+      "flow_accum": 0.0205,
+      "gpm_imerg_extreme_mm": 0.0132
+    }
+  },
+  "exported_at_utc": "2026-12-29T16:50:42.277023+00:00"
+}

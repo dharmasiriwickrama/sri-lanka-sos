@@ -30,258 +30,138 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 125.91,
-        "population_exposed": 85798
+        "area_km2": 142.821,
+        "population_exposed": 100358
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 8.0856,
-        "population_exposed": 6648
+        "area_km2": 14.6367,
+        "population_exposed": 12274
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 21.0312,
-        "population_exposed": 18009
+        "area_km2": 3.2796,
+        "population_exposed": 2925
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 7.6104,
-        "population_exposed": 6468
+        "area_km2": 1.8999,
+        "population_exposed": 1365
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 2.0,
-        "inundated_area_km2": 32.5881,
-        "population_exposed": 28616,
-        "buildings_flooded": 5065,
-        "estimated_damage_usd": 118107168.0,
-        "estimated_damage_lkr": 35432150400.0,
-        "roads_inundated_km": 289.995,
-        "critical_facilities_exposed": 10
+        "inundated_area_km2": 9.3429,
+        "population_exposed": 7859,
+        "buildings_flooded": 1119,
+        "estimated_damage_usd": 13239246.0,
+        "estimated_damage_lkr": 3971773800.0,
+        "roads_inundated_km": 65.292,
+        "critical_facilities_exposed": 1
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 4.0,
-        "inundated_area_km2": 39.1905,
-        "population_exposed": 35251,
-        "buildings_flooded": 7614,
-        "estimated_damage_usd": 213390608.0,
-        "estimated_damage_lkr": 64017182400.0,
-        "roads_inundated_km": 391.203,
-        "critical_facilities_exposed": 11
+        "inundated_area_km2": 14.9274,
+        "population_exposed": 15050,
+        "buildings_flooded": 2501,
+        "estimated_damage_usd": 71110640.0,
+        "estimated_damage_lkr": 21333192000.0,
+        "roads_inundated_km": 120.812,
+        "critical_facilities_exposed": 6
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 6.0,
-        "inundated_area_km2": 46.0854,
-        "population_exposed": 42117,
-        "buildings_flooded": 10703,
-        "estimated_damage_usd": 311978496.0,
-        "estimated_damage_lkr": 93593548800.0,
-        "roads_inundated_km": 495.412,
-        "critical_facilities_exposed": 17
+        "inundated_area_km2": 18.1215,
+        "population_exposed": 18446,
+        "buildings_flooded": 3422,
+        "estimated_damage_usd": 113078200.0,
+        "estimated_damage_lkr": 33923460000.0,
+        "roads_inundated_km": 163.331,
+        "critical_facilities_exposed": 7
       }
     ],
     "critical_facilities_by_scenario": {
       "minor_flood_2m": [
         {
-          "name": "St.Aloysius College",
-          "amenity": "school",
-          "depth_m": 2.0
-        },
-        {
-          "name": "Singhe Hospital",
-          "amenity": "hospital",
-          "depth_m": 0.76
-        },
-        {
-          "name": "Sri Rathnakaa Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 0.87
-        },
-        {
           "name": "Sri Sumana Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 2.0
-        },
-        {
-          "name": "Corporative Channel Centre",
-          "amenity": "hospital",
-          "depth_m": 1.75
-        },
-        {
-          "name": "Sumana Saman Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 0.88
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 0.54
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 1.63
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 0.99
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 0.84
+          "depth_m": 0.78
         }
       ],
       "major_flood_4m": [
         {
           "name": "St.Aloysius College",
           "amenity": "school",
-          "depth_m": 4.0
-        },
-        {
-          "name": "Aloka Hospital",
-          "amenity": "hospital",
-          "depth_m": 0.51
-        },
-        {
-          "name": "Singhe Hospital",
-          "amenity": "hospital",
-          "depth_m": 2.76
-        },
-        {
-          "name": "Sri Rathnakaa Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 2.87
+          "depth_m": 2.1
         },
         {
           "name": "Sri Sumana Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 4.0
+          "depth_m": 2.78
         },
         {
           "name": "Corporative Channel Centre",
           "amenity": "hospital",
-          "depth_m": 3.75
-        },
-        {
-          "name": "Sumana Saman Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 2.88
+          "depth_m": 1.9
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 2.54
+          "depth_m": 0.61
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 3.63
+          "depth_m": 1.73
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 2.99
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 2.84
+          "depth_m": 1.07
         }
       ],
       "critical_flood_6m": [
         {
-          "name": "Police Station",
-          "amenity": "police",
-          "depth_m": 0.94
-        },
-        {
-          "name": "St.Lukes College",
-          "amenity": "school",
-          "depth_m": 1.57
-        },
-        {
-          "name": "Mihindu Vidyalaya",
-          "amenity": "school",
-          "depth_m": 1.25
-        },
-        {
           "name": "St.Aloysius College",
           "amenity": "school",
-          "depth_m": 6.0
-        },
-        {
-          "name": "Al Makiya Muslim Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 0.33
+          "depth_m": 4.1
         },
         {
           "name": "Aloka Hospital",
           "amenity": "hospital",
-          "depth_m": 2.51
-        },
-        {
-          "name": "Singhe Hospital",
-          "amenity": "hospital",
-          "depth_m": 4.76
-        },
-        {
-          "name": "Sri Rathnakaa Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 4.87
+          "depth_m": 0.57
         },
         {
           "name": "Sri Sumana Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 6.0
+          "depth_m": 4.78
         },
         {
           "name": "Corporative Channel Centre",
           "amenity": "hospital",
-          "depth_m": 5.75
-        },
-        {
-          "name": "Arya Hospital",
-          "amenity": "hospital",
-          "depth_m": 1.41
-        },
-        {
-          "name": "Sumana Saman Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 4.88
-        },
-        {
-          "name": "Police Station Ratnapura",
-          "amenity": "police",
-          "depth_m": 0.94
+          "depth_m": 3.9
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 4.54
+          "depth_m": 2.61
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 5.63
+          "depth_m": 3.73
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 4.99
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 4.84
+          "depth_m": 3.07
         }
       ]
     }
@@ -290,29 +170,29 @@
     "validation_strategy": "5-fold Spatial Block GroupKFold",
     "training_pixels": 20000,
     "positive_flood_fraction": 0.0301,
-    "calibrated_threshold": 0.6,
-    "random_forest_roc_auc": 0.8938,
-    "gradient_boosting_roc_auc": 0.8733,
-    "ensemble_roc_auc": 0.8903,
-    "ensemble_pr_auc": 0.3649,
-    "ensemble_f1_score": 0.4398,
-    "ensemble_precision": 0.3871,
-    "ensemble_recall": 0.5091,
+    "calibrated_threshold": 0.725,
+    "random_forest_roc_auc": 0.8899,
+    "gradient_boosting_roc_auc": 0.8666,
+    "ensemble_roc_auc": 0.8863,
+    "ensemble_pr_auc": 0.3755,
+    "ensemble_f1_score": 0.4274,
+    "ensemble_precision": 0.402,
+    "ensemble_recall": 0.4561,
     "feature_importances": {
-      "dem_conditioned": 0.2213,
-      "slope_deg": 0.1966,
-      "hand_m": 0.1378,
-      "s2_ndwi": 0.0906,
-      "twi": 0.0878,
-      "s2_ndvi": 0.0753,
-      "spi": 0.0567,
-      "drainage_density": 0.032,
-      "dist_to_river_m": 0.0286,
-      "flow_accum": 0.0242,
-      "gpm_imerg_extreme_mm": 0.0205,
-      "worldcover_lulc": 0.0163,
-      "scs_cn": 0.0123
+      "dem_conditioned": 0.2271,
+      "slope_deg": 0.1994,
+      "hand_m": 0.1266,
+      "twi": 0.1001,
+      "s2_ndwi": 0.0929,
+      "s2_ndvi": 0.0671,
+      "spi": 0.0585,
+      "dist_to_river_m": 0.0283,
+      "drainage_density": 0.0268,
+      "flow_accum": 0.0267,
+      "gpm_imerg_extreme_mm": 0.0189,
+      "worldcover_lulc": 0.0166,
+      "scs_cn": 0.011
     }
   },
-  "exported_at_utc": "2026-12-29T09:57:46.172015+00:00"
+  "exported_at_utc": "2026-12-29T16:50:41.536049+00:00"
 }

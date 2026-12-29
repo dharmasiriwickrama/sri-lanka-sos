@@ -30,189 +30,96 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 149.5404,
-        "population_exposed": 121394
+        "area_km2": 174.5586,
+        "population_exposed": 142877
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 12.6819,
-        "population_exposed": 11350
+        "area_km2": 21.4542,
+        "population_exposed": 16420
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 26.775,
-        "population_exposed": 22968
+        "area_km2": 8.208,
+        "population_exposed": 6587
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 17.5959,
-        "population_exposed": 11584
+        "area_km2": 2.3724,
+        "population_exposed": 1413
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 2.0,
-        "inundated_area_km2": 53.343,
-        "population_exposed": 42719,
-        "buildings_flooded": 72,
-        "estimated_damage_usd": 2350689.5,
-        "estimated_damage_lkr": 705206850.0,
-        "roads_inundated_km": 345.449,
-        "critical_facilities_exposed": 2
+        "inundated_area_km2": 15.426,
+        "population_exposed": 12489,
+        "buildings_flooded": 1103,
+        "estimated_damage_usd": 10248769.0,
+        "estimated_damage_lkr": 3074630700.0,
+        "roads_inundated_km": 71.346,
+        "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 4.0,
-        "inundated_area_km2": 67.3389,
-        "population_exposed": 55675,
-        "buildings_flooded": 95,
-        "estimated_damage_usd": 3861340.5,
-        "estimated_damage_lkr": 1158402150.0,
-        "roads_inundated_km": 539.635,
-        "critical_facilities_exposed": 5
+        "inundated_area_km2": 26.9424,
+        "population_exposed": 23409,
+        "buildings_flooded": 2837,
+        "estimated_damage_usd": 58769352.0,
+        "estimated_damage_lkr": 17630805600.0,
+        "roads_inundated_km": 152.53,
+        "critical_facilities_exposed": 0
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 6.0,
-        "inundated_area_km2": 81.3078,
-        "population_exposed": 69065,
-        "buildings_flooded": 126,
-        "estimated_damage_usd": 5228253.0,
-        "estimated_damage_lkr": 1568475900.0,
-        "roads_inundated_km": 770.345,
-        "critical_facilities_exposed": 11
+        "inundated_area_km2": 35.5302,
+        "population_exposed": 30669,
+        "buildings_flooded": 5022,
+        "estimated_damage_usd": 119267008.0,
+        "estimated_damage_lkr": 35780102400.0,
+        "roads_inundated_km": 233.12,
+        "critical_facilities_exposed": 0
       }
     ],
     "critical_facilities_by_scenario": {
-      "minor_flood_2m": [
-        {
-          "name": "HR007",
-          "amenity": "nan",
-          "depth_m": 2.0
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 2.0
-        }
-      ],
-      "major_flood_4m": [
-        {
-          "name": "Thakshila primary",
-          "amenity": "school",
-          "depth_m": 0.81
-        },
-        {
-          "name": "HR007",
-          "amenity": "nan",
-          "depth_m": 4.0
-        },
-        {
-          "name": "Horana",
-          "amenity": "nan",
-          "depth_m": 0.43
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 4.0
-        },
-        {
-          "name": "New Medihelp",
-          "amenity": "clinic",
-          "depth_m": 1.45
-        }
-      ],
-      "critical_flood_6m": [
-        {
-          "name": "Thakshila primary",
-          "amenity": "school",
-          "depth_m": 2.81
-        },
-        {
-          "name": "Fire Brigade Horana",
-          "amenity": "fire_station",
-          "depth_m": 1.7
-        },
-        {
-          "name": "HR007",
-          "amenity": "nan",
-          "depth_m": 6.0
-        },
-        {
-          "name": "Vidyaratanaya",
-          "amenity": "school",
-          "depth_m": 1.62
-        },
-        {
-          "name": "Govinna Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 1.54
-        },
-        {
-          "name": "Horana",
-          "amenity": "nan",
-          "depth_m": 2.43
-        },
-        {
-          "name": "Labugama Vijitha Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 1.41
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 6.0
-        },
-        {
-          "name": "Sri Mhedankara Vidyala",
-          "amenity": "school",
-          "depth_m": 0.91
-        },
-        {
-          "name": "Base Hospital -Horana",
-          "amenity": "hospital",
-          "depth_m": 0.56
-        },
-        {
-          "name": "New Medihelp",
-          "amenity": "clinic",
-          "depth_m": 3.45
-        }
-      ]
+      "minor_flood_2m": [],
+      "major_flood_4m": [],
+      "critical_flood_6m": []
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
     "training_pixels": 20000,
     "positive_flood_fraction": 0.0357,
-    "calibrated_threshold": 0.6,
-    "random_forest_roc_auc": 0.9375,
-    "gradient_boosting_roc_auc": 0.9373,
-    "ensemble_roc_auc": 0.9403,
-    "ensemble_pr_auc": 0.4157,
-    "ensemble_f1_score": 0.4604,
-    "ensemble_precision": 0.3665,
-    "ensemble_recall": 0.619,
+    "calibrated_threshold": 0.65,
+    "random_forest_roc_auc": 0.9395,
+    "gradient_boosting_roc_auc": 0.9337,
+    "ensemble_roc_auc": 0.9405,
+    "ensemble_pr_auc": 0.4007,
+    "ensemble_f1_score": 0.4596,
+    "ensemble_precision": 0.366,
+    "ensemble_recall": 0.6176,
     "feature_importances": {
-      "dem_conditioned": 0.2277,
-      "hand_m": 0.226,
-      "slope_deg": 0.1104,
-      "worldcover_lulc": 0.072,
-      "s2_ndvi": 0.0651,
-      "scs_cn": 0.0624,
-      "s2_ndwi": 0.0601,
-      "twi": 0.0586,
-      "gpm_imerg_extreme_mm": 0.028,
-      "drainage_density": 0.0277,
-      "spi": 0.0254,
-      "dist_to_river_m": 0.0223,
-      "flow_accum": 0.0141
+      "dem_conditioned": 0.261,
+      "hand_m": 0.1698,
+      "slope_deg": 0.1216,
+      "worldcover_lulc": 0.0822,
+      "scs_cn": 0.0688,
+      "s2_ndvi": 0.065,
+      "s2_ndwi": 0.0625,
+      "twi": 0.0576,
+      "gpm_imerg_extreme_mm": 0.0312,
+      "drainage_density": 0.0243,
+      "spi": 0.0215,
+      "dist_to_river_m": 0.0199,
+      "flow_accum": 0.0145
     }
   },
-  "exported_at_utc": "2026-12-29T09:57:37.677638+00:00"
+  "exported_at_utc": "2026-12-29T16:50:41.300626+00:00"
 }

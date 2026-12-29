@@ -1,0 +1,141 @@
+{
+  "basin_key": "anuradhapura_malwathu_oya",
+  "name": "Anuradhapura (Malwathu Oya & Tank Cascade Basin), Sri Lanka",
+  "bbox_wgs84": [
+    80.34,
+    8.26,
+    80.48,
+    8.39
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Tantirimale / Kappachchi (Malwathu Oya)",
+    "baseflow_m": 1.5,
+    "scenarios_m": {
+      "minor_flood_2m": 2.0,
+      "major_flood_4m": 4.0,
+      "critical_flood_6m": 6.0
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Anuradhapura (Malwathu Oya & Tank Cascade Basin), Sri Lanka",
+    "river_gauge": "Tantirimale / Kappachchi (Malwathu Oya)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 179.1522,
+        "population_exposed": 96132
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 28.6821,
+        "population_exposed": 10381
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 10.8882,
+        "population_exposed": 2995
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 4.6539,
+        "population_exposed": 761
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 2.0,
+        "inundated_area_km2": 16.6257,
+        "population_exposed": 6229,
+        "buildings_flooded": 255,
+        "estimated_damage_usd": 2458546.0,
+        "estimated_damage_lkr": 737563800.0,
+        "roads_inundated_km": 76.792,
+        "critical_facilities_exposed": 0
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 4.0,
+        "inundated_area_km2": 32.4378,
+        "population_exposed": 13249,
+        "buildings_flooded": 1180,
+        "estimated_damage_usd": 20521720.0,
+        "estimated_damage_lkr": 6156516000.0,
+        "roads_inundated_km": 182.154,
+        "critical_facilities_exposed": 0
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 6.0,
+        "inundated_area_km2": 50.013,
+        "population_exposed": 20998,
+        "buildings_flooded": 2702,
+        "estimated_damage_usd": 55664956.0,
+        "estimated_damage_lkr": 16699486800.0,
+        "roads_inundated_km": 308.955,
+        "critical_facilities_exposed": 3
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [],
+      "major_flood_4m": [],
+      "critical_flood_6m": [
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.5
+        },
+        {
+          "name": "Army Base Hospital_Anuradhapura",
+          "amenity": "hospital",
+          "depth_m": 1.56
+        },
+        {
+          "name": "Anuradhapura Central College",
+          "amenity": "school",
+          "depth_m": 0.89
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0685,
+    "calibrated_threshold": 0.7,
+    "random_forest_roc_auc": 0.939,
+    "gradient_boosting_roc_auc": 0.9395,
+    "ensemble_roc_auc": 0.941,
+    "ensemble_pr_auc": 0.4981,
+    "ensemble_f1_score": 0.559,
+    "ensemble_precision": 0.4695,
+    "ensemble_recall": 0.6907,
+    "feature_importances": {
+      "worldcover_lulc": 0.1993,
+      "scs_cn": 0.1792,
+      "s2_ndwi": 0.1509,
+      "slope_deg": 0.1028,
+      "s2_ndvi": 0.081,
+      "hand_m": 0.0778,
+      "dem_conditioned": 0.0758,
+      "twi": 0.0418,
+      "drainage_density": 0.0316,
+      "dist_to_river_m": 0.0173,
+      "gpm_imerg_extreme_mm": 0.0158,
+      "spi": 0.0143,
+      "flow_accum": 0.0125
+    }
+  },
+  "exported_at_utc": "2026-12-29T16:50:42.358984+00:00"
+}

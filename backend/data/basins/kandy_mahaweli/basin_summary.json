@@ -30,288 +30,103 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 161.0865,
-        "population_exposed": 329900
+        "area_km2": 177.1632,
+        "population_exposed": 366324
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 9.7938,
-        "population_exposed": 16939
+        "area_km2": 12.4488,
+        "population_exposed": 21272
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 16.5447,
-        "population_exposed": 36933
+        "area_km2": 0.4752,
+        "population_exposed": 959
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 3.951,
-        "population_exposed": 7045
+        "area_km2": 1.2888,
+        "population_exposed": 2261
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 2.0,
-        "inundated_area_km2": 22.194,
-        "population_exposed": 48335,
-        "buildings_flooded": 2887,
-        "estimated_damage_usd": 63494628.0,
-        "estimated_damage_lkr": 19048388400.0,
-        "roads_inundated_km": 238.48,
-        "critical_facilities_exposed": 9
+        "inundated_area_km2": 3.2958,
+        "population_exposed": 8164,
+        "buildings_flooded": 393,
+        "estimated_damage_usd": 4354867.0,
+        "estimated_damage_lkr": 1306460100.0,
+        "roads_inundated_km": 29.755,
+        "critical_facilities_exposed": 2
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 4.0,
-        "inundated_area_km2": 27.1422,
-        "population_exposed": 60212,
-        "buildings_flooded": 4049,
-        "estimated_damage_usd": 105874216.0,
-        "estimated_damage_lkr": 31762264800.0,
-        "roads_inundated_km": 311.868,
-        "critical_facilities_exposed": 16
+        "inundated_area_km2": 3.8205,
+        "population_exposed": 10111,
+        "buildings_flooded": 561,
+        "estimated_damage_usd": 12864362.0,
+        "estimated_damage_lkr": 3859308600.0,
+        "roads_inundated_km": 37.586,
+        "critical_facilities_exposed": 2
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 6.0,
-        "inundated_area_km2": 32.715,
-        "population_exposed": 73340,
-        "buildings_flooded": 5392,
-        "estimated_damage_usd": 148674976.0,
-        "estimated_damage_lkr": 44602492800.0,
-        "roads_inundated_km": 398.641,
-        "critical_facilities_exposed": 19
+        "inundated_area_km2": 4.2021,
+        "population_exposed": 11282,
+        "buildings_flooded": 660,
+        "estimated_damage_usd": 18241178.0,
+        "estimated_damage_lkr": 5472353400.0,
+        "roads_inundated_km": 42.98,
+        "critical_facilities_exposed": 3
       }
     ],
     "critical_facilities_by_scenario": {
       "minor_flood_2m": [
         {
-          "name": "Mahamaya Girls College",
-          "amenity": "school",
-          "depth_m": 1.24
-        },
-        {
           "name": "Fire Brigade Kandy",
           "amenity": "fire_station",
-          "depth_m": 2.0
-        },
-        {
-          "name": "Peradeniya Hindu College",
-          "amenity": "school",
-          "depth_m": 2.0
-        },
-        {
-          "name": "Ranabima Royal College",
-          "amenity": "school",
-          "depth_m": 2.0
-        },
-        {
-          "name": "Mahamaya College Ground",
-          "amenity": "school",
-          "depth_m": 2.0
-        },
-        {
-          "name": "hablagosh hospital",
-          "amenity": "hospital",
-          "depth_m": 2.0
+          "depth_m": 0.8
         },
         {
           "name": "nan",
           "amenity": "fire_station",
-          "depth_m": 2.0
-        },
-        {
-          "name": "Sri Vikrama Rajasinha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 0.86
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 2.0
+          "depth_m": 0.8
         }
       ],
       "major_flood_4m": [
         {
-          "name": "Mahamaya Girls College",
-          "amenity": "school",
-          "depth_m": 3.24
-        },
-        {
           "name": "Fire Brigade Kandy",
           "amenity": "fire_station",
-          "depth_m": 4.0
-        },
-        {
-          "name": "Amaya Medical Consultations",
-          "amenity": "clinic",
-          "depth_m": 0.65
-        },
-        {
-          "name": "Mahamaya Girls Primary School",
-          "amenity": "school",
-          "depth_m": 0.54
-        },
-        {
-          "name": "Peradeniya Hindu College",
-          "amenity": "school",
-          "depth_m": 4.0
-        },
-        {
-          "name": "Sri Dalada Maligawa Police Station",
-          "amenity": "police",
-          "depth_m": 0.46
-        },
-        {
-          "name": "Tourist Police",
-          "amenity": "police",
-          "depth_m": 0.92
-        },
-        {
-          "name": "nan",
-          "amenity": "police",
-          "depth_m": 0.73
-        },
-        {
-          "name": "Ranabima Royal College",
-          "amenity": "school",
-          "depth_m": 4.0
-        },
-        {
-          "name": "Mahamaya College Ground",
-          "amenity": "school",
-          "depth_m": 4.0
-        },
-        {
-          "name": "Sarasavi Uyana Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 2.05
-        },
-        {
-          "name": "hablagosh hospital",
-          "amenity": "hospital",
-          "depth_m": 4.0
+          "depth_m": 2.8
         },
         {
           "name": "nan",
           "amenity": "fire_station",
-          "depth_m": 4.0
-        },
-        {
-          "name": "Sri Vikrama Rajasinha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 2.86
-        },
-        {
-          "name": "Sylvester College",
-          "amenity": "school",
-          "depth_m": 1.61
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 4.0
+          "depth_m": 2.8
         }
       ],
       "critical_flood_6m": [
         {
-          "name": "Katugastota",
-          "amenity": "police",
-          "depth_m": 1.64
-        },
-        {
-          "name": "Mahamaya Girls College",
-          "amenity": "school",
-          "depth_m": 5.24
-        },
-        {
           "name": "Fire Brigade Kandy",
           "amenity": "fire_station",
-          "depth_m": 6.0
+          "depth_m": 4.8
         },
         {
           "name": "Amaya Medical Consultations",
           "amenity": "clinic",
-          "depth_m": 2.65
-        },
-        {
-          "name": "Mahamaya Girls Primary School",
-          "amenity": "school",
-          "depth_m": 2.54
-        },
-        {
-          "name": "Peradeniya Hindu College",
-          "amenity": "school",
-          "depth_m": 6.0
-        },
-        {
-          "name": "Sri Dalada Maligawa Police Station",
-          "amenity": "police",
-          "depth_m": 2.46
-        },
-        {
-          "name": "Tourist Police",
-          "amenity": "police",
-          "depth_m": 2.92
-        },
-        {
-          "name": "nan",
-          "amenity": "police",
-          "depth_m": 2.73
-        },
-        {
-          "name": "Ranabima Royal College",
-          "amenity": "school",
-          "depth_m": 6.0
-        },
-        {
-          "name": "Mahamaya College Ground",
-          "amenity": "school",
-          "depth_m": 6.0
-        },
-        {
-          "name": "Mahanama College",
-          "amenity": "school",
-          "depth_m": 1.04
-        },
-        {
-          "name": "Sarasavi Uyana Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 4.05
-        },
-        {
-          "name": "hablagosh hospital",
-          "amenity": "hospital",
-          "depth_m": 6.0
+          "depth_m": 1.42
         },
         {
           "name": "nan",
           "amenity": "fire_station",
-          "depth_m": 6.0
-        },
-        {
-          "name": "Sri Vikrama Rajasinha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 4.86
-        },
-        {
-          "name": "Sylvester College",
-          "amenity": "school",
-          "depth_m": 3.61
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 6.0
-        },
-        {
-          "name": "nan",
-          "amenity": "nan",
-          "depth_m": 1.47
+          "depth_m": 4.8
         }
       ]
     }
@@ -320,29 +135,29 @@
     "validation_strategy": "5-fold Spatial Block GroupKFold",
     "training_pixels": 20000,
     "positive_flood_fraction": 0.0255,
-    "calibrated_threshold": 0.625,
-    "random_forest_roc_auc": 0.8673,
-    "gradient_boosting_roc_auc": 0.8567,
-    "ensemble_roc_auc": 0.8674,
-    "ensemble_pr_auc": 0.2797,
-    "ensemble_f1_score": 0.351,
-    "ensemble_precision": 0.366,
-    "ensemble_recall": 0.3373,
+    "calibrated_threshold": 0.725,
+    "random_forest_roc_auc": 0.8561,
+    "gradient_boosting_roc_auc": 0.8297,
+    "ensemble_roc_auc": 0.8525,
+    "ensemble_pr_auc": 0.2482,
+    "ensemble_f1_score": 0.3348,
+    "ensemble_precision": 0.3726,
+    "ensemble_recall": 0.3039,
     "feature_importances": {
-      "slope_deg": 0.1945,
-      "dem_conditioned": 0.155,
-      "spi": 0.1107,
-      "hand_m": 0.1061,
-      "s2_ndwi": 0.0798,
-      "twi": 0.0719,
-      "s2_ndvi": 0.0601,
-      "dist_to_river_m": 0.0536,
-      "drainage_density": 0.0484,
-      "worldcover_lulc": 0.0374,
-      "flow_accum": 0.0339,
-      "scs_cn": 0.0316,
+      "slope_deg": 0.2103,
+      "dem_conditioned": 0.1578,
+      "hand_m": 0.1028,
+      "spi": 0.1016,
+      "s2_ndwi": 0.0766,
+      "twi": 0.0691,
+      "dist_to_river_m": 0.0626,
+      "s2_ndvi": 0.0577,
+      "drainage_density": 0.0404,
+      "flow_accum": 0.0359,
+      "worldcover_lulc": 0.0358,
+      "scs_cn": 0.0326,
       "gpm_imerg_extreme_mm": 0.0168
     }
   },
-  "exported_at_utc": "2026-12-29T09:57:44.060190+00:00"
+  "exported_at_utc": "2026-12-29T16:50:41.464087+00:00"
 }
