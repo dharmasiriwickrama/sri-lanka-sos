@@ -211,12 +211,17 @@ def live_30m_basin_models() -> dict[str, Any]:
 
         ref_gauge_cfg = bundle.get("river_gauge", {})
         baseflow = float(ref_gauge_cfg.get("baseflow_m", 2.0))
-        dmc_alert = float(ref_gauge_cfg.get("dmc_alert_m", baseflow + 1.5))
         matched = _match_live_gauge(str(ref_gauge_cfg.get("name", "")), live_gauges)
 
+        # Always prefer the live gauge's real official DMC Alert threshold (e.g. Ellagawa = 10.0m)
+        live_alert_m = float(matched["alert_level_m"]) if (matched and matched.get("alert_level_m")) else None
+        dmc_alert = live_alert_m if live_alert_m is not None else float(ref_gauge_cfg.get("dmc_alert_m", baseflow + 1.5))
+
         live_level_m = float(matched["water_level_m"]) if (matched and matched.get("water_level_m") is not None) else None
+        live_stage_str = str(matched.get("current_stage") or "Normal") if matched else "Normal"
         live_rise_m = round(max(0.0, live_level_m - dmc_alert), 2) if live_level_m is not None else 0.0
         proj_24h_m = float(matched["projected_level_24h_m"]) if (matched and matched.get("projected_level_24h_m") is not None) else None
+        proj_stage_str = str(matched.get("projected_stage_24h") or "Normal") if matched else "Normal"
         proj_rise_m = round(max(0.0, proj_24h_m - dmc_alert), 2) if proj_24h_m is not None else 0.0
 
         # Count active Navy flood incidents inside this basin's bounding box
@@ -230,14 +235,14 @@ def live_30m_basin_models() -> dict[str, Any]:
             and south <= float(inc["lat"]) <= north
         ]
 
-        # Dynamically activate HAND scenario ONLY when live/projected water exceeds official DMC Alert level
+        # Dynamically activate HAND scenario ONLY when the live gauge actually reaches Alert/Minor/Major flood stage
         scenarios = bundle.get("exposure_risk_summary", {}).get("river_stage_scenarios", [])
         active_scenario = None
-        if live_rise_m >= 0.15 and scenarios:
-            active_scenario = min(scenarios, key=lambda s: abs(float(s["stage_rise_m"]) - live_rise_m))
+        if live_stage_str in ("Alert", "Minor Flood", "Major Flood") and live_rise_m >= 0.0 and scenarios:
+            active_scenario = min(scenarios, key=lambda s: abs(float(s["stage_rise_m"]) - max(0.3, live_rise_m)))
         projected_24h_scenario = None
-        if proj_rise_m >= 0.15 and scenarios:
-            projected_24h_scenario = min(scenarios, key=lambda s: abs(float(s["stage_rise_m"]) - proj_rise_m))
+        if proj_stage_str in ("Alert", "Minor Flood", "Major Flood") and proj_rise_m >= 0.0 and scenarios:
+            projected_24h_scenario = min(scenarios, key=lambda s: abs(float(s["stage_rise_m"]) - max(0.3, proj_rise_m)))
 
         basins_out.append(
             {
