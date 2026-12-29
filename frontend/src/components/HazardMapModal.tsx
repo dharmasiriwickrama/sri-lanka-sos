@@ -480,10 +480,10 @@ function buildGeoJsonForHazard(hazard: HazardMapKey, data: HazardMapModalProps["
       const rows: [string, string][] = [
         ["GN / DS / District", `${it.gn_division} • ${it.ds_division} DS • ${it.district}`],
         ["Drainage Risk", `${it.risk_level} (${sc}/100)`],
-        ["Peak 1h / 3h Rain", `${it.rain_1h_peak_mm ?? 0} mm / ${it.rain_3h_peak_mm ?? 0} mm`],
-        ["Urban SCS-CN Runoff (3h)", `${it.urban_runoff_3h_mm ?? 0} mm`],
-        ["Local HAND / Slope", `${it.hand_m ?? "—"} m • ${it.slope_deg ?? "—"}°`],
-        ["Imperviousness / Density", `${Math.round(Number(it.impervious_index ?? 0) * 100)}% • ${it.pop_density_km2 ?? "—"} /km²`],
+        ["Flood Mechanism", String(it.flash_flood_mechanism ?? "Short-Duration Runoff")],
+        ["Peak 1h / 3h / 72h Rain", `${it.rain_1h_peak_mm ?? 0} / ${it.rain_3h_peak_mm ?? 0} / ${it.rain_72h_mm ?? 0} mm`],
+        ["SCS Runoff / HAND", `${it.urban_runoff_3h_mm ?? 0} mm • HAND ${it.hand_m ?? "—"} m • Slope ${it.slope_deg ?? "—"}°`],
+        ["Backwater / Valley Funnel", `${it.backwater_factor ?? 1.0}× • ${it.valley_funnel_factor ?? 1.0}×${it.recurring_hotspot ? " (Known Hotspot)" : ""}`],
         ["Last Detected", formatSriLankaDateTime(it.last_detected_at)],
       ];
       features.push({

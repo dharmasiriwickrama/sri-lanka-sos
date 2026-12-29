@@ -227,16 +227,28 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
         payload = r.json()
         items_raw = payload if isinstance(payload, list) else [payload]
 
-        # Pull antecedent soil moisture & trailing 24h rain for Urban SCS-CN Flash Flood runoff
+        # Pull antecedent soil moisture, trailing 24h/72h/7d rain (multi-day saturation) & live river gauges (canal backwater lock)
         soil_map: dict[str, float] = {}
         rain24_obs_map: dict[str, float] = {}
+        rain72_obs_map: dict[str, float] = {}
+        rain7d_obs_map: dict[str, float] = {}
+        live_gauges: list[dict[str, Any]] = []
         try:
             for sr in query_dicts("SELECT district, sm_rootzone_m3m3 FROM soil_moisture"):
                 if sr.get("sm_rootzone_m3m3") is not None:
                     soil_map[str(sr["district"])] = float(sr["sm_rootzone_m3m3"])
-            for rr in query_dicts("SELECT district, rain_24h_mm FROM rainfall_accumulations"):
+            for rr in query_dicts("SELECT district, rain_24h_mm, rain_72h_mm, rain_7d_mm FROM rainfall_accumulations"):
+                dn_r = str(rr["district"])
                 if rr.get("rain_24h_mm") is not None:
-                    rain24_obs_map[str(rr["district"])] = float(rr["rain_24h_mm"])
+                    rain24_obs_map[dn_r] = float(rr["rain_24h_mm"])
+                if rr.get("rain_72h_mm") is not None:
+                    rain72_obs_map[dn_r] = float(rr["rain_72h_mm"])
+                if rr.get("rain_7d_mm") is not None:
+                    rain7d_obs_map[dn_r] = float(rr["rain_7d_mm"])
+            live_gauges = [
+                g for g in query_dicts("SELECT gauge, basin, district, lat, lon, pct_of_minor_flood, current_stage FROM river_gauges_live")
+                if g.get("lat") is not None and g.get("lon") is not None
+            ]
         except Exception:
             pass
 
@@ -591,7 +603,18 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             ds_lightning_count = len(ds_lt_rows)
             ds_lightning_high = sum(1 for r in ds_lt_rows if r["risk_level"] in ("High", "Extreme"))
 
-        # Vectorized 14,043-GN Urban Flash Flood / Drainage Overflow scoring (IDW rain + local HAND + NDVI imperviousness + SCS-CN)
+        # Vectorized 14,043-GN Urban Flash Flood / Drainage Overflow scoring incorporating:
+        # 1) 1h/3h intense rainfall + Urban SCS-CN runoff (NDVI imperviousness + pop density + soil moisture)
+        # 2) Canal / River Backwater Locking (live nearby Irrigation Dept river gauge % of minor flood)
+        # 3) Foothill / Urban Valley Funneling (local relief + steep surrounding slopes funneling into low-HAND valleys like Kandy/Akurana)
+        # 4) Multi-day compound saturation (72h + 7d trailing rainfall)
+        # 5) Documented Sri Lanka municipal drainage-bottleneck hotspot sensitivity (only active during rain/runoff)
+        RECURRING_DRAINAGE_KEYWORDS = (
+            "mattakkuliya", "grandpass", "dematagoda", "maradana", "borella", "narahenpita",
+            "wellawatta", "mahawatta", "wanathamulla", "attidiya", "kolonnawa", "wellampitiya",
+            "kaduwela", "kelaniya", "biyagama", "wattala", "ja-ela", "gampaha", "kalutara",
+            "akurana", "gangawata", "kandy", "peradeniya", "ratnapura", "kegalle", "peliyagoda",
+        )
         gn_flash_count = 0
         gn_high_count = 0
         if gn_parquet.exists() and flash_rows:
@@ -603,6 +626,8 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             d_r1 = np.asarray([r["rain_1h_peak_mm"] for r in flash_rows], dtype=float)
             d_r3 = np.asarray([r["rain_3h_peak_mm"] for r in flash_rows], dtype=float)
             d_obs24 = np.asarray([r["antecedent_rain_24h_mm"] for r in flash_rows], dtype=float)
+            d_obs72 = np.asarray([rain72_obs_map.get(r["district"], r["antecedent_rain_24h_mm"] * 1.4) for r in flash_rows], dtype=float)
+            d_obs7d = np.asarray([rain7d_obs_map.get(r["district"], r["antecedent_rain_24h_mm"] * 2.0) for r in flash_rows], dtype=float)
             d_sm = np.asarray([r["soil_moisture_m3m3"] for r in flash_rows], dtype=float)
             obs_time_gn = flash_rows[0]["last_detected_at"]
 
@@ -615,34 +640,76 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             r1_gn = (d_r1[didxs] * dw).sum(axis=1)
             r3_gn = (d_r3[didxs] * dw).sum(axis=1)
             obs24_gn = (d_obs24[didxs] * dw).sum(axis=1)
+            obs72_gn = (d_obs72[didxs] * dw).sum(axis=1)
+            obs7d_gn = (d_obs7d[didxs] * dw).sum(axis=1)
             sm_gn = (d_sm[didxs] * dw).sum(axis=1)
 
-            # Local HAND proxy via 15-nearest GN neighborhood (12th percentile valley floor elevation)
+            # Local HAND + Foothill Valley-Confinement metrics via 15-nearest GN neighborhood
             gn_tree = cKDTree(gn_xy)
             _, nb_idxs = gn_tree.query(gn_xy, k=min(15, len(df_all_gn)))
             elev_arr = pd.to_numeric(df_all_gn["elev_m"], errors="coerce").fillna(40.0).to_numpy(dtype=float)
+            slope_arr = pd.to_numeric(df_all_gn["slope_deg"], errors="coerce").fillna(3.0).to_numpy(dtype=float)
             valley_elev = np.percentile(elev_arr[nb_idxs], 12, axis=1)
             hand_arr = np.clip(elev_arr - valley_elev, 0.0, 500.0)
+            local_relief_arr = np.clip(np.max(elev_arr[nb_idxs], axis=1) - elev_arr, 0.0, 1500.0)
+            surr_slope_arr = np.percentile(slope_arr[nb_idxs], 90, axis=1)
 
-            slope_arr = pd.to_numeric(df_all_gn["slope_deg"], errors="coerce").fillna(3.0).to_numpy(dtype=float)
             ndvi_arr = np.clip(pd.to_numeric(df_all_gn["ndvi"], errors="coerce").fillna(0.5).to_numpy(dtype=float), -0.2, 1.0)
             pop_arr = pd.to_numeric(df_all_gn["population"], errors="coerce").fillna(0.0).to_numpy(dtype=float)
             area_arr = np.clip(pd.to_numeric(df_all_gn["area_km2"], errors="coerce").fillna(1.0).to_numpy(dtype=float), 0.05, 500.0)
             dens_arr = pop_arr / area_arr
 
-            # GN Urban Imperviousness (low NDVI + high pop density) -> Urban SCS-CN (68..96)
+            # 1) River / Canal Backwater Locking from live Irrigation Dept gauges within ~12 km (0.11 deg)
+            backwater_mult = np.ones(len(df_all_gn), dtype=float)
+            if live_gauges:
+                g_pts = np.asarray([[float(g["lat"]), float(g["lon"])] for g in live_gauges], dtype=float)
+                g_pct = np.asarray([float(g.get("pct_of_minor_flood") or 0.0) for g in live_gauges], dtype=float)
+                gtree = cKDTree(g_pts)
+                gdists, gidxs = gtree.query(gn_xy, k=1)
+                near_pct = g_pct[gidxs]
+                # Elevated river (>=50% of minor flood) within 12 km impedes urban canal outflow (up to 1.45x)
+                prox_w = np.clip(1.0 - (gdists / 0.11), 0.0, 1.0)
+                backwater_mult = 1.0 + prox_w * np.clip((near_pct - 45.0) / 110.0, 0.0, 0.45)
+
+            # 2) Foothill / Urban Valley Funneling (e.g., Kandy, Akurana: valley floor surrounded by steep hills >=10 deg)
+            valley_funnel_mult = np.where(
+                (hand_arr <= 10.0) & (local_relief_arr >= 55.0) & (surr_slope_arr >= 10.0),
+                1.0 + np.clip(local_relief_arr / 300.0, 0.08, 0.35),
+                1.0,
+            )
+
+            # 3) Multi-day saturation (72h + 7d trailing rain) boosts Urban SCS-CN
             imperv_arr = np.clip((1.0 - ndvi_arr) * 0.50 + np.clip(np.log1p(dens_arr) / 10.0, 0.0, 1.0) * 0.50, 0.05, 0.95)
-            cn_gn = np.clip(68.0 + imperv_arr * 24.0 + np.maximum(0.0, (sm_gn - 0.25) * 20.0), 68.0, 96.0)
+            multiday_cn_boost = np.clip((obs72_gn / 80.0) * 4.0 + (obs7d_gn / 180.0) * 3.0, 0.0, 7.0)
+            cn_gn = np.clip(68.0 + imperv_arr * 22.0 + np.maximum(0.0, (sm_gn - 0.25) * 18.0) + multiday_cn_boost, 68.0, 96.5)
             s_gn = (25400.0 / cn_gn) - 254.0
-            ia_gn = 0.15 * s_gn
+            ia_gn = 0.14 * s_gn
             runoff_3h_gn = np.where(r3_gn > ia_gn, ((r3_gn - ia_gn) ** 2) / (r3_gn - ia_gn + s_gn), 0.0)
 
-            # Ponding bottleneck: flat lowland GNs (low slope & low HAND) pool water; steep ridges drain off
-            slope_pond = 1.0 / (1.0 + np.exp((slope_arr - 4.5) / 1.5))
-            hand_pond = 1.0 / (1.0 + np.exp((hand_arr - 6.0) / 2.5))
-            pond_factor = 0.40 + 0.60 * slope_pond * hand_pond
+            # 4) Recurring municipal drainage bottleneck prior (active ONLY when rain/runoff is occurring — never fabricates dry floods)
+            names_lower = (df_all_gn["name"].astype(str) + " " + df_all_gn["ds_division"].astype(str)).str.lower()
+            is_hotspot = names_lower.apply(lambda s: any(k in s for k in RECURRING_DRAINAGE_KEYWORDS)).to_numpy(dtype=bool)
+            has_rain_event = (r3_gn >= 6.0) | (obs24_gn >= 25.0) | (obs72_gn >= 60.0)
+            hotspot_mult = np.where(is_hotspot & has_rain_event, 1.22, 1.0)
 
-            raw_score = (r1_gn * 1.9 + runoff_3h_gn * 1.55 + np.where(r3_gn >= 8.0, np.minimum(10.0, obs24_gn * 0.12), 0.0)) * pond_factor * (0.85 + 0.35 * imperv_arr)
+            # Ponding bottleneck: flat lowland GNs (low slope & low HAND) pool water; foothill valleys funnel it
+            slope_pond = 1.0 / (1.0 + np.exp((slope_arr - 4.8) / 1.6))
+            hand_pond = 1.0 / (1.0 + np.exp((hand_arr - 7.0) / 2.8))
+            pond_factor = 0.38 + 0.62 * slope_pond * hand_pond
+
+            sat_term = np.where(
+                (r3_gn >= 6.0) | (obs24_gn >= 30.0),
+                np.minimum(18.0, obs24_gn * 0.14 + obs72_gn * 0.05),
+                0.0,
+            )
+            raw_score = (
+                (r1_gn * 1.9 + runoff_3h_gn * 1.55 + sat_term)
+                * pond_factor
+                * (0.85 + 0.35 * imperv_arr)
+                * backwater_mult
+                * valley_funnel_mult
+                * hotspot_mult
+            )
             score_gn = np.clip(np.round(raw_score), 0, 100).astype(int)
             lvl_gn = np.where(
                 (r1_gn >= 45.0) | (r3_gn >= 75.0) | (runoff_3h_gn >= 55.0) | (score_gn >= 85),
@@ -653,6 +720,24 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     np.where((r1_gn >= 12.0) | (r3_gn >= 22.0) | (runoff_3h_gn >= 15.0) | (score_gn >= 35), "Moderate", "Low"),
                 ),
             )
+
+            # Tag dominant physical flash-flood mechanism for every GN division
+            mech_list: list[str] = []
+            for i in range(len(df_all_gn)):
+                if score_gn[i] < 20:
+                    mech_list.append("Normal Drainage Capacity")
+                elif backwater_mult[i] >= 1.12 and is_hotspot[i]:
+                    mech_list.append("Canal Backwater + Urban Drainage Bottleneck")
+                elif valley_funnel_mult[i] >= 1.12:
+                    mech_list.append("Foothill Valley Funneling + Compound Runoff")
+                elif backwater_mult[i] >= 1.10:
+                    mech_list.append("Riverine Backwater Locking")
+                elif is_hotspot[i]:
+                    mech_list.append("Recurring Urban Drainage Bottleneck")
+                elif obs72_gn[i] >= 60.0:
+                    mech_list.append("Multi-Day Saturated Urban Runoff")
+                else:
+                    mech_list.append("Short-Duration Impervious Runoff")
 
             df_gn_out = pd.DataFrame(
                 {
@@ -666,11 +751,17 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     "elev_m": np.round(elev_arr, 1),
                     "slope_deg": np.round(slope_arr, 1),
                     "hand_m": np.round(hand_arr, 1),
+                    "local_relief_m": np.round(local_relief_arr, 1),
+                    "backwater_factor": np.round(backwater_mult, 2),
+                    "valley_funnel_factor": np.round(valley_funnel_mult, 2),
+                    "recurring_hotspot": is_hotspot,
                     "impervious_index": np.round(imperv_arr, 2),
                     "pop_density_km2": np.round(dens_arr, 1),
                     "rain_1h_peak_mm": np.round(r1_gn, 1),
                     "rain_3h_peak_mm": np.round(r3_gn, 1),
+                    "rain_72h_mm": np.round(obs72_gn, 1),
                     "urban_runoff_3h_mm": np.round(runoff_3h_gn, 1),
+                    "flash_flood_mechanism": mech_list,
                     "drainage_risk_score": score_gn,
                     "risk_level": lvl_gn,
                     "last_detected_at": obs_time_gn,
