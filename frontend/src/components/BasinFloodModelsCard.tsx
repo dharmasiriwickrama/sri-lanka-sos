@@ -1,16 +1,17 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Building2, Layers, MapPin, ShieldCheck, Waves, X } from "lucide-react";
+import { Building2, Layers, MapPin, Radio, ShieldCheck, Waves, X } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { formatSriLankaDateTime } from "@/lib/time";
 
 type StageKey = "minor_flood_2m" | "major_flood_4m" | "critical_flood_6m";
+type ViewMode = "live" | StageKey;
 
 const STAGE_LABELS: Record<StageKey, { short: string; badge: string; fill: string; stroke: string }> = {
-  minor_flood_2m: { short: "+2m Minor", badge: "bg-sky-500/20 text-sky-300 border-sky-500/40", fill: "#38bdf8", stroke: "#0284c7" },
-  major_flood_4m: { short: "+4m Major", badge: "bg-blue-500/20 text-blue-300 border-blue-500/40", fill: "#2563eb", stroke: "#1d4ed8" },
-  critical_flood_6m: { short: "+6m Critical", badge: "bg-indigo-500/25 text-indigo-200 border-indigo-400/50", fill: "#4f46e5", stroke: "#312e81" },
+  minor_flood_2m: { short: "Minor Flood", badge: "bg-sky-500/20 text-sky-300 border-sky-500/40", fill: "#38bdf8", stroke: "#0284c7" },
+  major_flood_4m: { short: "Major Flood", badge: "bg-blue-500/20 text-blue-300 border-blue-500/40", fill: "#2563eb", stroke: "#1d4ed8" },
+  critical_flood_6m: { short: "Critical Flood", badge: "bg-indigo-500/25 text-indigo-200 border-indigo-400/50", fill: "#4f46e5", stroke: "#312e81" },
 };
 
 interface Props {
@@ -18,7 +19,8 @@ interface Props {
 }
 
 export default function BasinFloodModelsCard({ basinModels }: Props) {
-  const [stage, setStage] = useState<StageKey>("major_flood_4m");
+  const [viewMode, setViewMode] = useState<ViewMode>("live");
+  const [mapStage, setMapStage] = useState<StageKey>("major_flood_4m");
   const [selectedBasin, setSelectedBasin] = useState<any | null>(null);
   const [geojsonLoading, setGeojsonLoading] = useState(false);
   const [geojsonError, setGeojsonError] = useState<string | null>(null);
@@ -37,7 +39,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
       try {
         const maplibregl = (await import("maplibre-gl")).default;
         const gj = await apiGet(
-          `/api/v1/hydrology/basin-models/${encodeURIComponent(selectedBasin.basin_key)}/geojson?stage=${stage}`
+          `/api/v1/hydrology/basin-models/${encodeURIComponent(selectedBasin.basin_key)}/geojson?stage=${mapStage}`
         );
         if (cancelled || !mapContainerRef.current) return;
 
@@ -69,7 +71,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
 
         map.on("load", () => {
           if (cancelled) return;
-          const styleCfg = STAGE_LABELS[stage];
+          const styleCfg = STAGE_LABELS[mapStage];
           map.addSource("hand-flood", { type: "geojson", data: gj });
           map.addLayer({
             id: "hand-flood-fill",
@@ -105,16 +107,27 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
         mapRef.current = null;
       }
     };
-  }, [selectedBasin, stage]);
+  }, [selectedBasin, mapStage]);
 
   if (!basins.length) {
     return null;
   }
 
-  const getScenario = (b: any) => {
+  const getScenarioByKey = (b: any, key: StageKey) => {
     const list: any[] = b.all_scenarios || [];
-    return list.find((s) => s.scenario === stage) || list[0] || null;
+    return list.find((s) => s.scenario === key) || list[0] || null;
   };
+
+  const openBasinMap = (b: any) => {
+    const activeKey = b.active_hand_scenario?.scenario as StageKey | undefined;
+    const projKey = b.projected_24h_hand_scenario?.scenario as StageKey | undefined;
+    const targetStage: StageKey =
+      viewMode === "live" ? activeKey || projKey || "minor_flood_2m" : viewMode;
+    setMapStage(targetStage);
+    setSelectedBasin(b);
+  };
+
+  const activeFloodCount = basins.filter((b) => Boolean(b.active_hand_scenario)).length;
 
   return (
     <>
@@ -128,28 +141,48 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
               <h2 className="text-sm font-semibold text-white flex flex-wrap items-center gap-2">
                 30m HAND + Sentinel-1 ML Compound Basin Flood Models (River + Urban Flash)
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                  {basins.length} Basins Live
+                  {basins.length} Basins
                 </span>
+                {activeFloodCount > 0 ? (
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-500/40 animate-pulse">
+                    {activeFloodCount} Active Flood Stage
+                  </span>
+                ) : (
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    All Normal Now
+                  </span>
+                )}
               </h2>
               <p className="text-[11px] text-slate-400">
-                Copernicus GLO-30 HAND • ISRIC SoilGrids + ESA WorldCover SCS-CN • Spatial-CV Sentinel-1 SAR ML • Live Irrigation Gauge Coupling
+                DMC-Calibrated 30m HAND • SoilGrids + WorldCover SCS-CN • Sentinel-1 SAR ML • Live Irrigation &amp; Navy FloodMS Coupling
               </p>
             </div>
           </div>
 
           <div className="flex flex-wrap items-center gap-1.5">
+            <button
+              type="button"
+              onClick={() => setViewMode("live")}
+              className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition inline-flex items-center gap-1 ${
+                viewMode === "live"
+                  ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/50"
+                  : "bg-slate-950/70 text-slate-400 border-slate-700 hover:text-white"
+              }`}
+            >
+              <Radio className="w-3 h-3" /> Live Now
+            </button>
             {(Object.keys(STAGE_LABELS) as StageKey[]).map((sk) => (
               <button
                 key={sk}
                 type="button"
-                onClick={() => setStage(sk)}
+                onClick={() => setViewMode(sk)}
                 className={`px-2.5 py-1 rounded-lg text-[11px] font-semibold border transition ${
-                  stage === sk
+                  viewMode === sk
                     ? STAGE_LABELS[sk].badge
                     : "bg-slate-950/70 text-slate-400 border-slate-700 hover:text-white"
                 }`}
               >
-                {STAGE_LABELS[sk].short}
+                Sim: {STAGE_LABELS[sk].short}
               </button>
             ))}
           </div>
@@ -159,38 +192,76 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
           <table className="w-full text-xs text-left">
             <thead className="text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
               <tr>
-                <th className="py-2 pr-3">Basin & Live Gauge</th>
+                <th className="py-2 pr-3">Basin &amp; Live Gauge Stage</th>
                 <th className="py-2 pr-3">ML ROC-AUC</th>
                 <th className="py-2 pr-3">Inundated</th>
                 <th className="py-2 pr-3">Flooded Roads</th>
-                <th className="py-2 pr-3">Buildings & Est. Damage</th>
+                <th className="py-2 pr-3">Buildings &amp; Est. Damage</th>
                 <th className="py-2 pr-3">Critical Facilities</th>
                 <th className="py-2 text-right">30m Footprint</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70">
               {basins.map((b) => {
-                const sc = getScenario(b);
+                const activeSc = b.active_hand_scenario || null;
+                const projSc = b.projected_24h_hand_scenario || null;
+                const activeStageKey = (activeSc?.scenario || projSc?.scenario || "minor_flood_2m") as StageKey;
+                const displayStageKey: StageKey = viewMode === "live" ? activeStageKey : viewMode;
+                const sc = viewMode === "live" ? activeSc : getScenarioByKey(b, viewMode);
                 const roc = b.ml_validation_metrics?.ensemble_roc_auc;
-                const facs: any[] = b.critical_facilities_by_scenario?.[stage] || [];
+                const facs: any[] = sc ? b.critical_facilities_by_scenario?.[displayStageKey] || [] : [];
                 const liveLvl = b.live_water_level_m;
                 const liveStatus = b.live_status || "Normal";
+                const trend = b.hydrograph_trend || "Steady";
+                const openGates = Number(b.navy_open_gates_in_district || 0);
+                const activeIncidents = Number(b.active_navy_incidents_in_basin || 0);
+
                 const statusBadge =
-                  liveStatus === "Major" || liveStatus === "Critical"
+                  liveStatus.includes("Major") || liveStatus.includes("Critical")
                     ? "bg-rose-500/20 text-rose-300"
-                    : liveStatus === "Minor" || liveStatus === "Alert"
+                    : liveStatus.includes("Minor") || liveStatus.includes("Alert")
                     ? "bg-amber-500/20 text-amber-300"
                     : "bg-emerald-500/15 text-emerald-300";
+
+                const activeLabel = activeSc
+                  ? STAGE_LABELS[activeSc.scenario as StageKey]?.short || activeSc.scenario
+                  : null;
+                const projLabel = !activeSc && projSc
+                  ? STAGE_LABELS[projSc.scenario as StageKey]?.short || projSc.scenario
+                  : null;
 
                 return (
                   <tr key={b.basin_key} className="hover:bg-slate-800/40">
                     <td className="py-2 pr-3">
-                      <div className="font-semibold text-white">{b.name.replace(", Sri Lanka", "")}</div>
+                      <div className="font-semibold text-white flex flex-wrap items-center gap-1.5">
+                        <span>{b.name.replace(", Sri Lanka", "")}</span>
+                        {activeLabel && (
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 border border-rose-400/50 animate-pulse">
+                            ACTIVE: {activeLabel}
+                          </span>
+                        )}
+                        {projLabel && (
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40">
+                            24h Watch: {projLabel}
+                          </span>
+                        )}
+                      </div>
                       <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">
-                        <span>{b.reference_gauge}</span>
+                        <span>{b.live_gauge_matched || b.reference_gauge}</span>
                         <span className={`px-1.5 py-0.2 rounded font-mono ${statusBadge}`}>
                           {liveLvl != null ? `${liveLvl.toFixed(2)}m • ${liveStatus}` : liveStatus}
                         </span>
+                        <span className="font-mono text-slate-300">({trend})</span>
+                        {openGates > 0 && (
+                          <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono">
+                            {openGates} spill gate{openGates > 1 ? "s" : ""} open
+                          </span>
+                        )}
+                        {activeIncidents > 0 && (
+                          <span className="px-1.5 py-0.2 rounded bg-rose-500/25 text-rose-200 font-mono">
+                            {activeIncidents} incident{activeIncidents > 1 ? "s" : ""}
+                          </span>
+                        )}
                       </div>
                     </td>
                     <td className="py-2 pr-3 font-mono">
@@ -202,44 +273,55 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                         <span className="text-slate-400 text-[10px]">Physics HAND</span>
                       )}
                     </td>
-                    <td className="py-2 pr-3 font-mono text-sky-300 font-semibold">
-                      {sc ? `${Number(sc.inundated_area_km2).toFixed(1)} km²` : "—"}
-                    </td>
-                    <td className="py-2 pr-3 font-mono text-amber-300">
-                      {sc ? `${Number(sc.roads_inundated_km).toFixed(1)} km` : "—"}
-                    </td>
-                    <td className="py-2 pr-3">
-                      {sc ? (
-                        <div>
-                          <span className="font-mono text-white font-semibold">{sc.buildings_flooded}</span>{" "}
-                          <span className="text-slate-400">bldgs</span>
-                          <div className="text-[10px] font-mono text-rose-300">
-                            ${(Number(sc.estimated_damage_usd) / 1_000_000).toFixed(2)}M USD
+                    {viewMode === "live" && !sc ? (
+                      <td colSpan={4} className="py-2 pr-3 text-[11px] text-emerald-300/90 font-mono">
+                        Normal (Below DMC Alert — No active overbank flood; switch to Sim buttons to preview stages)
+                      </td>
+                    ) : (
+                      <>
+                        <td className="py-2 pr-3 font-mono text-sky-300 font-semibold">
+                          {sc ? `${Number(sc.inundated_area_km2).toFixed(1)} km²` : "—"}
+                        </td>
+                        <td className="py-2 pr-3 font-mono text-amber-300">
+                          {sc ? `${Number(sc.roads_inundated_km).toFixed(1)} km` : "—"}
+                        </td>
+                        <td className="py-2 pr-3">
+                          {sc ? (
+                            <div>
+                              <span className="font-mono text-white font-semibold">{sc.buildings_flooded}</span>{" "}
+                              <span className="text-slate-400">bldgs</span>
+                              <div className="text-[10px] font-mono text-rose-300">
+                                ${(Number(sc.estimated_damage_usd) / 1_000_000).toFixed(2)}M USD
+                              </div>
+                            </div>
+                          ) : (
+                            "—"
+                          )}
+                        </td>
+                        <td className="py-2 pr-3">
+                          <div className="inline-flex items-center gap-1 font-mono text-slate-200">
+                            <Building2 className="w-3.5 h-3.5 text-cyan-400" />
+                            <span>{facs.length}</span>
                           </div>
-                        </div>
-                      ) : (
-                        "—"
-                      )}
-                    </td>
-                    <td className="py-2 pr-3">
-                      <div className="inline-flex items-center gap-1 font-mono text-slate-200">
-                        <Building2 className="w-3.5 h-3.5 text-cyan-400" />
-                        <span>{facs.length}</span>
-                      </div>
-                      {facs.length > 0 && (
-                        <div className="text-[10px] text-slate-400 truncate max-w-[180px]" title={facs.map((f) => `${f.name} (${f.depth_m}m)`).join(", ")}>
-                          {facs
-                            .filter((f) => f.name && f.name !== "nan")
-                            .slice(0, 2)
-                            .map((f) => f.name)
-                            .join(", ") || `${facs.length} exposed`}
-                        </div>
-                      )}
-                    </td>
+                          {facs.length > 0 && (
+                            <div
+                              className="text-[10px] text-slate-400 truncate max-w-[180px]"
+                              title={facs.map((f) => `${f.name} (${f.depth_m}m)`).join(", ")}
+                            >
+                              {facs
+                                .filter((f) => f.name && f.name !== "nan")
+                                .slice(0, 2)
+                                .map((f) => f.name)
+                                .join(", ") || `${facs.length} exposed`}
+                            </div>
+                          )}
+                        </td>
+                      </>
+                    )}
                     <td className="py-2 text-right">
                       <button
                         type="button"
-                        onClick={() => setSelectedBasin(b)}
+                        onClick={() => openBasinMap(b)}
                         className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/35 text-[11px] font-medium transition"
                       >
                         <MapPin className="w-3 h-3" /> 30m Map
@@ -254,9 +336,10 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
 
         <p className="text-[10px] font-mono text-slate-400 border-t border-slate-800/80 pt-2 flex flex-wrap justify-between gap-2">
           <span>
-            Models updated via GitHub Actions: <span className="text-slate-200">{formatSriLankaDateTime(basinModels?.updated_at_utc)}</span>
+            Models updated via GitHub Actions:{" "}
+            <span className="text-slate-200">{formatSriLankaDateTime(basinModels?.updated_at_utc)}</span>
           </span>
-          <span>Zero-rate-limit pre-computed 30m HAND + Sentinel-1 ML • Coupled live with Irrigation Dept gauges</span>
+          <span>Live Now tracks active DMC flood stage • Sim buttons preview Minor / Major / Critical footprints</span>
         </p>
       </section>
 
@@ -273,11 +356,13 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
               <div>
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Waves className="w-4 h-4 text-cyan-400" />
-                  {selectedBasin.name} — 30m HAND Inundation ({STAGE_LABELS[stage].short})
+                  {selectedBasin.name} — 30m HAND ({STAGE_LABELS[mapStage].short})
                 </h3>
                 <p className="text-[11px] text-slate-400">
-                  Gauge: {selectedBasin.reference_gauge} • Live Level:{" "}
-                  {selectedBasin.live_water_level_m != null ? `${selectedBasin.live_water_level_m.toFixed(2)} m (${selectedBasin.live_status})` : "Normal"}
+                  Gauge: {selectedBasin.live_gauge_matched || selectedBasin.reference_gauge} • Live Level:{" "}
+                  {selectedBasin.live_water_level_m != null
+                    ? `${selectedBasin.live_water_level_m.toFixed(2)} m (${selectedBasin.live_status} • ${selectedBasin.hydrograph_trend || "Steady"})`
+                    : "Normal"}
                 </p>
               </div>
               <div className="flex items-center gap-2">
@@ -285,9 +370,9 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                   <button
                     key={sk}
                     type="button"
-                    onClick={() => setStage(sk)}
+                    onClick={() => setMapStage(sk)}
                     className={`px-2 py-1 rounded text-[11px] font-semibold border ${
-                      stage === sk ? STAGE_LABELS[sk].badge : "bg-slate-900 text-slate-400 border-slate-700"
+                      mapStage === sk ? STAGE_LABELS[sk].badge : "bg-slate-900 text-slate-400 border-slate-700"
                     }`}
                   >
                     {STAGE_LABELS[sk].short}
@@ -319,8 +404,8 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
             </div>
 
             {(() => {
-              const sc = getScenario(selectedBasin);
-              const facs: any[] = (selectedBasin.critical_facilities_by_scenario?.[stage] || []).filter(
+              const sc = getScenarioByKey(selectedBasin, mapStage);
+              const facs: any[] = (selectedBasin.critical_facilities_by_scenario?.[mapStage] || []).filter(
                 (f: any) => f.name && f.name !== "nan"
               );
               return (

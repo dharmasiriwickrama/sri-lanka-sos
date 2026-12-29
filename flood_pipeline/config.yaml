@@ -11,13 +11,16 @@ study_areas:
     target_crs: "EPSG:32644"   # UTM Zone 44N (or EPSG:5235 for SL99 / Sri Lanka Grid 1999)
     grid_resolution_m: 30
     river_gauge:
-      name: "Millakanda / Ellagawa (Kalu Ganga)"
-      baseflow_m: 2.5
-      # Stage rise above baseflow (meters) -> Minor, Major, Critical
+      name: "Ellagawa / Millakanda (Kalu Ganga)"
+      baseflow_m: 4.58         # Empirical 25th-percentile baseflow (lk-flood-api.vercel.app)
+      dmc_alert_m: 10.0        # Official DMC bankfull alert threshold (m)
+      dmc_minor_m: 10.7        # Official DMC Minor Flood threshold (m)
+      dmc_major_m: 12.2        # Official DMC Major Flood threshold (m)
+      # Effective overbank rise above DMC Alert (bankfull) level (m)
       scenarios_m:
-        minor_flood_2m: 2.0
-        major_flood_4m: 4.0
-        critical_flood_6m: 6.0
+        minor_flood_2m: 0.70
+        major_flood_4m: 2.20
+        critical_flood_6m: 3.40
 
   colombo_kelani:
     name: "Colombo / Kelani Ganga Lower Basin, Sri Lanka"
@@ -26,11 +29,14 @@ study_areas:
     grid_resolution_m: 30
     river_gauge:
       name: "Nagalagam Street / Hanwella (Kelani Ganga)"
-      baseflow_m: 1.2
+      baseflow_m: 0.27
+      dmc_alert_m: 1.22
+      dmc_minor_m: 1.52
+      dmc_major_m: 2.13
       scenarios_m:
-        minor_flood_2m: 2.0
-        major_flood_4m: 4.0
-        critical_flood_6m: 6.0
+        minor_flood_2m: 0.45
+        major_flood_4m: 0.95
+        critical_flood_6m: 1.65
 
   kandy_mahaweli:
     name: "Kandy / Akurana Urban Valley (Mahaweli Basin), Sri Lanka"
@@ -39,11 +45,14 @@ study_areas:
     grid_resolution_m: 30
     river_gauge:
       name: "Peradeniya (Mahaweli Ganga)"
-      baseflow_m: 2.0
+      baseflow_m: 1.92
+      dmc_alert_m: 5.0
+      dmc_minor_m: 7.0
+      dmc_major_m: 9.0
       scenarios_m:
-        minor_flood_2m: 2.0
-        major_flood_4m: 4.0
-        critical_flood_6m: 6.0
+        minor_flood_2m: 2.00
+        major_flood_4m: 4.00
+        critical_flood_6m: 5.50
 
   ratnapura_kaluganga:
     name: "Ratnapura / Upper Kalu Ganga Basin, Sri Lanka"
@@ -52,11 +61,14 @@ study_areas:
     grid_resolution_m: 30
     river_gauge:
       name: "Ratnapura / Muwagama (Kalu Ganga)"
-      baseflow_m: 3.0
+      baseflow_m: 1.11
+      dmc_alert_m: 5.2
+      dmc_minor_m: 7.5
+      dmc_major_m: 9.5
       scenarios_m:
-        minor_flood_2m: 2.0
-        major_flood_4m: 4.0
-        critical_flood_6m: 6.0
+        minor_flood_2m: 2.30
+        major_flood_4m: 4.30
+        critical_flood_6m: 5.80
 
   gampaha_attanagalu:
     name: "Gampaha / Ja-Ela (Attanagalu Oya Basin), Sri Lanka"
@@ -65,11 +77,14 @@ study_areas:
     grid_resolution_m: 30
     river_gauge:
       name: "Dunamale (Attanagalu Oya)"
-      baseflow_m: 1.5
+      baseflow_m: 0.90
+      dmc_alert_m: 3.3
+      dmc_minor_m: 4.4
+      dmc_major_m: 5.5
       scenarios_m:
-        minor_flood_2m: 2.0
-        major_flood_4m: 4.0
-        critical_flood_6m: 6.0
+        minor_flood_2m: 1.10
+        major_flood_4m: 2.20
+        critical_flood_6m: 3.20
 
   galle_gin:
     name: "Galle / Baddegama (Gin Ganga Lower Basin), Sri Lanka"
@@ -78,11 +93,14 @@ study_areas:
     grid_resolution_m: 30
     river_gauge:
       name: "Baddegama (Gin Ganga)"
-      baseflow_m: 1.8
+      baseflow_m: 1.36
+      dmc_alert_m: 3.5
+      dmc_minor_m: 4.0
+      dmc_major_m: 5.0
       scenarios_m:
-        minor_flood_2m: 2.0
-        major_flood_4m: 4.0
-        critical_flood_6m: 6.0
+        minor_flood_2m: 0.55
+        major_flood_4m: 1.50
+        critical_flood_6m: 2.50
 
   matara_nilwala:
     name: "Matara / Akuressa (Nilwala Ganga Lower Basin), Sri Lanka"
@@ -91,11 +109,14 @@ study_areas:
     grid_resolution_m: 30
     river_gauge:
       name: "Panadugama (Nilwala Ganga)"
-      baseflow_m: 2.0
+      baseflow_m: 3.07
+      dmc_alert_m: 5.0
+      dmc_minor_m: 6.0
+      dmc_major_m: 7.5
       scenarios_m:
-        minor_flood_2m: 2.0
-        major_flood_4m: 4.0
-        critical_flood_6m: 6.0
+        minor_flood_2m: 1.00
+        major_flood_4m: 2.50
+        critical_flood_6m: 3.70
 
   batticaloa_eastern:
     name: "Batticaloa / Mundeni Aru & Lagoon Basin, Sri Lanka"
@@ -104,11 +125,14 @@ study_areas:
     grid_resolution_m: 30
     river_gauge:
       name: "Batticaloa / Unnichchai Catchment"
-      baseflow_m: 1.5
+      baseflow_m: 1.20
+      dmc_alert_m: 2.5
+      dmc_minor_m: 3.2
+      dmc_major_m: 4.2
       scenarios_m:
-        minor_flood_2m: 2.0
-        major_flood_4m: 4.0
-        critical_flood_6m: 6.0
+        minor_flood_2m: 0.70
+        major_flood_4m: 1.70
+        critical_flood_6m: 2.70
 
   negombo_maha_oya:
     name: "Negombo / Kochchikade (Maha Oya Lower Basin & Lagoon), Sri Lanka"
@@ -117,11 +141,14 @@ study_areas:
     grid_resolution_m: 30
     river_gauge:
       name: "Badalgama / Giriulla (Maha Oya)"
-      baseflow_m: 1.8
+      baseflow_m: 2.34
+      dmc_alert_m: 5.0
+      dmc_minor_m: 6.2
+      dmc_major_m: 9.6
       scenarios_m:
-        minor_flood_2m: 2.0
-        major_flood_4m: 4.0
-        critical_flood_6m: 6.0
+        minor_flood_2m: 1.20
+        major_flood_4m: 3.80
+        critical_flood_6m: 5.20
 
   kurunegala_deduru_oya:
     name: "Kurunegala (Deduru Oya Basin), Sri Lanka"
@@ -129,12 +156,15 @@ study_areas:
     target_crs: "EPSG:32644"
     grid_resolution_m: 30
     river_gauge:
-      name: "Deduru Oya Reservoir / Moragaswewa"
-      baseflow_m: 2.0
+      name: "Moragaswewa (Deduru Oya)"
+      baseflow_m: 0.68
+      dmc_alert_m: 4.75
+      dmc_minor_m: 6.0
+      dmc_major_m: 7.0
       scenarios_m:
-        minor_flood_2m: 2.0
-        major_flood_4m: 4.0
-        critical_flood_6m: 6.0
+        minor_flood_2m: 1.25
+        major_flood_4m: 2.25
+        critical_flood_6m: 3.25
 
   anuradhapura_malwathu_oya:
     name: "Anuradhapura (Malwathu Oya & Tank Cascade Basin), Sri Lanka"
@@ -142,12 +172,15 @@ study_areas:
     target_crs: "EPSG:32644"
     grid_resolution_m: 30
     river_gauge:
-      name: "Tantirimale / Kappachchi (Malwathu Oya)"
-      baseflow_m: 1.5
+      name: "Thanthirimale (Malwathu Oya)"
+      baseflow_m: 1.33
+      dmc_alert_m: 5.0
+      dmc_minor_m: 6.8
+      dmc_major_m: 7.8
       scenarios_m:
-        minor_flood_2m: 2.0
-        major_flood_4m: 4.0
-        critical_flood_6m: 6.0
+        minor_flood_2m: 1.80
+        major_flood_4m: 2.80
+        critical_flood_6m: 3.80
 
   jaffna_peninsula:
     name: "Jaffna Peninsula (Lagoon & Urban Pluvial Drainage), Sri Lanka"
@@ -156,11 +189,14 @@ study_areas:
     grid_resolution_m: 30
     river_gauge:
       name: "Jaffna Lagoon / Valukkai Aru Drainage"
-      baseflow_m: 0.8
+      baseflow_m: 0.50
+      dmc_alert_m: 1.2
+      dmc_minor_m: 1.6
+      dmc_major_m: 2.2
       scenarios_m:
-        minor_flood_2m: 1.0
-        major_flood_4m: 2.0
-        critical_flood_6m: 3.0
+        minor_flood_2m: 0.45
+        major_flood_4m: 1.00
+        critical_flood_6m: 1.65
 
 datasets:
   dem_source: "COPERNICUS/DEM/GLO30"
@@ -191,9 +227,9 @@ datasets:
 hydrology:
   stream_initiation_cells: 150       # Fine drainage threshold (~0.135 km2 at 30m) for pluvial TWI/drainage density
   major_river_cells: 8000            # Trunk river threshold (~7.2 km2 upstream) for Fluvial HAND inundation
-  bankfull_freeboard_m: 1.2          # Main river bankfull depth (m) before overbank floodplain spilling begins
-  lateral_attenuation_m_per_km: 0.75 # Hydraulic friction head loss (m/km) moving laterally away from trunk river
-  min_inundation_depth_m: 0.25       # Minimum water depth (m) to filter out DEM noise & shallow puddles
+  bankfull_freeboard_m: 0.0          # Already subtracted via exact DMC Alert (bankfull) thresholds per basin!
+  lateral_attenuation_m_per_km: 0.65 # Hydraulic friction head loss (m/km) moving laterally away from trunk river
+  min_inundation_depth_m: 0.20       # Minimum water depth (m) to filter out DEM noise & shallow puddles
   max_floodplain_slope_deg: 6.0      # Exclude steep embankments/hillslopes (>6 deg) from river floodplain
   drainage_density_radius_m: 500
   ant_moisture_condition: "AMC_II"   # AMC_I (dry), AMC_II (normal), AMC_III (wet/saturated)

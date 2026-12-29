@@ -211,12 +211,13 @@ def live_30m_basin_models() -> dict[str, Any]:
 
         ref_gauge_cfg = bundle.get("river_gauge", {})
         baseflow = float(ref_gauge_cfg.get("baseflow_m", 2.0))
+        dmc_alert = float(ref_gauge_cfg.get("dmc_alert_m", baseflow + 1.5))
         matched = _match_live_gauge(str(ref_gauge_cfg.get("name", "")), live_gauges)
 
         live_level_m = float(matched["water_level_m"]) if (matched and matched.get("water_level_m") is not None) else None
-        live_rise_m = round(max(0.0, live_level_m - baseflow), 2) if live_level_m is not None else 0.0
+        live_rise_m = round(max(0.0, live_level_m - dmc_alert), 2) if live_level_m is not None else 0.0
         proj_24h_m = float(matched["projected_level_24h_m"]) if (matched and matched.get("projected_level_24h_m") is not None) else None
-        proj_rise_m = round(max(0.0, proj_24h_m - baseflow), 2) if proj_24h_m is not None else 0.0
+        proj_rise_m = round(max(0.0, proj_24h_m - dmc_alert), 2) if proj_24h_m is not None else 0.0
 
         # Count active Navy flood incidents inside this basin's bounding box
         west, south, east, north = bundle["bbox_wgs84"]
@@ -229,13 +230,13 @@ def live_30m_basin_models() -> dict[str, Any]:
             and south <= float(inc["lat"]) <= north
         ]
 
-        # Dynamically select active & 24h projected HAND stage based on live gauge + Navy momentum/open gates
+        # Dynamically activate HAND scenario ONLY when live/projected water exceeds official DMC Alert level
         scenarios = bundle.get("exposure_risk_summary", {}).get("river_stage_scenarios", [])
         active_scenario = None
-        if live_rise_m >= 1.5 and scenarios:
+        if live_rise_m >= 0.15 and scenarios:
             active_scenario = min(scenarios, key=lambda s: abs(float(s["stage_rise_m"]) - live_rise_m))
         projected_24h_scenario = None
-        if proj_rise_m >= 1.5 and scenarios:
+        if proj_rise_m >= 0.15 and scenarios:
             projected_24h_scenario = min(scenarios, key=lambda s: abs(float(s["stage_rise_m"]) - proj_rise_m))
 
         basins_out.append(
