@@ -26,13 +26,79 @@ OVERPASS_QUERY = """
 out geom;
 """
 
-# Normalize Sinhala/variant OSM names to standard English basin names
+# Normalize Sinhala/Tamil/variant OSM names to official Sri Lanka river names
 NAME_ALIASES = {
     "මල්වතු ඔය": "Malwathu Oya",
+    "ගිං ගඟ": "Gin Ganga",
+    "කළු ගඟ": "Kalu Ganga",
+    "කැලණි ගඟ": "Kelani Ganga",
+    "නිල්වලා ගඟ": "Nilwala Ganga",
+    "මහවැලි ගඟ": "Mahaweli Ganga",
+    "වලවේ ගඟ": "Walawe Ganga",
+    "මැණික් ගඟ": "Menik Ganga",
+    "අත්තනගලු ඔය": "Attanagalu Oya",
+    "දැදුරු ඔය": "Deduru Oya",
+    "මහ ඔය": "Maha Oya",
     "Mahaweli": "Mahaweli Ganga",
+    "Mahaweli River": "Mahaweli Ganga",
+    "Kelani River": "Kelani Ganga",
+    "Kaluganga": "Kalu Ganga",
+    "Kalu River": "Kalu Ganga",
+    "Gin River": "Gin Ganga",
+    "Nilwala River": "Nilwala Ganga",
+    "Walawe River": "Walawe Ganga",
+    "Menik River": "Menik Ganga",
     "Bentota": "Bentota Ganga",
-    "Mee Oya": "Mi Oya",
+    "Bentota River": "Bentota Ganga",
+    "Mee Oya": "Mee Oya",
+    "Mee Oya மீ ஆறு": "Mee Oya",
+    "Mi Oya": "Mee Oya",
+    "Amban Gaga": "Amban Ganga",
+    "Krindi Oya": "Kirindi Oya",
+    "Kiridi Oya": "Kirindi Oya",
+    "Kubukkan Oya": "Kumbukkan Oya",
+    "Ulhiti Oaya": "Ulhiti Oya",
+    "Hangamu Gaga": "Hangamu Ganga",
+    "Kuda Gaga": "Kuda Ganga",
+    "gin oya": "Gin Oya",
+    "Aththanagalu Oya": "Attanagalu Oya",
+    "Maa Oya": "Ma Oya",
+    "මණலாறு Manalaaru": "Manalaaru",
+    "மணலாறு Manalaaru": "Manalaaru",
 }
+
+
+def _canonical_river_name(raw_name: str) -> str:
+    s = raw_name.strip()
+    if not s:
+        return ""
+    if s in NAME_ALIASES:
+        return NAME_ALIASES[s]
+    low = s.lower()
+    for k, v in NAME_ALIASES.items():
+        if k.lower() == low:
+            return v
+    if "gin ganga" in low or "gin river" in low:
+        return "Gin Ganga"
+    if "kelani" in low:
+        return "Kelani Ganga"
+    if "kalu ganga" in low or "kaluganga" in low or "kalu river" in low:
+        return "Kalu Ganga"
+    if "mahaweli" in low:
+        return "Mahaweli Ganga"
+    if "nilwala" in low:
+        return "Nilwala Ganga"
+    if "walawe" in low:
+        return "Walawe Ganga"
+    if "attanagalu" in low or "aththanagalu" in low:
+        return "Attanagalu Oya"
+    if "mee oya" in low or "mi oya" in low:
+        return "Mee Oya"
+    if "deduru" in low:
+        return "Deduru Oya"
+    if "malwathu" in low or "malwatu" in low:
+        return "Malwathu Oya"
+    return s
 
 
 def ingest_real_osm_rivers() -> dict[str, Any]:
@@ -47,7 +113,7 @@ def ingest_real_osm_rivers() -> dict[str, Any]:
     for el in elements:
         tags = el.get("tags") or {}
         raw_name = str(tags.get("name:en") or tags.get("name") or "").strip()
-        name = NAME_ALIASES.get(raw_name, raw_name)
+        name = _canonical_river_name(raw_name)
         if not name:
             continue
 
@@ -68,13 +134,13 @@ def ingest_real_osm_rivers() -> dict[str, Any]:
         # ~33m tolerance preserves every true river bend and meander while keeping GeoJSON crisp
         geom_clean = merged.simplify(0.0003, preserve_topology=True)
         length_km = round(float(geom_clean.length) * 111.0, 1)
-        if length_km < 8.0:
+        if length_km < 5.0:
             continue
         records.append({"name": name, "length_km": length_km, "basin_km2": None, "geometry": geom_clean})
 
     records.sort(key=lambda x: -x["length_km"])
-    # Keep top 85 real Sri Lanka rivers (covers every major & secondary river basin cleanly)
-    records = records[:85]
+    # Keep top 110 real Sri Lanka rivers (covers every major & gauged tributary cleanly)
+    records = records[:110]
     gdf_rivers = gpd.GeoDataFrame(records, crs="EPSG:4326")
 
     # Preserve all other layers (provinces, districts, watersheds) while cleanly replacing `rivers`

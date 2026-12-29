@@ -16,9 +16,12 @@ import time
 from datetime import datetime, timezone
 from typing import Any
 
+import geopandas as gpd
 import httpx
 import pandas as pd
 from pypdf import PdfReader
+from shapely.geometry import Point
+from shapely.ops import nearest_points
 
 from app.config import settings
 from app.db_duckdb import get_duckdb, query_dicts
@@ -38,6 +41,91 @@ NAVY_RESERVOIRS_URL = "https://floodms.navy.lk/area_form/admin_reserviors.php"
 NAVY_INCIDENTS_URL = "https://floodms.navy.lk/area_form/admin_incident_get.php"
 NAVY_CHART_URL = "https://floodms.navy.lk/area_form/get_chart_data.php"
 NAVY_RIVER_IDS = list(range(1, 19))
+DMC_STATIONS_API_URL = "https://lk-flood-api.vercel.app/stations"
+
+_BASIN_NAME_NORMALIZE: dict[str, str] = {
+    "kelani river": "Kelani Ganga",
+    "kalu river": "Kalu Ganga",
+    "kaluganga": "Kalu Ganga",
+    "gin river": "Gin Ganga",
+    "nilwala river": "Nilwala Ganga",
+    "mahaweli river": "Mahaweli Ganga",
+    "walawe river": "Walawe Ganga",
+    "menik river": "Menik Ganga",
+    "aththanagalu oya": "Attanagalu Oya",
+    "kiridi oya": "Kirindi Oya",
+    "kubukkan oya": "Kumbukkan Oya",
+    "maa oya": "Ma Oya",
+    "mi oya": "Mee Oya",
+}
+
+
+def _normalize_basin_name(raw_basin: str) -> str:
+    s = str(raw_basin or "").replace("_", " ").strip()
+    if not s:
+        return ""
+    return _BASIN_NAME_NORMALIZE.get(s.lower(), s)
+
+
+def _load_osm_rivers_for_snapping() -> tuple[gpd.GeoDataFrame | None, gpd.GeoDataFrame | None]:
+    """Load OSM meandering rivers in WGS84 and EPSG:32644 for accurate gauge-to-river snapping."""
+    try:
+        if settings.gpkg_path.exists():
+            rivers_wgs = gpd.read_file(settings.gpkg_path, layer="rivers").to_crs("EPSG:4326")
+            rivers_utm = rivers_wgs.to_crs("EPSG:32644")
+            return rivers_wgs, rivers_utm
+    except Exception as exc:
+        logger.warning("Could not load OSM rivers for snapping: %s", exc)
+    return None, None
+
+
+def _station_dedup_key(name: str) -> str:
+    """Canonical station key so spelling variants (Thawalama/Tawalama, Yaka Wewa/Yakawewa, etc.) merge cleanly."""
+    s = re.sub(r"[^a-z0-9]", "", str(name or "").lower())
+    return s.replace("th", "t").replace("ph", "p").replace("dh", "d").replace("nstreet", "nagalagamstreet")
+
+
+def _snap_gauge_to_river(
+    lat: float | None,
+    lon: float | None,
+    basin: str,
+    rivers_wgs: gpd.GeoDataFrame | None,
+    rivers_utm: gpd.GeoDataFrame | None,
+    max_snap_m: float = 20000.0,
+) -> tuple[float | None, float | None]:
+    """Snap a river gauge coordinate onto its matching OSM river polyline (up to 20 km for exact basin match)."""
+    if lat is None or lon is None or rivers_wgs is None or rivers_utm is None or rivers_utm.empty:
+        return lat, lon
+    try:
+        pt_utm = gpd.GeoSeries([Point(lon, lat)], crs="EPSG:4326").to_crs("EPSG:32644").iloc[0]
+        # 1. Prefer snapping to the exact matching basin river polyline
+        b_low = basin.lower().replace(" ganga", "").replace(" oya", "").replace(" river", "").strip()
+        cand_idx = []
+        if b_low and len(b_low) >= 2:
+            for idx, rname in enumerate(rivers_wgs["name"].astype(str)):
+                if b_low in rname.lower():
+                    cand_idx.append(idx)
+
+        target_geom_wgs = None
+        if cand_idx:
+            sub_dists = rivers_utm.iloc[cand_idx].geometry.distance(pt_utm)
+            best_pos = int(sub_dists.idxmin())
+            if float(sub_dists.loc[best_pos]) <= max_snap_m:
+                target_geom_wgs = rivers_wgs.loc[best_pos, "geometry"]
+
+        # 2. Fallback: snap to nearest OSM river within 8 km (for unnamed headwater tributaries like Padiyathalawa)
+        if target_geom_wgs is None:
+            all_dists = rivers_utm.geometry.distance(pt_utm)
+            best_pos = int(all_dists.idxmin())
+            if float(all_dists.loc[best_pos]) <= 8000.0:
+                target_geom_wgs = rivers_wgs.loc[best_pos, "geometry"]
+
+        if target_geom_wgs is not None:
+            _, snapped_pt = nearest_points(Point(lon, lat), target_geom_wgs)
+            return round(float(snapped_pt.y), 6), round(float(snapped_pt.x), 6)
+    except Exception:
+        pass
+    return lat, lon
 
 # Approximate district mapping for Mahaweli reservoirs to link with live 7-day forecast rainfall
 MAHAWELI_CATCHMENT_DISTRICT: dict[str, str] = {
@@ -426,8 +514,9 @@ def ingest_river_gauges() -> dict[str, Any]:
     except Exception as exc:
         rivernet_status = f"unavailable:{type(exc).__name__}"
 
-    # 2. Fetch Irrigation Dept hydrostation coordinates
+    # 2. Fetch station coordinates: Irrigation Dept ArcGIS + official DMC coordinates (lk-flood-api.vercel.app/stations)
     station_coords: dict[str, tuple[float, float]] = {}
+    station_dmc_basin: dict[str, str] = {}
     try:
         r_st = httpx.get(
             ARCGIS_HYDROSTATIONS_URL,
@@ -442,6 +531,27 @@ def ingest_river_gauges() -> dict[str, Any]:
                 station_coords[st] = (lat, lon)
     except Exception as exc:
         logger.warning("Hydrostation coordinates fetch failed: %s", exc)
+
+    # Prefer official DMC station coordinates (includes Moragaswewa & accurate bridge coordinates)
+    try:
+        r_dmc = httpx.get(DMC_STATIONS_API_URL, timeout=12.0)
+        if r_dmc.status_code == 200 and isinstance(r_dmc.json(), list):
+            for st_obj in r_dmc.json():
+                st_name = str(st_obj.get("name") or "").strip().lower()
+                ll = st_obj.get("lat_lng")
+                if st_name and isinstance(ll, list) and len(ll) == 2:
+                    d_lat, d_lon = _to_float(ll[0]), _to_float(ll[1])
+                    if d_lat is not None and d_lon is not None:
+                        station_coords[st_name] = (d_lat, d_lon)
+                        # Common spelling aliases (Rathnapura/Ratnapura, Kithulgala/Kitulgala, Thanthirimale/Tantirimale)
+                        station_coords[st_name.replace("th", "t")] = (d_lat, d_lon)
+                        station_coords[st_name.replace(" ", "")] = (d_lat, d_lon)
+                if st_name and st_obj.get("river_name"):
+                    station_dmc_basin[st_name] = _normalize_basin_name(str(st_obj["river_name"]))
+    except Exception as exc:
+        logger.warning("DMC station coordinates fetch skipped: %s", exc)
+
+    rivers_wgs, rivers_utm = _load_osm_rivers_for_snapping()
 
     # 3. Fetch latest manual river water level readings from gauges_2_view/FeatureServer/0
     fc_rain = _get_forecast_rain_by_district()
@@ -490,7 +600,7 @@ def ingest_river_gauges() -> dict[str, Any]:
     navy_open_gates_by_dist: dict[str, int] = {}
     try:
         for tr in query_dicts("SELECT * FROM navy_river_trends_live"):
-            st_k = str(tr.get("station") or "").strip().lower()
+            st_k = _station_dedup_key(str(tr.get("station") or ""))
             if st_k:
                 navy_trends_map[st_k] = tr
     except Exception:
@@ -548,9 +658,9 @@ def ingest_river_gauges() -> dict[str, Any]:
         )
 
     # Failover or supplement with Navy FloodMS stations when ArcGIS is empty or missing stations
-    seen_lower = {r["gauge"].lower() for r in raw_station_records}
+    seen_keys = {_station_dedup_key(r["gauge"]) for r in raw_station_records}
     for st_k, tr in navy_trends_map.items():
-        if not arcgis_features or st_k not in seen_lower:
+        if not arcgis_features or st_k not in seen_keys:
             raw_station_records.append(
                 {
                     "gauge": str(tr.get("station") or ""),
@@ -569,8 +679,10 @@ def ingest_river_gauges() -> dict[str, Any]:
 
     for rec in raw_station_records:
         gauge = rec["gauge"]
-        basin = rec["basin"]
-        if not gauge or gauge in latest_by_gauge:
+        g_low = gauge.lower()
+        g_key = _station_dedup_key(gauge)
+        basin = _normalize_basin_name(rec["basin"] or station_dmc_basin.get(g_low, ""))
+        if not gauge or g_key in latest_by_gauge:
             continue
 
         level = rec["water_level_m"]
@@ -580,11 +692,15 @@ def ingest_river_gauges() -> dict[str, Any]:
         major = rec["major"]
         obs_iso = rec["observed_at"]
         lat, lon = rec["lat"], rec["lon"]
+        if lat is None or lon is None:
+            lat, lon = station_coords.get(g_low) or station_coords.get(g_low.replace("th", "t")) or station_coords.get(g_low.replace(" ", "")) or (None, None)
+        # Snap gauge marker onto its true OSM river polyline so dots sit directly on the river
+        lat, lon = _snap_gauge_to_river(lat, lon, basin, rivers_wgs, rivers_utm)
         dist = nearest_district(lat, lon)["name"] if lat is not None and lon is not None else "Colombo"
         r24_fc, r72_fc = fc_rain.get(dist, (0.0, 0.0))
 
         # Merge Navy FloodMS 7-day hydrograph momentum (rate of rise) & fresh open spill gates
-        tr = navy_trends_map.get(gauge.lower(), {})
+        tr = navy_trends_map.get(g_key, {})
         hydrograph_trend = str(tr.get("hydrograph_trend") or "Steady")
         delta_24h_m = float(tr.get("delta_24h_m") or 0.0)
         rate_hr = float(tr.get("rate_of_rise_m_per_hr") or 0.0)
@@ -621,7 +737,7 @@ def ingest_river_gauges() -> dict[str, Any]:
         stage_72h = _classify_river_stage(proj_level_72h, alert, minor, major)
         pct_to_minor = round((level / minor) * 100.0, 1) if (level is not None and minor and minor > 0) else None
 
-        latest_by_gauge[gauge] = {
+        latest_by_gauge[g_key] = {
             "gauge": gauge,
             "basin": basin,
             "district": dist,
