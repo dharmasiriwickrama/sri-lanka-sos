@@ -1807,11 +1807,13 @@ export default function LankaWeatherLiveDashboard() {
                     ...(avData?.missed_signals?.aircraft || []).map((a: any) => ({ ...a, _tag: "MISSED SIGNAL", _cls: "text-rose-400 font-semibold" })),
                     ...(avData?.radio_disturbances?.aircraft || []).map((a: any) => ({ ...a, _tag: "RADIO DISTURB.", _cls: "text-orange-300 font-semibold" })),
                     ...(avData?.severe_weather_warning?.aircraft || []).map((a: any) => ({ ...a, _tag: a.weather_hazard || "SEVERE WEATHER", _cls: "text-amber-300 font-semibold" })),
-                    ...(avData?.airborne?.aircraft || []).map((a: any) => ({ ...a, _tag: "Airborne", _cls: "text-sky-300" })),
                     ...(avData?.on_ground?.aircraft || []).map((a: any) => ({ ...a, _tag: "On Ground", _cls: "text-emerald-400" })),
+                    ...(avData?.airborne?.aircraft || []).map((a: any) => ({ ...a, _tag: "Airborne", _cls: "text-sky-300" })),
                   ]
-                    .filter((a: any, idx: number, arr: any[]) => arr.findIndex((x) => (x.icao24 || x.flight_number) === (a.icao24 || a.flight_number)) === idx)
-                    .slice(0, 15)
+                    .filter((a: any, idx: number, arr: any[]) => {
+                      const key = a.icao24 ? String(a.icao24) : `${a.flight_number || ""}_${a.lat}_${a.lon}`;
+                      return arr.findIndex((x) => (x.icao24 ? String(x.icao24) : `${x.flight_number || ""}_${x.lat}_${x.lon}`) === key) === idx;
+                    })
                     .map((ac: any, idx: number) => (
                       <tr key={`${ac.icao24 || ac.flight_number}-${idx}`}>
                         <td className="py-1.5 pr-2 font-medium text-white">
