@@ -22,7 +22,8 @@ export type HazardMapKey =
   | "coastal_waves"
   | "coastal_erosion"
   | "dengue"
-  | "space_weather";
+  | "space_weather"
+  | "aviation";
 
 interface HazardMapModalProps {
   hazard: HazardMapKey | null;
@@ -167,6 +168,13 @@ const HAZARD_META: Record<
     subtitle: "Live NOAA SWPC Kp-index (G-Scale), solar wind IMF Bz & GOES X-ray radio blackout (R-Scale)",
     center: [80.72, 7.85],
     zoom: 6.8,
+    defaultBasemap: "osm",
+  },
+  aviation: {
+    title: "Colombo FIR (VCCF) — Sri Lanka Airspace & Aircraft Emergencies",
+    subtitle: "Live ADS-B tracked aircraft, emergencies, missed signals, severe weather & radio disturbances",
+    center: [80.72, 7.5],
+    zoom: 5.8,
     defaultBasemap: "osm",
   },
 };
@@ -589,6 +597,49 @@ function buildGeoJsonForHazard(hazard: HazardMapKey, data: HazardMapModalProps["
           html: popupHtml("Sri Lanka — Space Weather", "NOAA SWPC Live Feed", rows),
         },
       });
+    }
+  } else if (hazard === "aviation") {
+    const av = data.extendedHazards?.aviation;
+    if (av) {
+      const groups: { list: any[]; tag: string; color: string; radius: number }[] = [
+        { list: av.emergencies_and_alerts?.aircraft || [], tag: "EMERGENCY / ALERT", color: "#ef4444", radius: 11 },
+        { list: av.missed_signals?.aircraft || [], tag: "MISSED SIGNAL", color: "#f43f5e", radius: 10 },
+        { list: av.radio_disturbances?.aircraft || [], tag: "RADIO DISTURBANCE", color: "#f97316", radius: 9.5 },
+        { list: av.severe_weather_warning?.aircraft || [], tag: "SEVERE WEATHER", color: "#f59e0b", radius: 9.5 },
+        { list: av.airborne?.aircraft || [], tag: "AIRBORNE", color: "#38bdf8", radius: 7 },
+        { list: av.on_ground?.aircraft || [], tag: "ON GROUND", color: "#22c55e", radius: 6.5 },
+      ];
+      const seenIcao = new Set<string>();
+      for (const grp of groups) {
+        for (const ac of grp.list) {
+          if (ac.lat == null || ac.lon == null) continue;
+          const uid = String(ac.icao24 || ac.flight_number || `${ac.lat}_${ac.lon}`);
+          if (seenIcao.has(uid)) continue;
+          seenIcao.add(uid);
+          const flt = String(ac.flight_number || ac.callsign || uid);
+          const route = ac.origin || ac.destination ? `${ac.origin || "—"} → ${ac.destination || "—"}` : "—";
+          const rows: [string, string][] = [
+            ["Flight / ICAO24", `${flt} (${ac.icao24 || "—"})`],
+            ["Status / Alert", String(ac.weather_hazard || ac.status || grp.tag)],
+            ["Route / Aircraft", `${route} • ${ac.type || "—"}`],
+            ["Altitude / Speed", `${ac.alt_ft != null ? Number(ac.alt_ft).toLocaleString() + " ft" : "—"} • ${ac.speed_kts ?? "—"} kts`],
+            ["Heading / Squawk", `${ac.heading_deg ?? "—"}° • Squawk ${ac.squawk || "—"}`],
+            ["Last Detected", formatSriLankaDateTime(av.last_detected_at)],
+          ];
+          features.push({
+            type: "Feature",
+            geometry: { type: "Point", coordinates: [Number(ac.lon), Number(ac.lat)] },
+            properties: {
+              color: grp.color,
+              radius: grp.radius,
+              title: `${flt} — ${grp.tag}`,
+              subtitle: `${route} • Colombo FIR (VCCF)`,
+              metrics_json: JSON.stringify(rows.map(([label, value]) => ({ label, value }))),
+              html: popupHtml(`${flt} (${grp.tag})`, `${route} • ${ac.type || "Aircraft"}`, rows),
+            },
+          });
+        }
+      }
     }
   }
 

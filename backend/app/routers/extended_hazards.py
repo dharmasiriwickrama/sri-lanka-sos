@@ -9,9 +9,11 @@
 """
 from __future__ import annotations
 
+from datetime import datetime, timezone
 import json
 from typing import Any
 from fastapi import APIRouter, Query
+import httpx
 
 from app.config import settings
 from app.db_duckdb import query_dicts
@@ -21,6 +23,9 @@ from app.services.intelligence import get_gn_division_ml_risks
 from pipeline.extended_hazards_ingest import run_all_extended_hazards
 
 router = APIRouter(prefix="/hazards/extended", tags=["Extended Multi-Hazard Intelligence"])
+
+COLOMBO_FIR_AIRSPACE_URL = "https://radar.cricoracle.site/api/sri-lanka/airspace-summary"
+_AVIATION_CACHE: dict[str, Any] = {"fetched_at": None, "data": None}
 
 
 def _ds_meta(slug: str) -> dict[str, Any]:
@@ -216,9 +221,73 @@ def space_weather_storms() -> dict[str, Any]:
     }
 
 
+@router.get("/aviation")
+def colombo_fir_airspace_emergencies() -> dict[str, Any]:
+    """Live Colombo FIR (VCCF) Sri Lanka Air Traffic Control Region aircraft emergencies & airspace alerts."""
+    now = datetime.now(timezone.utc)
+    if (
+        _AVIATION_CACHE["fetched_at"] is not None
+        and (now - _AVIATION_CACHE["fetched_at"]).total_seconds() < 30
+        and _AVIATION_CACHE["data"] is not None
+    ):
+        return _AVIATION_CACHE["data"]
+
+    try:
+        r = httpx.get(COLOMBO_FIR_AIRSPACE_URL, timeout=12.0, follow_redirects=True)
+        r.raise_for_status()
+        raw = r.json()
+        ts_utc = raw.get("timestamp_utc") or now.isoformat()
+        payload = {
+            "product_type": "colombo_fir_airspace_emergencies",
+            "is_official_warning": False,
+            "region": raw.get("region") or "Colombo FIR (VCCF) - Sri Lanka Air Traffic Control Region",
+            "fir_code": raw.get("fir_code") or "VCCF",
+            "last_detected_at": ts_utc,
+            "last_updated_at": now.isoformat(),
+            "summary": raw.get("summary") or {},
+            "on_ground": raw.get("on_ground") or {"count": 0, "flight_numbers": [], "aircraft": []},
+            "airborne": raw.get("airborne") or {"count": 0, "flight_numbers": [], "aircraft": []},
+            "missed_signals": raw.get("missed_signals") or {"count": 0, "flight_numbers": [], "aircraft": []},
+            "severe_weather_warning": raw.get("severe_weather_warning") or {"count": 0, "flight_numbers": [], "aircraft": []},
+            "radio_disturbances": raw.get("radio_disturbances") or {"count": 0, "flight_numbers": [], "aircraft": []},
+            "emergencies_and_alerts": raw.get("emergencies_and_alerts") or {"count": 0, "flight_numbers": [], "aircraft": []},
+            "disclaimer": "Live ADS-B airspace & aviation hazard screening for Colombo FIR (VCCF) via radar.cricoracle.site. Not an official AASL / CAASL ATC bulletin.",
+        }
+        _AVIATION_CACHE["fetched_at"] = now
+        _AVIATION_CACHE["data"] = payload
+        return payload
+    except Exception as exc:
+        if _AVIATION_CACHE["data"] is not None:
+            return _AVIATION_CACHE["data"]
+        return {
+            "product_type": "colombo_fir_airspace_emergencies",
+            "is_official_warning": False,
+            "region": "Colombo FIR (VCCF) - Sri Lanka Air Traffic Control Region",
+            "fir_code": "VCCF",
+            "last_detected_at": None,
+            "last_updated_at": now.isoformat(),
+            "error": str(exc),
+            "summary": {
+                "total_aircraft": 0,
+                "on_ground": 0,
+                "airborne": 0,
+                "missed_signals": 0,
+                "severe_weather_warning": 0,
+                "radio_disturbances": 0,
+                "emergencies_and_alerts": 0,
+            },
+            "on_ground": {"count": 0, "flight_numbers": [], "aircraft": []},
+            "airborne": {"count": 0, "flight_numbers": [], "aircraft": []},
+            "missed_signals": {"count": 0, "flight_numbers": [], "aircraft": []},
+            "severe_weather_warning": {"count": 0, "flight_numbers": [], "aircraft": []},
+            "radio_disturbances": {"count": 0, "flight_numbers": [], "aircraft": []},
+            "emergencies_and_alerts": {"count": 0, "flight_numbers": [], "aircraft": []},
+        }
+
+
 @router.get("/all")
 def all_extended_hazards() -> dict[str, Any]:
-    """Single-call bundle returning all 7 extended live hazards for the dashboard."""
+    """Single-call bundle returning all extended live hazards for the dashboard."""
     return {
         "lightning": lightning_risk(),
         "reservoir_spillway": reservoir_spillway_risk(),
@@ -227,6 +296,7 @@ def all_extended_hazards() -> dict[str, Any]:
         "coastal_erosion": coastal_erosion_marine_watch(),
         "dengue": dengue_climate_risk(q=None, district=None, limit=350),
         "space_weather": space_weather_storms(),
+        "aviation": colombo_fir_airspace_emergencies(),
     }
 
 

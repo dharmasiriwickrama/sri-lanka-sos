@@ -31,9 +31,8 @@ export function formatSriLankaDateTime(val?: string | null): string {
     return `${s} (SLST)`;
   }
 
-  // If timestamp has date+time with NO timezone offset (e.g. Open-Meteo timezone=Asia/Colombo "2026-12-28T19:00"),
-  // append "+05:30" so JS parses it as Sri Lanka Time regardless of client browser timezone.
-  let normalized = s.replace(" ", "T");
+  // Convert "YYYY-MM-DD HH:MM:SS UTC" -> ISO UTC "YYYY-MM-DDTHH:MM:SSZ"
+  let normalized = s.replace(/\s+UTC$/i, "Z").replace(" ", "T");
   if (/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}(:\d{2}(\.\d+)?)?$/.test(normalized)) {
     normalized = `${normalized}+05:30`;
   }

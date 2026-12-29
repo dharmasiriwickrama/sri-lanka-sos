@@ -15,6 +15,7 @@ import {
   Gauge,
   MapPin,
   Mountain,
+  Plane,
   Radio,
   ShieldAlert,
   Waves,
@@ -350,6 +351,29 @@ export default function LankaWeatherLiveDashboard() {
     });
   }
 
+  // Colombo FIR (VCCF) — Sri Lanka Airspace & Aircraft Emergencies
+  const avData = extendedHazards?.aviation;
+  const avEmerg = avData?.emergencies_and_alerts?.count ?? 0;
+  const avMissed = avData?.missed_signals?.count ?? 0;
+  const avRadio = avData?.radio_disturbances?.count ?? 0;
+  const avSevWx = avData?.severe_weather_warning?.count ?? 0;
+  const avTotalAlerts = avEmerg + avMissed + avRadio + avSevWx;
+  if (avTotalAlerts > 0) {
+    const parts: string[] = [];
+    if (avEmerg > 0) parts.push(`Emergencies (${avEmerg}): ${(avData.emergencies_and_alerts.flight_numbers || []).slice(0, 3).join(", ")}`);
+    if (avMissed > 0) parts.push(`Missed Signals (${avMissed}): ${(avData.missed_signals.flight_numbers || []).slice(0, 3).join(", ")}`);
+    if (avRadio > 0) parts.push(`Radio Disturbances (${avRadio}): ${(avData.radio_disturbances.flight_numbers || []).slice(0, 3).join(", ")}`);
+    if (avSevWx > 0) parts.push(`Severe Weather (${avSevWx}): ${(avData.severe_weather_warning.flight_numbers || []).slice(0, 3).join(", ")}`);
+    activeAlerts.push({
+      id: "aviation",
+      severity: avEmerg > 0 || avMissed > 0 ? "CRITICAL" : "HIGH",
+      hazardKey: "aviation",
+      title: `Colombo FIR (VCCF) Aviation Alert (${avTotalAlerts} Aircraft)`,
+      detail: parts.join(" • "),
+      detectedAt: formatDetectedTime(avData?.last_detected_at),
+    });
+  }
+
   const sevRank: Record<string, number> = { CRITICAL: 0, HIGH: 1, ADVISORY: 2 };
   activeAlerts.sort((a, b) => sevRank[a.severity] - sevRank[b.severity]);
 
@@ -384,6 +408,8 @@ export default function LankaWeatherLiveDashboard() {
         return <Bug className="w-4 h-4" />;
       case "space_weather":
         return <Radio className="w-4 h-4" />;
+      case "aviation":
+        return <Plane className="w-4 h-4" />;
       default:
         return <AlertTriangle className="w-4 h-4" />;
     }
@@ -406,7 +432,7 @@ export default function LankaWeatherLiveDashboard() {
                 Sri Lanka SOS — Live Multi-Hazard & Emergency Alerts
               </h1>
               <p className="text-[11px] text-slate-400 truncate">
-                15 Live Hazard Feeds • 14,043 GN & 339 DS Divisions • Sri Lanka Time (SLST)
+                16 Live Hazard Feeds • 14,043 GN & 339 DS Divisions • Colombo FIR (VCCF) • SLST
               </p>
             </div>
           </div>
@@ -499,7 +525,7 @@ export default function LankaWeatherLiveDashboard() {
                           : "bg-sky-500/20 text-sky-200 border-sky-400/40"
                       }`}
                     >
-                      {activeAlerts.length} Active • 15 Live Feeds
+                      {activeAlerts.length} Active • 16 Live Feeds
                     </span>
                   </div>
                   <p className="text-xs text-slate-400 mt-0.5">
@@ -1705,6 +1731,96 @@ export default function LankaWeatherLiveDashboard() {
             </div>
             <p className="text-[10px] font-mono text-slate-400 border-t border-slate-800/80 pt-2">
               Last detected telemetry: <span className="text-slate-200">{formatDetectedTime(extendedHazards?.space_weather?.last_detected_at)}</span>
+            </p>
+          </section>
+
+          {/* CARD 16: COLOMBO FIR (VCCF) — SRI LANKA AIRSPACE & AIRCRAFT EMERGENCIES */}
+          <section className={cardBase} onClick={() => setActiveMapHazard("aviation")}>
+            <div className="flex items-start justify-between gap-2">
+              <div className="flex items-center gap-2.5">
+                <div className="p-2 rounded-lg bg-sky-500/15 text-sky-400">
+                  <Plane className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-semibold text-white flex items-center gap-2">
+                    Colombo FIR (VCCF) — Aircraft Emergencies
+                    <span className="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 inline-flex items-center gap-1 group-hover:bg-sky-500/20">
+                      <MapPin className="w-3 h-3" /> Map
+                    </span>
+                  </h2>
+                  <p className="text-[11px] text-slate-400">Sri Lanka Air Traffic Control Region • Live ADS-B Radar</p>
+                </div>
+              </div>
+              <div className="text-right">
+                <div className={`text-lg font-bold font-mono ${avTotalAlerts > 0 ? "text-amber-300" : "text-emerald-400"}`}>
+                  {avData?.summary?.total_aircraft ?? 0} Aircraft
+                </div>
+                <div className="text-[10px] text-slate-400">
+                  {avData?.summary?.airborne ?? 0} Airborne • {avData?.summary?.on_ground ?? 0} On Ground
+                </div>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-xs">
+              <div className={`rounded-lg border p-2 ${avEmerg > 0 ? "bg-rose-950/60 border-rose-500/60" : "bg-slate-950 border-slate-800"}`}>
+                <div className="text-[10px] text-slate-400">Emergencies</div>
+                <div className={`text-base font-bold font-mono ${avEmerg > 0 ? "text-rose-400" : "text-emerald-400"}`}>{avEmerg}</div>
+              </div>
+              <div className={`rounded-lg border p-2 ${avMissed > 0 ? "bg-rose-950/60 border-rose-500/60" : "bg-slate-950 border-slate-800"}`}>
+                <div className="text-[10px] text-slate-400">Missed Signals</div>
+                <div className={`text-base font-bold font-mono ${avMissed > 0 ? "text-rose-400" : "text-emerald-400"}`}>{avMissed}</div>
+              </div>
+              <div className={`rounded-lg border p-2 ${avSevWx > 0 ? "bg-amber-950/50 border-amber-500/60" : "bg-slate-950 border-slate-800"}`}>
+                <div className="text-[10px] text-slate-400">Severe Weather</div>
+                <div className={`text-base font-bold font-mono ${avSevWx > 0 ? "text-amber-300" : "text-emerald-400"}`}>{avSevWx}</div>
+              </div>
+              <div className={`rounded-lg border p-2 ${avRadio > 0 ? "bg-orange-950/50 border-orange-500/60" : "bg-slate-950 border-slate-800"}`}>
+                <div className="text-[10px] text-slate-400">Radio Disturb.</div>
+                <div className={`text-base font-bold font-mono ${avRadio > 0 ? "text-orange-300" : "text-emerald-400"}`}>{avRadio}</div>
+              </div>
+            </div>
+
+            <div className="max-h-52 overflow-y-auto overflow-x-auto">
+              <table className="w-full text-xs text-left">
+                <thead className="text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
+                  <tr>
+                    <th className="py-1.5 pr-2">Flight (Type)</th>
+                    <th className="py-1.5 pr-2">Route</th>
+                    <th className="py-1.5 pr-2">Alt / Spd</th>
+                    <th className="py-1.5">Status / Alert</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-slate-800/70">
+                  {[
+                    ...(avData?.emergencies_and_alerts?.aircraft || []).map((a: any) => ({ ...a, _tag: "EMERGENCY", _cls: "text-rose-400 font-bold" })),
+                    ...(avData?.missed_signals?.aircraft || []).map((a: any) => ({ ...a, _tag: "MISSED SIGNAL", _cls: "text-rose-400 font-semibold" })),
+                    ...(avData?.radio_disturbances?.aircraft || []).map((a: any) => ({ ...a, _tag: "RADIO DISTURB.", _cls: "text-orange-300 font-semibold" })),
+                    ...(avData?.severe_weather_warning?.aircraft || []).map((a: any) => ({ ...a, _tag: a.weather_hazard || "SEVERE WEATHER", _cls: "text-amber-300 font-semibold" })),
+                    ...(avData?.airborne?.aircraft || []).map((a: any) => ({ ...a, _tag: "Airborne", _cls: "text-sky-300" })),
+                    ...(avData?.on_ground?.aircraft || []).map((a: any) => ({ ...a, _tag: "On Ground", _cls: "text-emerald-400" })),
+                  ]
+                    .filter((a: any, idx: number, arr: any[]) => arr.findIndex((x) => (x.icao24 || x.flight_number) === (a.icao24 || a.flight_number)) === idx)
+                    .slice(0, 15)
+                    .map((ac: any, idx: number) => (
+                      <tr key={`${ac.icao24 || ac.flight_number}-${idx}`}>
+                        <td className="py-1.5 pr-2 font-medium text-white">
+                          {ac.flight_number || ac.callsign || "—"}{" "}
+                          <span className="text-[10px] text-slate-400 font-normal">({ac.type || "—"})</span>
+                        </td>
+                        <td className="py-1.5 pr-2 font-mono text-slate-300">
+                          {ac.origin || "—"} → {ac.destination || "—"}
+                        </td>
+                        <td className="py-1.5 pr-2 font-mono text-slate-300">
+                          {ac.alt_ft != null ? `${Number(ac.alt_ft).toLocaleString()}ft` : "—"} • {ac.speed_kts ?? "—"}kt
+                        </td>
+                        <td className={`py-1.5 font-mono text-[11px] ${ac._cls}`}>{ac._tag}</td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+            <p className="text-[10px] font-mono text-slate-400 border-t border-slate-800/80 pt-2">
+              Last detected radar: <span className="text-slate-200">{formatDetectedTime(avData?.last_detected_at)}</span>
             </p>
           </section>
         </div>
