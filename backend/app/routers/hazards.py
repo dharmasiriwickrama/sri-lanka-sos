@@ -1,6 +1,7 @@
 """Satellite Power Outage ('Power Breakups') & Sudden Fire Detection API endpoints."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 import json
 from typing import Any
 from fastapi import APIRouter, Query
@@ -43,6 +44,22 @@ def active_fires(
         )
     else:
         rows = query_dicts("SELECT * FROM active_fires ORDER BY frp_mw DESC NULLS LAST")
+
+    # Enforce strict rolling 24h freshness filter at read time so expired detections never appear
+    cutoff_24h = datetime.now(timezone.utc) - timedelta(hours=24)
+    fresh_rows: list[dict[str, Any]] = []
+    for r in rows:
+        acq_d = str(r.get("acq_date") or "").strip()
+        acq_t = str(r.get("acq_time_utc") or "0000").strip().zfill(4)
+        if acq_d:
+            try:
+                acq_dt = datetime.strptime(f"{acq_d} {acq_t}", "%Y-%m-%d %H%M").replace(tzinfo=timezone.utc)
+                if acq_dt < cutoff_24h:
+                    continue
+            except ValueError:
+                pass
+        fresh_rows.append(r)
+    rows = fresh_rows
 
     if geojson:
         return {

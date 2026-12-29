@@ -831,8 +831,15 @@ export default function LankaWeatherLiveDashboard() {
                         </span>
                       </td>
                       <td className="py-1.5 font-mono text-amber-300">
-                        {rv.projected_stage_24h ?? "—"}
-                        {rv.projected_level_24h_m != null ? ` (${rv.projected_level_24h_m}m)` : ""}
+                        <div>
+                          {rv.projected_stage_24h ?? "—"}
+                          {rv.projected_level_24h_m != null ? ` (${rv.projected_level_24h_m}m)` : ""}
+                        </div>
+                        {Number(rv.spillway_stage_rise_m || 0) > 0 && (
+                          <div className="text-[10px] text-rose-300">
+                            +{rv.spillway_stage_rise_m}m spillway ({rv.upstream_spilling_reservoirs || "Upstream"})
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}

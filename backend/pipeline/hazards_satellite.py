@@ -215,11 +215,23 @@ def ingest_active_fires_firms() -> dict[str, Any]:
     errors: list[str] = []
 
     try:
-        with httpx.Client(timeout=20.0, follow_redirects=True) as client:
+        with httpx.Client(timeout=25.0, follow_redirects=True) as client:
+            cutoff_24h = started_at - timedelta(hours=24)
             for sensor_name, url in FIRMS_SOUTH_ASIA_URLS:
+                resp = None
+                last_exc: Exception | None = None
+                for _attempt in range(2):
+                    try:
+                        r_try = client.get(url)
+                        r_try.raise_for_status()
+                        resp = r_try
+                        break
+                    except Exception as exc:
+                        last_exc = exc
+                if resp is None:
+                    errors.append(f"{sensor_name}: {last_exc}")
+                    continue
                 try:
-                    resp = client.get(url)
-                    resp.raise_for_status()
                     sources_ok.append(sensor_name)
                     reader = csv.DictReader(io.StringIO(resp.text))
                     for rec in reader:
@@ -230,6 +242,16 @@ def ingest_active_fires_firms() -> dict[str, Any]:
                             continue
                         if not (south <= lat <= north and west <= lon <= east):
                             continue
+                        # Enforce strict rolling 24h window so outdated detections never linger
+                        acq_d = str(rec.get("acq_date") or "").strip()
+                        acq_t = str(rec.get("acq_time") or "0000").strip().zfill(4)
+                        if acq_d:
+                            try:
+                                acq_dt = datetime.strptime(f"{acq_d} {acq_t}", "%Y-%m-%d %H%M").replace(tzinfo=timezone.utc)
+                                if acq_dt < cutoff_24h:
+                                    continue
+                            except ValueError:
+                                pass
                         frp_raw = rec.get("frp")
                         frp = float(frp_raw) if frp_raw not in (None, "") else None
                         conf_str = str(rec.get("confidence", "nominal")).strip()

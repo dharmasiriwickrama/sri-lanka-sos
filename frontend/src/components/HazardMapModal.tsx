@@ -418,10 +418,10 @@ function buildGeoJsonForHazard(hazard: HazardMapKey, data: HazardMapModalProps["
       const labelTitle = it.ds_division ? `${it.ds_division} DS (${it.district})` : `${it.district} — Lightning`;
       const rows: [string, string][] = [
         ["DS / District", `${it.ds_division ?? "—"} • ${it.district}`],
-        ["Risk Level", `${it.risk_level} (${sc}/100)`],
+        ["CG Strike Risk", `${it.risk_level} (${sc}/100) • Flux ${it.est_cg_flashes_km2_hr ?? 0}/km²h`],
         ["Trigger Status", String(it.trigger_summary ?? "—")],
-        ["Peak CAPE / CIN", `${it.cape_24h_peak_jkg ?? "—"} / ${it.cin_jkg ?? 0} J/kg`],
-        ["Lifted Idx / Showers", `${it.min_lifted_index ?? "—"} • ${it.convective_rain_peak_mm ?? 0} mm/h`],
+        ["CAPE / CIN / LI", `${it.cape_24h_peak_jkg ?? "—"} / ${it.cin_jkg ?? 0} J/kg • LI ${it.min_lifted_index ?? "—"}`],
+        ["Dew Pt / Gusts / Cloud", `${it.dew_point_c ?? "—"}°C • ${it.wind_gusts_kmh ?? 0} km/h • ${it.deep_cloud_pct ?? 0}%`],
         ["Elev / Source Res.", `${it.mean_elev_m ?? "—"} m • ~9 km ECMWF downscaled`],
         ["Last Detected", formatSriLankaDateTime(it.last_detected_at)],
       ];
@@ -605,6 +605,12 @@ function enrichFloodFootprints(fpGeo: any): GeoJSON.FeatureCollection {
       ["Flood Source", String(p.flood_source ?? "Riverine Corridor")],
       ["Water Level / Minor", `${p.water_level_m ?? "—"} m / ${p.minor_flood_m ?? "—"} m (${p.pct_of_minor_flood ?? "—"}%)`],
       ["24h Projection", `${p.projected_stage_24h ?? "Normal"} (${p.projected_level_24h_m ?? "—"} m)`],
+      [
+        "Upstream Spillway",
+        Number(p.spillway_stage_rise_m || 0) > 0
+          ? `+${p.spillway_stage_rise_m} m (${p.upstream_spilling_reservoirs || "Spilling Reservoir"})`
+          : "None active",
+      ],
       ["GloFAS 7d Flow", p.glofas_now_m3s != null ? `${p.glofas_now_m3s} → peak ${p.glofas_7d_peak_m3s ?? "—"} m³/s` : "—"],
       ["Basin & District", `${p.basin ?? "—"} • ${p.district ?? "—"} (${p.province ?? ""})`],
       ["DS Divisions", String(p.ds_divisions || "—")],

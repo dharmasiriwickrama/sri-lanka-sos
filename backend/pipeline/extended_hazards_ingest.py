@@ -216,8 +216,8 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             params={
                 "latitude": lats,
                 "longitude": lons,
-                "current": "weather_code,precipitation,showers,cape",
-                "hourly": "cape,convective_inhibition,lifted_index,precipitation,showers,cloud_cover",
+                "current": "weather_code,precipitation,showers,cape,wind_gusts_10m,dew_point_2m",
+                "hourly": "cape,convective_inhibition,lifted_index,precipitation,showers,cloud_cover_mid,cloud_cover_high,wind_gusts_10m,dew_point_2m,freezing_level_height",
                 "forecast_days": 1,
                 "timezone": "Asia/Colombo",
             },
@@ -267,44 +267,76 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             lis = [float(v) for v in (hr.get("lifted_index") or []) if v is not None]
             precs = [float(v) for v in (hr.get("precipitation") or []) if v is not None]
             showers = [float(v) for v in (hr.get("showers") or []) if v is not None]
+            mid_clouds = [float(v) for v in (hr.get("cloud_cover_mid") or []) if v is not None]
+            high_clouds = [float(v) for v in (hr.get("cloud_cover_high") or []) if v is not None]
+            gusts = [float(v) for v in (hr.get("wind_gusts_10m") or []) if v is not None]
+            dewpts = [float(v) for v in (hr.get("dew_point_2m") or []) if v is not None]
+            fzl = [float(v) for v in (hr.get("freezing_level_height") or []) if v is not None]
 
             cape_peak_24h = round(max([cape_now] + capes), 0) if capes else round(cape_now, 0)
-            # Evaluate CIN at the hour of peak CAPE so capping inversion is measured accurately
-            if capes and cins and len(cins) == len(capes):
-                peak_idx = int(np.argmax(capes))
-                cin_at_peak = round(abs(cins[peak_idx]), 1)
-            else:
-                cin_at_peak = round(abs(min(cins)), 1) if cins else 0.0
+            peak_idx = int(np.argmax(capes)) if capes else 0
+            cin_at_peak = round(abs(cins[peak_idx]), 1) if (cins and peak_idx < len(cins)) else (round(abs(min(cins)), 1) if cins else 0.0)
             min_li = round(min(lis), 1) if lis else 0.0
             conv_peak = round(max([float(cur.get("showers") or 0.0)] + showers), 1) if showers else 0.0
             rain_1h_peak = round(max([float(cur.get("precipitation") or 0.0)] + precs), 1) if precs else 0.0
+            gust_peak = round(max([float(cur.get("wind_gusts_10m") or 0.0)] + gusts), 1) if gusts else 0.0
+            dew_pt = round(max([float(cur.get("dew_point_2m") or 22.0)] + dewpts), 1) if dewpts else 22.0
+            deep_cloud_pct = round(
+                max(
+                    [0.5 * (mid_clouds[i] + high_clouds[i]) for i in range(min(len(mid_clouds), len(high_clouds)))]
+                    or [0.0]
+                ),
+                0,
+            )
+            fzl_m = round(float(np.median(fzl)), 0) if fzl else 4900.0
             storm_now = wcode in (95, 96, 99)
 
-            # Physics-based Lightning Initiation Gate:
-            # 1) CIN suppression: strong capping (|CIN| > 50 J/kg) prevents convective storms even with high tropical CAPE
-            cin_gate = math.exp(-max(0.0, cin_at_peak - 40.0) / 110.0)
-            # 2) Convective moisture/trigger gate: if zero showers (<0.4 mm/h) and <1.0 mm/h rain, storms are not initiating
-            has_convective_trigger = storm_now or conv_peak >= 0.4 or rain_1h_peak >= 1.5
-            raw_instability = (cape_peak_24h / 45.0) + max(0.0, (-min_li) * 6.5) + min(30.0, conv_peak * 4.5 + rain_1h_peak * 2.0)
-            gated_score = raw_instability * cin_gate
-            if not has_convective_trigger:
-                gated_score = min(32.0, gated_score * 0.45)
+            # Cloud-to-Ground (CG) Lightning Physics Model (Romps et al. 2014 CAPE*P + Mixed-Phase Ice Charging + CIN + Td + Gusts):
+            # 1) CIN initiation gate: strong capping inversion blocks deep convection
+            cin_gate = math.exp(-max(0.0, cin_at_peak - 35.0) / 100.0)
+            # 2) Boundary-layer moisture fuel (Td >= 22C optimal for tropical CG lightning)
+            moisture_factor = max(0.35, min(1.15, 0.55 + (dew_pt - 18.0) * 0.085))
+            # 3) Mixed-phase charging zone factor: requires deep mid/high cloud anvil penetrating freezing level (~4.8-5.2 km)
+            ice_charge_factor = max(0.45, min(1.20, 0.50 + (deep_cloud_pct / 100.0) * 0.65))
+            # 4) Romps et al. CAPE * Convective Precip proxy (flashes / km2 / hr)
+            eff_conv_rate = max(conv_peak, rain_1h_peak * 0.7)
+            romps_flux = (cape_peak_24h / 1000.0) * eff_conv_rate
+            est_cg_flashes = round(min(15.0, 0.28 * romps_flux * cin_gate * ice_charge_factor), 2) if (storm_now or eff_conv_rate >= 0.3) else 0.0
             if storm_now:
-                gated_score = max(82.0, gated_score + 25.0)
-            l_score = int(max(0, min(100, round(gated_score))))
+                est_cg_flashes = max(2.5, est_cg_flashes)
 
-            if storm_now and (cape_peak_24h >= 1500 or conv_peak >= 5.0):
+            # 5) Gust-front / downdraft severity bonus (>= 40 km/h gusts signal active storm outflow)
+            gust_bonus = min(18.0, max(0.0, (gust_peak - 32.0) * 0.6))
+            has_cg_trigger = storm_now or (eff_conv_rate >= 0.4 and deep_cloud_pct >= 25.0)
+
+            raw_cg = (
+                min(42.0, (cape_peak_24h / 55.0))
+                + min(22.0, max(0.0, (-min_li) * 4.5))
+                + min(28.0, math.log1p(romps_flux * 2.0) * 10.5)
+                + gust_bonus
+            ) * cin_gate * moisture_factor * ice_charge_factor
+            if not has_cg_trigger:
+                raw_cg = min(28.0, raw_cg * 0.40)
+            if storm_now:
+                raw_cg = max(84.0, raw_cg + 22.0)
+            l_score = int(max(0, min(100, round(raw_cg))))
+
+            if storm_now and (cape_peak_24h >= 1500 or gust_peak >= 45.0 or conv_peak >= 4.0):
                 l_level = "Extreme"
-                trigger_txt = "Active Thunderstorm Cell (WMO 95–99)"
+                storm_type = "Active Cloud-to-Ground Thunderstorm Cell"
+                trigger_txt = f"Active CG Storm (WMO {wcode} • Gust {gust_peak}km/h • Td {dew_pt}°C)"
             elif storm_now or l_score >= 70:
                 l_level = "High"
-                trigger_txt = f"Convective Initiation ({conv_peak}mm/h showers, CIN {cin_at_peak})"
+                storm_type = "Severe Squall & CG Lightning Risk" if gust_peak >= 42.0 else "High Cloud-to-Ground Lightning Risk"
+                trigger_txt = f"CG Flux {est_cg_flashes}/km²h • Deep Cloud {int(deep_cloud_pct)}% • Td {dew_pt}°C"
             elif l_score >= 42:
                 l_level = "Moderate"
-                trigger_txt = f"Unstable Air Mass (CAPE {int(cape_peak_24h)}, LI {min_li})"
+                storm_type = "Scattered Convective CG Risk"
+                trigger_txt = f"CAPE {int(cape_peak_24h)} • CIN {cin_at_peak} • Cloud {int(deep_cloud_pct)}%"
             else:
                 l_level = "Low"
-                trigger_txt = "Capped / Dry Convective Layer" if cape_peak_24h >= 1000 else "Stable Atmosphere"
+                storm_type = "Capped / Shallow Convection"
+                trigger_txt = f"Suppressed CG (CIN {cin_at_peak}, Cloud {int(deep_cloud_pct)}%)" if cape_peak_24h >= 1000 else "Stable Atmosphere"
 
             lightning_rows.append(
                 {
@@ -318,6 +350,13 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     "cin_jkg": cin_at_peak,
                     "min_lifted_index": min_li,
                     "convective_rain_peak_mm": conv_peak,
+                    "dew_point_c": dew_pt,
+                    "wind_gusts_kmh": gust_peak,
+                    "deep_cloud_pct": deep_cloud_pct,
+                    "freezing_level_m": fzl_m,
+                    "est_cg_flashes_km2_hr": est_cg_flashes,
+                    "cg_strike_probability_pct": l_score,
+                    "storm_hazard_type": storm_type,
                     "weather_code": wcode,
                     "thunderstorm_active_now": storm_now,
                     "trigger_summary": trigger_txt,
@@ -421,6 +460,9 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             l_cin = np.asarray([r["cin_jkg"] for r in lightning_rows], dtype=float)
             l_li = np.asarray([r["min_lifted_index"] for r in lightning_rows], dtype=float)
             l_shw = np.asarray([r["convective_rain_peak_mm"] for r in lightning_rows], dtype=float)
+            l_dew = np.asarray([r["dew_point_c"] for r in lightning_rows], dtype=float)
+            l_gust = np.asarray([r["wind_gusts_kmh"] for r in lightning_rows], dtype=float)
+            l_cld = np.asarray([r["deep_cloud_pct"] for r in lightning_rows], dtype=float)
             l_storm = {r["district"]: bool(r["thunderstorm_active_now"]) for r in lightning_rows}
             l_obs = lightning_rows[0]["last_detected_at"]
 
@@ -434,6 +476,9 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             cin_ds = (l_cin[lidxs] * lw).sum(axis=1)
             li_ds = (l_li[lidxs] * lw).sum(axis=1)
             shw_ds = (l_shw[lidxs] * lw).sum(axis=1)
+            dew_ds = (l_dew[lidxs] * lw).sum(axis=1)
+            gust_ds = (l_gust[lidxs] * lw).sum(axis=1)
+            cld_ds = (l_cld[lidxs] * lw).sum(axis=1)
 
             ds_lt_rows: list[dict[str, Any]] = []
             for i, row in enumerate(ds_grp.itertuples(index=False)):
@@ -444,31 +489,46 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 cin_val = round(float(cin_ds[i]), 1)
                 li_val = round(float(li_ds[i]), 1)
                 shw_val = round(float(shw_ds[i]), 1)
+                dew_val = round(float(dew_ds[i]) - max(0.0, (elev - 100.0) / 100.0) * 0.25, 1)
+                gust_val = round(float(gust_ds[i]), 1)
+                cld_val = round(float(cld_ds[i]), 0)
                 storm_flag = l_storm.get(dn, False)
 
-                cin_gate = math.exp(-max(0.0, cin_val - 40.0) / 110.0)
-                has_trig = storm_flag or shw_val >= 0.4
-                # Orographic convective uplift over foothills/highlands when convective trigger is active
-                oro_boost = 1.0 + 0.14 * max(0.0, min(1.0, (elev - 150.0) / 1000.0)) * max(0.3, min(1.0, mslp_deg / 18.0))
-                raw_inst = ((c_val / 45.0) + max(0.0, (-li_val) * 6.5) + min(30.0, shw_val * 4.5)) * (oro_boost if has_trig else 1.0)
-                gated = raw_inst * cin_gate
-                if not has_trig:
-                    gated = min(32.0, gated * 0.45)
+                cin_gate = math.exp(-max(0.0, cin_val - 35.0) / 100.0)
+                moist_f = max(0.35, min(1.15, 0.55 + (dew_val - 18.0) * 0.085))
+                ice_f = max(0.45, min(1.20, 0.50 + (cld_val / 100.0) * 0.65))
+                romps_f = (c_val / 1000.0) * shw_val
+                cg_flashes = round(min(15.0, 0.28 * romps_f * cin_gate * ice_f), 2) if (storm_flag or shw_val >= 0.3) else 0.0
                 if storm_flag:
-                    gated = max(82.0, gated + 25.0)
-                sc = int(max(0, min(100, round(gated))))
+                    cg_flashes = max(2.5, cg_flashes)
 
-                if storm_flag and (c_val >= 1500 or shw_val >= 5.0):
-                    lvl, trig = "Extreme", "Active Thunderstorm Cell (WMO 95–99)"
+                has_trig = storm_flag or (shw_val >= 0.4 and cld_val >= 25.0)
+                # Orographic convective uplift + higher CG strike exposure on elevated highland ridges
+                oro_boost = 1.0 + 0.16 * max(0.0, min(1.0, (elev - 150.0) / 1000.0)) * max(0.35, min(1.0, mslp_deg / 18.0))
+                gust_b = min(18.0, max(0.0, (gust_val - 32.0) * 0.6))
+                raw_inst = (
+                    min(42.0, (c_val / 55.0))
+                    + min(22.0, max(0.0, (-li_val) * 4.5))
+                    + min(28.0, math.log1p(romps_f * 2.0) * 10.5)
+                    + gust_b
+                ) * cin_gate * moist_f * ice_f * (oro_boost if has_trig else 1.0)
+                if not has_trig:
+                    raw_inst = min(28.0, raw_inst * 0.40)
+                if storm_flag:
+                    raw_inst = max(84.0, raw_inst + 22.0)
+                sc = int(max(0, min(100, round(raw_inst))))
+
+                if storm_flag and (c_val >= 1500 or gust_val >= 45.0 or shw_val >= 4.0):
+                    lvl, trig = "Extreme", f"Active CG Storm (Gust {gust_val}km/h • Td {dew_val}°C)"
                 elif storm_flag or sc >= 70:
                     lvl = "High"
-                    trig = f"Convective Initiation ({shw_val}mm/h, CIN {cin_val})"
+                    trig = f"CG Flux {cg_flashes}/km²h • Deep Cloud {int(cld_val)}% • Td {dew_val}°C"
                 elif sc >= 42:
                     lvl = "Moderate"
-                    trig = f"Unstable Air Mass (CAPE {int(c_val)}, LI {li_val})"
+                    trig = f"CAPE {int(c_val)} • CIN {cin_val} • Cloud {int(cld_val)}%"
                 else:
                     lvl = "Low"
-                    trig = "Capped / Dry Convective Layer" if c_val >= 1000 else "Stable Atmosphere"
+                    trig = f"Suppressed CG (CIN {cin_val}, Cloud {int(cld_val)}%)" if c_val >= 1000 else "Stable Atmosphere"
 
                 ds_lt_rows.append(
                     {
@@ -482,6 +542,11 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                         "cin_jkg": cin_val,
                         "min_lifted_index": li_val,
                         "convective_rain_peak_mm": shw_val,
+                        "dew_point_c": dew_val,
+                        "wind_gusts_kmh": gust_val,
+                        "deep_cloud_pct": cld_val,
+                        "est_cg_flashes_km2_hr": cg_flashes,
+                        "cg_strike_probability_pct": sc,
                         "thunderstorm_active_now": storm_flag,
                         "trigger_summary": trig,
                         "lightning_risk_score": sc,

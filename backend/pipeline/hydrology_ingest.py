@@ -160,13 +160,35 @@ def ingest_river_gauges() -> dict[str, Any]:
 
     # 3. Fetch latest manual river water level readings from gauges_2_view/FeatureServer/0
     fc_rain = _get_forecast_rain_by_district()
-    # Pull live soil moisture & upstream reservoir spill status for SCS-CN runoff coupling
+    # Pull live soil moisture & upstream reservoir spillway releases by receiving river basin
     sm_by_dist: dict[str, float] = {}
     spilling_dists: set[str] = set()
+    spill_by_basin: dict[str, dict[str, Any]] = {}
     try:
         for sr in query_dicts("SELECT district, sm_rootzone_m3m3 FROM soil_moisture"):
             if sr.get("sm_rootzone_m3m3") is not None:
                 sm_by_dist[str(sr["district"])] = float(sr["sm_rootzone_m3m3"])
+    except Exception:
+        pass
+    try:
+        for sp in query_dicts(
+            "SELECT reservoir, district, receiving_river_basin, storage_pct, spill_m3s, est_downstream_rise_m, spill_status "
+            "FROM reservoir_spillway_live WHERE spill_risk_score >= 80 OR spill_m3s > 0 OR est_downstream_rise_m > 0"
+        ):
+            d_sp = str(sp.get("district") or "")
+            if d_sp:
+                spilling_dists.add(d_sp)
+            b_key = str(sp.get("receiving_river_basin") or "").strip().lower()
+            if not b_key:
+                continue
+            entry = spill_by_basin.setdefault(b_key, {"spill_m3s": 0.0, "max_rise_m": 0.0, "reservoirs": []})
+            q_sp = float(sp.get("spill_m3s") or 0.0)
+            r_sp = float(sp.get("est_downstream_rise_m") or 0.0)
+            entry["spill_m3s"] += q_sp
+            entry["max_rise_m"] = max(entry["max_rise_m"], r_sp)
+            tag = f"{sp['reservoir']} ({q_sp:.0f} m³/s)" if q_sp > 0 else f"{sp['reservoir']} ({sp['storage_pct']}%)"
+            if len(entry["reservoirs"]) < 3:
+                entry["reservoirs"].append(tag)
     except Exception:
         pass
     for tbl in ("irrigation_reservoirs_live", "mahaweli_reservoirs_live"):
@@ -209,10 +231,9 @@ def ingest_river_gauges() -> dict[str, Any]:
         dist = nearest_district(lat, lon)["name"] if lat is not None and lon is not None else "Colombo"
         r24_fc, r72_fc = fc_rain.get(dist, (0.0, 0.0))
 
-        # Physically-bounded SCS-CN antecedent soil-moisture runoff + upstream reservoir spill stage projection
+        # Physically-bounded SCS-CN antecedent soil-moisture runoff + upstream reservoir spillway release routing
         stage_now = _classify_river_stage(level, alert, minor, major)
         sm_val = sm_by_dist.get(dist, 0.30)
-        # Dynamic SCS Curve Number (CN 68 dry -> 90 saturated)
         cn = max(65.0, min(92.0, 62.0 + sm_val * 68.0))
         s_ret = (25400.0 / cn) - 254.0
         ia = 0.2 * s_ret
@@ -220,10 +241,16 @@ def ingest_river_gauges() -> dict[str, Any]:
         runoff_24_mm = ((eff_rain_24 - ia) ** 2 / (eff_rain_24 - ia + s_ret)) if eff_rain_24 > ia else 0.0
         eff_rain_72 = r72_fc + (rain or 0.0) * 0.25
         runoff_72_mm = ((eff_rain_72 - ia) ** 2 / (eff_rain_72 - ia + s_ret)) if eff_rain_72 > ia else 0.0
-        spill_active = dist in spilling_dists
-        spill_mult = 1.25 if spill_active else 1.0
-        est_rise_24_m = round(min(4.5, runoff_24_mm * 0.018 * spill_mult), 2)
-        est_rise_72_m = round(min(6.5, runoff_72_mm * 0.014 * spill_mult), 2)
+
+        # Add direct downstream stage contribution from upstream spilling reservoirs on the same river basin
+        basin_spill = spill_by_basin.get(basin.lower(), {})
+        upstream_spill_m3s = round(float(basin_spill.get("spill_m3s") or 0.0), 1)
+        upstream_res_list = ", ".join(basin_spill.get("reservoirs") or [])
+        spillway_stage_rise_m = round(min(2.2, float(basin_spill.get("max_rise_m") or 0.0)), 2)
+        spill_active = bool(basin_spill) or (dist in spilling_dists)
+
+        est_rise_24_m = round(min(4.5, runoff_24_mm * 0.018 + spillway_stage_rise_m), 2)
+        est_rise_72_m = round(min(6.5, runoff_72_mm * 0.014 + spillway_stage_rise_m * 0.85), 2)
         proj_level_24h = round(level + est_rise_24_m, 2) if level is not None else None
         proj_level_72h = round(level + est_rise_72_m, 2) if level is not None else None
         stage_24h = _classify_river_stage(proj_level_24h, alert, minor, major)
@@ -247,6 +274,9 @@ def ingest_river_gauges() -> dict[str, Any]:
             "forecast_rain_72h_mm": r72_fc,
             "scs_runoff_24h_mm": round(runoff_24_mm, 1),
             "upstream_spill_active": spill_active,
+            "upstream_spill_m3s": upstream_spill_m3s,
+            "upstream_spilling_reservoirs": upstream_res_list,
+            "spillway_stage_rise_m": spillway_stage_rise_m,
             "projected_level_24h_m": proj_level_24h,
             "projected_stage_24h": stage_24h,
             "projected_level_72h_m": proj_level_72h,

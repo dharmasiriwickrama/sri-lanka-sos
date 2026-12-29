@@ -215,8 +215,18 @@ def compute_realistic_flood_footprints() -> dict[str, Any]:
         elif obs_rain_24h * runoff_coeff >= 28.0:
             est_depth_m = round(min(0.55, obs_rain_24h * runoff_coeff * 0.006), 2)
 
+        spill_rise_m = float(g.get("spillway_stage_rise_m") or 0.0)
+        spill_res_names = str(g.get("upstream_spilling_reservoirs") or "")
+        spill_m3s_val = float(g.get("upstream_spill_m3s") or 0.0)
+        proj_stage_24 = str(g.get("projected_stage_24h") or "Normal")
+
         is_coastal = valley_elev_m <= 5.0 and float(fp_gns["elev_m"].min()) <= 6.0
-        if stage in ("Major Flood", "Minor Flood", "Alert") or pct_minor >= 65.0:
+        if spill_rise_m >= 0.25 and (stage in ("Major Flood", "Minor Flood", "Alert") or proj_stage_24 in ("Major Flood", "Minor Flood", "Alert")):
+            flood_source = f"Riverine Overflow + Reservoir Spillway Release (+{spill_rise_m}m)"
+            est_depth_m = max(est_depth_m, round(min(1.1, spill_rise_m * 0.45), 2))
+        elif spill_rise_m >= 0.25:
+            flood_source = f"Riverine Corridor + Upstream Spillway Release (+{spill_rise_m}m)"
+        elif stage in ("Major Flood", "Minor Flood", "Alert") or pct_minor >= 65.0:
             flood_source = "Riverine Overflow + Coastal Backwater" if is_coastal else "Riverine Overflow"
         elif obs_rain_24h >= 40.0 or fc_rain_24h >= 40.0:
             flood_source = "Urban / Drainage Backup"
@@ -229,6 +239,8 @@ def compute_realistic_flood_footprints() -> dict[str, Any]:
         trend = _classify_trend(
             level_now, level_24h, fc_rain_24h, gf.get("discharge_now_m3s"), gf.get("discharge_7d_peak_m3s")
         )
+        if spill_rise_m >= 0.30 and trend in ("Steady", "Receding"):
+            trend = "Rising (Spillway Release)"
 
         # Build hydrologically accurate inundation geometry:
         # - NORMAL (Within Banks, est_depth_m == 0): STRICTLY confined inside the narrow river channel (~90m ribbon),
@@ -325,6 +337,9 @@ def compute_realistic_flood_footprints() -> dict[str, Any]:
             "projected_level_24h_m": level_24h,
             "projected_stage_72h": str(g.get("projected_stage_72h") or g.get("projected_stage_24h") or "Normal"),
             "upstream_spill_active": bool(g.get("upstream_spill_active") or False),
+            "upstream_spill_m3s": spill_m3s_val,
+            "upstream_spilling_reservoirs": spill_res_names,
+            "spillway_stage_rise_m": spill_rise_m,
             "est_depth_m": est_depth_m,
             "google_severity": google_tier,
             "severity_label": f"{depth_label} — {google_tier}",
