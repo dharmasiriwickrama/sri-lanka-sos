@@ -248,3 +248,39 @@ def basin_model_stage_geojson(
         raise HTTPException(status_code=404, detail=f"GeoJSON not found for basin '{safe_key}' stage '{stage}'")
     with open(gj_path, "r", encoding="utf-8") as fh:
         return json.load(fh)
+
+
+@router.get("/navy-floodms")
+def live_navy_floodms() -> dict[str, Any]:
+    """Live Sri Lanka Navy FloodMS (floodms.navy.lk) 18-basin 7-day river hydrograph trends,
+    reservoirs with open spill gates, and active crowdsourced flood incidents.
+    """
+    try:
+        trends = query_dicts("SELECT * FROM navy_river_trends_live ORDER BY delta_24h_m DESC NULLS LAST")
+    except Exception:
+        trends = []
+    try:
+        reservoirs = query_dicts(
+            "SELECT * FROM navy_reservoirs_live WHERE open_gates > 0 OR LOWER(risk_level) = 'overflow' "
+            "ORDER BY is_fresh_48h DESC, open_gates DESC, water_level_pct DESC NULLS LAST LIMIT 60"
+        )
+    except Exception:
+        reservoirs = []
+    try:
+        incidents = query_dicts("SELECT * FROM navy_flood_incidents_live ORDER BY observed_at DESC")
+    except Exception:
+        incidents = []
+
+    fresh_open_gates = [r for r in reservoirs if r.get("is_fresh_48h") and int(r.get("open_gates") or 0) > 0]
+    rising_stations = [t for t in trends if t.get("hydrograph_trend") in ("Rising", "Peaking")]
+
+    return {
+        "source": "Sri Lanka Navy Flood Management System (https://floodms.navy.lk/)",
+        "river_stations_count": len(trends),
+        "rising_or_peaking_count": len(rising_stations),
+        "fresh_open_gate_reservoirs_count": len(fresh_open_gates),
+        "active_incidents_count": len(incidents),
+        "river_trends": trends,
+        "spillway_reservoirs": reservoirs,
+        "active_incidents": incidents,
+    }

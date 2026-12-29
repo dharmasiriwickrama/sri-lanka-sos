@@ -11,6 +11,8 @@ import io
 import json
 import logging
 import re
+import ssl
+import time
 from datetime import datetime, timezone
 from typing import Any
 
@@ -31,6 +33,11 @@ ARCGIS_GAUGES_URL = "https://services3.arcgis.com/J7ZFXmR8rSmQ3FGf/arcgis/rest/s
 ARCGIS_HYDROSTATIONS_URL = "https://services3.arcgis.com/J7ZFXmR8rSmQ3FGf/arcgis/rest/services/Buffer_of_hydrostations/FeatureServer/0/query"
 IRRIGATION_RESERVOIRS_CSV_URL = "https://docs.google.com/spreadsheets/d/e/2PACX-1vTcSGhi9RESl7CMCl1TQnrKe07Gx5Q696YiSB9jneIHqIP9lifpqSErgI3D5k9KtQXSdW5JpycIIr5e/pub?output=csv"
 MAHAWELI_WMS_PDF_URL = "https://mahaweli.gov.lk/WMS%20DATA/Menue-WMS%20-%20E.pdf"
+NAVY_RAINGAUGE_URL = "https://floodms.navy.lk/area_form/admin_raingauge_get.php"
+NAVY_RESERVOIRS_URL = "https://floodms.navy.lk/area_form/admin_reserviors.php"
+NAVY_INCIDENTS_URL = "https://floodms.navy.lk/area_form/admin_incident_get.php"
+NAVY_CHART_URL = "https://floodms.navy.lk/area_form/get_chart_data.php"
+NAVY_RIVER_IDS = list(range(1, 19))
 
 # Approximate district mapping for Mahaweli reservoirs to link with live 7-day forecast rainfall
 MAHAWELI_CATCHMENT_DISTRICT: dict[str, str] = {
@@ -122,6 +129,284 @@ def _classify_river_stage(level: float | None, alert: float | None, minor: float
     return "Normal"
 
 
+def _navy_ssl_context() -> ssl.SSLContext:
+    ctx = ssl.create_default_context()
+    ctx.check_hostname = False
+    ctx.verify_mode = ssl.CERT_NONE
+    ctx.options |= getattr(ssl, "OP_LEGACY_SERVER_CONNECT", 0x4)
+    return ctx
+
+
+def _navy_get_json(url: str, params: dict[str, Any] | None = None, timeout: float = 15.0) -> Any:
+    """Resilient GET for floodms.navy.lk (handles legacy TLS / abrupt EOF with polite retry)."""
+    headers = {
+        "User-Agent": "Mozilla/5.0 (compatible; SriLankaSOS/1.0; +https://sri-lanka-sos.dharmasiriwickrama.workers.dev)",
+        "Accept": "application/json, */*",
+        "Connection": "close",
+    }
+    last_err: Exception | None = None
+    for attempt in range(3):
+        try:
+            with httpx.Client(timeout=timeout, verify=_navy_ssl_context(), headers=headers) as client:
+                r = client.get(url, params=params)
+                if r.status_code == 200:
+                    return r.json()
+        except Exception as exc:
+            last_err = exc
+            time.sleep(0.35 * (attempt + 1))
+    if last_err:
+        raise last_err
+    return None
+
+
+def _parse_navy_dt(date_str: Any, time_str: Any = None) -> tuple[str, bool]:
+    """Parse Sri Lanka Navy FloodMS date/time (SLST UTC+05:30) into ISO UTC + is_fresh_48h flag."""
+    now = datetime.now(timezone.utc)
+    raw = f"{str(date_str or '').strip()} {str(time_str or '').strip()}".strip()
+    for fmt in ("%Y-%m-%d %H:%M:%S", "%Y-%m-%d %H:%M", "%Y-%m-%d"):
+        try:
+            dt_local = datetime.strptime(raw, fmt)
+            # SLST is UTC+05:30
+            dt_utc = dt_local.replace(tzinfo=timezone.utc) - pd.Timedelta(hours=5, minutes=30)
+            age_h = (now - dt_utc).total_seconds() / 3600.0
+            return dt_utc.isoformat(), (-6.0 <= age_h <= 48.0)
+        except Exception:
+            continue
+    return now.isoformat(), False
+
+
+def ingest_navy_floodms() -> dict[str, Any]:
+    """Ingest live river gauges, 7-day hydrograph trends (18 basins), reservoir open spill gates,
+    and active crowdsourced flood incidents from Sri Lanka Navy FloodMS (https://floodms.navy.lk/).
+    """
+    now = datetime.now(timezone.utc)
+    station_trends_by_key: dict[str, dict[str, Any]] = {}
+    trend_rows: list[dict[str, Any]] = []
+
+    # 1. Fetch 7-day per-station river hydrograph trends across all 18 Sri Lankan river basins
+    for rid in NAVY_RIVER_IDS:
+        try:
+            payload = _navy_get_json(NAVY_CHART_URL, params={"river_id": rid}, timeout=12.0)
+            if not isinstance(payload, dict):
+                continue
+            river_info = payload.get("riverInfo") or {}
+            river_slug = str(river_info.get("name") or f"river_{rid}").strip()
+            river_label = river_slug.replace("_", " ").title()
+            for st in payload.get("stationTrends") or []:
+                st_name = str(st.get("station") or "").strip()
+                if not st_name:
+                    continue
+                vals = [_to_float(v) for v in (st.get("trendData") or [])]
+                vals_clean = [v for v in vals if v is not None]
+                labels = [str(x) for x in (st.get("trendLabels") or [])]
+                latest_m = vals_clean[-1] if vals_clean else None
+                prev_m = vals_clean[-2] if len(vals_clean) >= 2 else latest_m
+                peak_7d_m = max(vals_clean) if vals_clean else None
+                delta_24h = round(latest_m - prev_m, 3) if (latest_m is not None and prev_m is not None) else 0.0
+                rate_hr = round(delta_24h / 24.0, 4)
+
+                alert_m = _to_float(st.get("alert"))
+                minor_m = _to_float(st.get("miner_level"))
+                major_m = _to_float(st.get("major"))
+
+                if delta_24h >= 0.15:
+                    trend_state = "Rising"
+                elif delta_24h <= -0.15:
+                    trend_state = "Receding"
+                elif (
+                    latest_m is not None
+                    and peak_7d_m is not None
+                    and alert_m
+                    and latest_m >= 0.6 * alert_m
+                    and latest_m >= 0.95 * peak_7d_m
+                ):
+                    trend_state = "Peaking"
+                else:
+                    trend_state = "Steady"
+
+                obs_iso, _ = _parse_navy_dt(st.get("lastUpdateTime"))
+                series_pairs = [
+                    {"date": lbl, "level_m": v}
+                    for lbl, v in zip(labels[-7:], vals[-7:])
+                    if v is not None
+                ]
+                rec = {
+                    "river_id": rid,
+                    "river_slug": river_slug,
+                    "basin": river_label,
+                    "station": st_name,
+                    "water_level_m": latest_m,
+                    "prev_water_level_m": prev_m,
+                    "delta_24h_m": delta_24h,
+                    "rate_of_rise_m_per_hr": rate_hr,
+                    "peak_7d_m": peak_7d_m,
+                    "hydrograph_trend": trend_state,
+                    "alert_level_m": alert_m,
+                    "minor_flood_m": minor_m,
+                    "major_flood_m": major_m,
+                    "last_update_relative": str(st.get("lastUpdateRelative") or ""),
+                    "observed_at": obs_iso,
+                    "trend_series_json": json.dumps(series_pairs),
+                    "source": "Sri Lanka Navy FloodMS (floodms.navy.lk)",
+                }
+                station_trends_by_key[st_name.lower()] = rec
+                trend_rows.append(rec)
+            time.sleep(0.08)
+        except Exception:
+            continue
+
+    # 2. Fetch live station gauges + rainfall (admin_raingauge_get.php) and merge coordinates + rain into trends
+    raingauge_rows: list[dict[str, Any]] = []
+    try:
+        rg_json = _navy_get_json(NAVY_RAINGAUGE_URL, timeout=15.0)
+        if isinstance(rg_json, list):
+            for item in rg_json:
+                st_name = str(item.get("station") or "").strip()
+                if not st_name:
+                    continue
+                lat = _to_float(item.get("lat"))
+                lon = _to_float(item.get("lng"))
+                water_m = _to_float(item.get("water"))
+                rain_mm = _to_float(item.get("rain"))
+                obs_iso, is_fresh = _parse_navy_dt(item.get("date"), item.get("time"))
+                river_slug = str(item.get("river") or "").strip()
+                basin_lbl = river_slug.replace("_", " ").title()
+                dist = nearest_district(lat, lon)["name"] if (lat is not None and lon is not None) else "Colombo"
+
+                tr = station_trends_by_key.get(st_name.lower())
+                if tr:
+                    tr["lat"] = lat
+                    tr["lon"] = lon
+                    tr["district"] = dist
+                    tr["station_rain_mm"] = rain_mm
+                    tr["status"] = str(item.get("status") or "Normal")
+                    if water_m is not None:
+                        tr["water_level_m"] = water_m
+                    tr["observed_at"] = obs_iso
+                    tr["is_fresh_48h"] = is_fresh
+                else:
+                    rec = {
+                        "river_id": None,
+                        "river_slug": river_slug,
+                        "basin": basin_lbl,
+                        "station": st_name,
+                        "lat": lat,
+                        "lon": lon,
+                        "district": dist,
+                        "water_level_m": water_m,
+                        "prev_water_level_m": water_m,
+                        "delta_24h_m": 0.0,
+                        "rate_of_rise_m_per_hr": 0.0,
+                        "peak_7d_m": water_m,
+                        "hydrograph_trend": "Steady",
+                        "station_rain_mm": rain_mm,
+                        "alert_level_m": _to_float(item.get("alert_threshold")),
+                        "minor_flood_m": _to_float(item.get("minor_threshold")),
+                        "major_flood_m": _to_float(item.get("major_threshold")),
+                        "status": str(item.get("status") or "Normal"),
+                        "last_update_relative": "",
+                        "observed_at": obs_iso,
+                        "is_fresh_48h": is_fresh,
+                        "trend_series_json": "[]",
+                        "source": "Sri Lanka Navy FloodMS (floodms.navy.lk)",
+                    }
+                    station_trends_by_key[st_name.lower()] = rec
+                    trend_rows.append(rec)
+                raingauge_rows.append(item)
+    except Exception as exc:
+        logger.warning("Navy FloodMS admin_raingauge_get failed: %s", exc)
+
+    # 3. Fetch reservoirs & open spill gate counts (admin_reserviors.php)
+    res_rows: list[dict[str, Any]] = []
+    try:
+        res_json = _navy_get_json(NAVY_RESERVOIRS_URL, timeout=18.0)
+        if isinstance(res_json, list):
+            for item in res_json:
+                r_name = str(item.get("reservoir") or "").strip()
+                if not r_name:
+                    continue
+                lat = _to_float(item.get("lat"))
+                lon = _to_float(item.get("lng"))
+                lvl_pct = _to_float(item.get("water_level"))
+                gates_open = int(_to_float(item.get("gates")) or 0)
+                obs_iso, is_fresh = _parse_navy_dt(item.get("date"), item.get("time"))
+                dist = nearest_district(lat, lon)["name"] if (lat is not None and lon is not None) else "Colombo"
+                res_rows.append(
+                    {
+                        "reservoir": r_name,
+                        "district": dist,
+                        "lat": lat,
+                        "lon": lon,
+                        "water_level_pct": lvl_pct,
+                        "open_gates": gates_open,
+                        "risk_level": str(item.get("risk_level") or "No Risk"),
+                        "is_fresh_48h": is_fresh,
+                        "observed_at": obs_iso,
+                        "source": "Sri Lanka Navy FloodMS (floodms.navy.lk)",
+                    }
+                )
+    except Exception as exc:
+        logger.warning("Navy FloodMS admin_reserviors failed: %s", exc)
+
+    # 4. Fetch active crowdsourced / Navy-verified flood incidents (admin_incident_get.php)
+    inc_rows: list[dict[str, Any]] = []
+    try:
+        inc_json = _navy_get_json(NAVY_INCIDENTS_URL, timeout=15.0)
+        if isinstance(inc_json, list):
+            for item in inc_json:
+                lat = _to_float(item.get("lat") or item.get("latitude"))
+                lon = _to_float(item.get("lng") or item.get("longitude"))
+                obs_iso, _ = _parse_navy_dt(item.get("date") or item.get("created_at"), item.get("time"))
+                dist = nearest_district(lat, lon)["name"] if (lat is not None and lon is not None) else "Colombo"
+                inc_rows.append(
+                    {
+                        "incident_id": str(item.get("id") or ""),
+                        "title": str(item.get("title") or item.get("incident_type") or "Flood Incident"),
+                        "description": str(item.get("description") or item.get("details") or ""),
+                        "location": str(item.get("location") or item.get("loc") or ""),
+                        "district": dist,
+                        "lat": lat,
+                        "lon": lon,
+                        "severity": str(item.get("severity") or item.get("status") or "Reported"),
+                        "observed_at": obs_iso,
+                        "source": "Sri Lanka Navy FloodMS (floodms.navy.lk)",
+                    }
+                )
+    except Exception as exc:
+        logger.warning("Navy FloodMS admin_incident_get failed: %s", exc)
+
+    # Persist all 3 Navy FloodMS tables to Parquet + DuckDB
+    with get_duckdb(read_only=False) as conn:
+        if trend_rows:
+            p_tr = settings.analytics_dir / "navy_river_trends_live.parquet"
+            pd.DataFrame(trend_rows).to_parquet(p_tr, index=False)
+            conn.execute(f"CREATE OR REPLACE TABLE navy_river_trends_live AS SELECT * FROM read_parquet('{p_tr.as_posix()}')")
+        if res_rows:
+            p_res = settings.analytics_dir / "navy_reservoirs_live.parquet"
+            pd.DataFrame(res_rows).to_parquet(p_res, index=False)
+            conn.execute(f"CREATE OR REPLACE TABLE navy_reservoirs_live AS SELECT * FROM read_parquet('{p_res.as_posix()}')")
+        p_inc = settings.analytics_dir / "navy_flood_incidents_live.parquet"
+        inc_df = (
+            pd.DataFrame(inc_rows)
+            if inc_rows
+            else pd.DataFrame(
+                columns=["incident_id", "title", "description", "location", "district", "lat", "lon", "severity", "observed_at", "source"]
+            )
+        )
+        inc_df.to_parquet(p_inc, index=False)
+        conn.execute(f"CREATE OR REPLACE TABLE navy_flood_incidents_live AS SELECT * FROM read_parquet('{p_inc.as_posix()}')")
+
+    fresh_spilling = sum(1 for r in res_rows if r["is_fresh_48h"] and r["open_gates"] > 0)
+    return {
+        "status": "fresh" if (trend_rows or res_rows) else "unavailable",
+        "navy_river_stations": len(trend_rows),
+        "navy_raingauges": len(raingauge_rows),
+        "navy_reservoirs": len(res_rows),
+        "navy_fresh_open_gate_reservoirs": fresh_spilling,
+        "navy_active_incidents": len(inc_rows),
+    }
+
+
 def ingest_river_gauges() -> dict[str, Any]:
     """Ingest live river water levels from Irrigation Dept ArcGIS gauges + check RiverNet.lk telemetry."""
     now = datetime.now(timezone.utc)
@@ -200,38 +485,115 @@ def ingest_river_gauges() -> dict[str, Any]:
             pass
     latest_by_gauge: dict[str, dict[str, Any]] = {}
 
-    r_g = httpx.get(
-        ARCGIS_GAUGES_URL,
-        params={
-            "where": "1=1",
-            "outFields": "basin,gauge,water_level,rain_fall,EditDate,CreationDate,alertpull,minorpull,majorpull",
-            "orderByFields": "EditDate DESC",
-            "resultRecordCount": 400,
-            "f": "json",
-        },
-        timeout=25.0,
-    )
-    r_g.raise_for_status()
-    for feat in r_g.json().get("features", []):
+    # Load Sri Lanka Navy FloodMS 7-day hydrograph trends & fresh open spill gate counts
+    navy_trends_map: dict[str, dict[str, Any]] = {}
+    navy_open_gates_by_dist: dict[str, int] = {}
+    try:
+        for tr in query_dicts("SELECT * FROM navy_river_trends_live"):
+            st_k = str(tr.get("station") or "").strip().lower()
+            if st_k:
+                navy_trends_map[st_k] = tr
+    except Exception:
+        pass
+    try:
+        for nr in query_dicts("SELECT district, open_gates FROM navy_reservoirs_live WHERE is_fresh_48h = TRUE AND open_gates > 0"):
+            d_k = str(nr.get("district") or "")
+            if d_k:
+                navy_open_gates_by_dist[d_k] = navy_open_gates_by_dist.get(d_k, 0) + int(nr.get("open_gates") or 0)
+    except Exception:
+        pass
+
+    arcgis_features: list[dict[str, Any]] = []
+    try:
+        r_g = httpx.get(
+            ARCGIS_GAUGES_URL,
+            params={
+                "where": "1=1",
+                "outFields": "basin,gauge,water_level,rain_fall,EditDate,CreationDate,alertpull,minorpull,majorpull",
+                "orderByFields": "EditDate DESC",
+                "resultRecordCount": 400,
+                "f": "json",
+            },
+            timeout=25.0,
+        )
+        r_g.raise_for_status()
+        arcgis_features = r_g.json().get("features", [])
+    except Exception as exc:
+        logger.warning("Irrigation Dept ArcGIS gauges failed (%s) — activating Navy FloodMS failover.", exc)
+
+    # Build unified feature stream (Irrigation Dept primary, Navy FloodMS automatic failover)
+    raw_station_records: list[dict[str, Any]] = []
+    for feat in arcgis_features:
         a = feat.get("attributes", {})
         gauge = str(a.get("gauge") or "").strip()
-        basin = str(a.get("basin") or "").strip()
+        if not gauge:
+            continue
+        ts_ms = a.get("EditDate") or a.get("CreationDate")
+        obs_iso = datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc).isoformat() if ts_ms else now.isoformat()
+        lat, lon = station_coords.get(gauge.lower(), (None, None))
+        raw_station_records.append(
+            {
+                "gauge": gauge,
+                "basin": str(a.get("basin") or "").strip(),
+                "lat": lat,
+                "lon": lon,
+                "water_level_m": _to_float(a.get("water_level")),
+                "rain_mm": _to_float(a.get("rain_fall")),
+                "alert": _to_float(a.get("alertpull")),
+                "minor": _to_float(a.get("minorpull")),
+                "major": _to_float(a.get("majorpull")),
+                "observed_at": obs_iso,
+                "source": "Sri Lanka Irrigation Dept (ArcGIS) + Navy FloodMS Trends",
+            }
+        )
+
+    # Failover or supplement with Navy FloodMS stations when ArcGIS is empty or missing stations
+    seen_lower = {r["gauge"].lower() for r in raw_station_records}
+    for st_k, tr in navy_trends_map.items():
+        if not arcgis_features or st_k not in seen_lower:
+            raw_station_records.append(
+                {
+                    "gauge": str(tr.get("station") or ""),
+                    "basin": str(tr.get("basin") or ""),
+                    "lat": _to_float(tr.get("lat")),
+                    "lon": _to_float(tr.get("lon")),
+                    "water_level_m": _to_float(tr.get("water_level_m")),
+                    "rain_mm": _to_float(tr.get("station_rain_mm")),
+                    "alert": _to_float(tr.get("alert_level_m")),
+                    "minor": _to_float(tr.get("minor_flood_m")),
+                    "major": _to_float(tr.get("major_flood_m")),
+                    "observed_at": str(tr.get("observed_at") or now.isoformat()),
+                    "source": "Sri Lanka Navy FloodMS (floodms.navy.lk failover)",
+                }
+            )
+
+    for rec in raw_station_records:
+        gauge = rec["gauge"]
+        basin = rec["basin"]
         if not gauge or gauge in latest_by_gauge:
             continue
 
-        level = _to_float(a.get("water_level"))
-        rain = _to_float(a.get("rain_fall"))
-        alert = _to_float(a.get("alertpull"))
-        minor = _to_float(a.get("minorpull"))
-        major = _to_float(a.get("majorpull"))
-        ts_ms = a.get("EditDate") or a.get("CreationDate")
-        obs_iso = datetime.fromtimestamp(ts_ms / 1000.0, tz=timezone.utc).isoformat() if ts_ms else now.isoformat()
-
-        lat, lon = station_coords.get(gauge.lower(), (None, None))
+        level = rec["water_level_m"]
+        rain = rec["rain_mm"]
+        alert = rec["alert"]
+        minor = rec["minor"]
+        major = rec["major"]
+        obs_iso = rec["observed_at"]
+        lat, lon = rec["lat"], rec["lon"]
         dist = nearest_district(lat, lon)["name"] if lat is not None and lon is not None else "Colombo"
         r24_fc, r72_fc = fc_rain.get(dist, (0.0, 0.0))
 
-        # Physically-bounded SCS-CN antecedent soil-moisture runoff + upstream reservoir spillway release routing
+        # Merge Navy FloodMS 7-day hydrograph momentum (rate of rise) & fresh open spill gates
+        tr = navy_trends_map.get(gauge.lower(), {})
+        hydrograph_trend = str(tr.get("hydrograph_trend") or "Steady")
+        delta_24h_m = float(tr.get("delta_24h_m") or 0.0)
+        rate_hr = float(tr.get("rate_of_rise_m_per_hr") or 0.0)
+        peak_7d_m = _to_float(tr.get("peak_7d_m"))
+        open_gates_dist = int(navy_open_gates_by_dist.get(dist, 0))
+        if rain is None and tr.get("station_rain_mm") is not None:
+            rain = _to_float(tr.get("station_rain_mm"))
+
+        # Physically-bounded SCS-CN antecedent soil-moisture runoff + hydrograph momentum + spillway routing
         stage_now = _classify_river_stage(level, alert, minor, major)
         sm_val = sm_by_dist.get(dist, 0.30)
         cn = max(65.0, min(92.0, 62.0 + sm_val * 68.0))
@@ -242,15 +604,17 @@ def ingest_river_gauges() -> dict[str, Any]:
         eff_rain_72 = r72_fc + (rain or 0.0) * 0.25
         runoff_72_mm = ((eff_rain_72 - ia) ** 2 / (eff_rain_72 - ia + s_ret)) if eff_rain_72 > ia else 0.0
 
-        # Add direct downstream stage contribution from upstream spilling reservoirs on the same river basin
+        # Add direct downstream stage contribution from upstream spilling reservoirs + fresh open gates
         basin_spill = spill_by_basin.get(basin.lower(), {})
         upstream_spill_m3s = round(float(basin_spill.get("spill_m3s") or 0.0), 1)
         upstream_res_list = ", ".join(basin_spill.get("reservoirs") or [])
-        spillway_stage_rise_m = round(min(2.2, float(basin_spill.get("max_rise_m") or 0.0)), 2)
-        spill_active = bool(basin_spill) or (dist in spilling_dists)
+        gate_rise_m = min(0.8, open_gates_dist * 0.12)
+        spillway_stage_rise_m = round(min(2.2, max(float(basin_spill.get("max_rise_m") or 0.0), gate_rise_m)), 2)
+        spill_active = bool(basin_spill) or (dist in spilling_dists) or (open_gates_dist > 0)
 
-        est_rise_24_m = round(min(4.5, runoff_24_mm * 0.018 + spillway_stage_rise_m), 2)
-        est_rise_72_m = round(min(6.5, runoff_72_mm * 0.014 + spillway_stage_rise_m * 0.85), 2)
+        momentum_24_m = max(0.0, min(1.2, delta_24h_m * 0.35))
+        est_rise_24_m = round(min(4.5, runoff_24_mm * 0.018 + spillway_stage_rise_m + momentum_24_m), 2)
+        est_rise_72_m = round(min(6.5, runoff_72_mm * 0.014 + spillway_stage_rise_m * 0.85 + momentum_24_m * 0.5), 2)
         proj_level_24h = round(level + est_rise_24_m, 2) if level is not None else None
         proj_level_72h = round(level + est_rise_72_m, 2) if level is not None else None
         stage_24h = _classify_river_stage(proj_level_24h, alert, minor, major)
@@ -270,6 +634,11 @@ def ingest_river_gauges() -> dict[str, Any]:
             "major_flood_m": major,
             "pct_of_minor_flood": pct_to_minor,
             "current_stage": stage_now,
+            "hydrograph_trend": hydrograph_trend,
+            "delta_24h_m": round(delta_24h_m, 2),
+            "rate_of_rise_m_per_hr": round(rate_hr, 4),
+            "peak_7d_m": peak_7d_m,
+            "navy_open_gates_in_district": open_gates_dist,
             "forecast_rain_24h_mm": r24_fc,
             "forecast_rain_72h_mm": r72_fc,
             "scs_runoff_24h_mm": round(runoff_24_mm, 1),
@@ -282,7 +651,7 @@ def ingest_river_gauges() -> dict[str, Any]:
             "projected_level_72h_m": proj_level_72h,
             "projected_stage_72h": stage_72h,
             "observed_at": obs_iso,
-            "source": "Sri Lanka Irrigation Dept (ArcGIS gauges_2_view)",
+            "source": rec["source"],
         }
 
     rows = sorted(latest_by_gauge.values(), key=lambda x: x["pct_of_minor_flood"] or 0.0, reverse=True)
@@ -495,6 +864,7 @@ def run_all_hydrology_ingestion() -> dict[str, Any]:
 
     results: dict[str, Any] = {}
     try:
+        results["navy_floodms"] = ingest_navy_floodms()
         results["rivers"] = ingest_river_gauges()
         results["irrigation_reservoirs"] = ingest_irrigation_reservoirs()
         results["mahaweli_wms"] = ingest_mahaweli_wms_pdf()
@@ -502,6 +872,7 @@ def run_all_hydrology_ingestion() -> dict[str, Any]:
         now = datetime.now(timezone.utc)
         for slug, name, provider in [
             ("irrigation_river_gauges", "Sri Lanka Irrigation Dept Manual River Water Levels", "Department of Irrigation (ArcGIS)"),
+            ("navy_floodms_live", "Sri Lanka Navy FloodMS (18-Basin Trends, Open Gates & Incidents)", "Sri Lanka Navy (floodms.navy.lk)"),
             ("irrigation_reservoirs_live", "Sri Lanka Irrigation Dept Major & Medium Reservoirs", "Department of Irrigation (Water Management Branch)"),
             ("mahaweli_wms_reservoirs", "Mahaweli Authority Daily Reservoir Status (WMS PDF)", "Mahaweli Authority of Sri Lanka"),
             ("rivernet_telemetry", "RiverNet.lk Automated River Level Telemetry", "RiverNet.lk"),
