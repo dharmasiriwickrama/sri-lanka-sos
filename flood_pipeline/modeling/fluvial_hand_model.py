@@ -14,6 +14,7 @@ import geopandas as gpd
 import numpy as np
 import rasterio
 from rasterio.features import shapes
+from scipy.ndimage import distance_transform_edt, label
 from shapely.geometry import shape
 from shapely.ops import unary_union
 
@@ -23,7 +24,7 @@ logger = logging.getLogger("flood_pipeline.modeling.fluvial_hand")
 
 
 def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
-    """Generate depth rasters and flood extent polygons for each configured river stage."""
+    """Generate hydrologically connected, distance-attenuated depth rasters & flood polygons."""
     proc_dir: Path = cfg["processed_dir"]
     hand_path = proc_dir / "hand_m.tif"
     if not hand_path.exists():
@@ -34,14 +35,58 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
         profile = src.profile.copy()
         transform = src.transform
         crs = src.crs
+        cell_size_m = float(abs(transform.a))
         cell_area_km2 = float(abs(transform.a * transform.e)) / 1e6
+
+    # Load main river channel mask & slope for realistic floodplain filtering
+    major_river_path = proc_dir / "major_river_mask.tif"
+    if major_river_path.exists():
+        with rasterio.open(major_river_path) as src:
+            river_seed = src.read(1) == 1
+    else:
+        river_seed = hand <= 0.1
+
+    slope_path = proc_dir / "slope_deg.tif"
+    if slope_path.exists():
+        with rasterio.open(slope_path) as src:
+            slope_deg = src.read(1).astype(np.float32)
+    else:
+        slope_deg = np.zeros_like(hand)
+
+    # Lateral distance (km) from the main trunk river channel for hydraulic friction attenuation
+    dist_major_km = (distance_transform_edt(~river_seed) * cell_size_m / 1000.0).astype(np.float32)
+
+    hydro_cfg = cfg["hydrology"]
+    bankfull_freeboard_m = float(hydro_cfg.get("bankfull_freeboard_m", 1.2))
+    attenuation_m_per_km = float(hydro_cfg.get("lateral_attenuation_m_per_km", 0.75))
+    min_depth_m = float(hydro_cfg.get("min_inundation_depth_m", 0.25))
+    max_slope_deg = float(hydro_cfg.get("max_floodplain_slope_deg", 6.0))
 
     scenarios: dict[str, float] = cfg["area"]["river_gauge"]["scenarios_m"]
     results: dict[str, Any] = {}
 
     for scenario_name, stage_rise_m in scenarios.items():
         stage = float(stage_rise_m)
-        depth = np.where((hand >= 0.0) & (hand < stage), stage - hand, 0.0).astype(np.float32)
+        # Distance-attenuated overbank water surface elevation above trunk river:
+        # Cap bankfull subtraction at 60% of stage so low-stage basins (e.g. Jaffna +1m) remain active
+        eff_bankfull = min(bankfull_freeboard_m, 0.60 * stage)
+        overbank_head = np.maximum(0.0, (stage - eff_bankfull) - attenuation_m_per_km * dist_major_km)
+        raw_depth = np.where(
+            (hand >= 0.0) & (hand < overbank_head) & (slope_deg <= max_slope_deg),
+            overbank_head - hand,
+            0.0,
+        ).astype(np.float32)
+
+        # Keep ONLY flood pixels >= min_depth_m that are hydrologically connected to the trunk river
+        wet_binary = (raw_depth >= min_depth_m) | river_seed
+        labeled, num_features = label(wet_binary, structure=np.ones((3, 3), dtype=int))
+        if num_features > 0 and np.any(river_seed):
+            connected_labels = np.unique(labeled[river_seed])
+            connected_labels = connected_labels[connected_labels > 0]
+            connected_mask = np.isin(labeled, connected_labels) & (raw_depth >= min_depth_m)
+            depth = np.where(connected_mask, raw_depth, 0.0).astype(np.float32)
+        else:
+            depth = np.where(raw_depth >= min_depth_m, raw_depth, 0.0).astype(np.float32)
         depth_path = write_geotiff(
             proc_dir / f"fluvial_depth_{scenario_name}.tif",
             depth,

@@ -233,6 +233,10 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
         rain72_obs_map: dict[str, float] = {}
         rain7d_obs_map: dict[str, float] = {}
         live_gauges: list[dict[str, Any]] = []
+        navy_rain_by_dist: dict[str, float] = {}
+        navy_rising_by_dist: dict[str, float] = {}
+        navy_gates_by_dist: dict[str, int] = {}
+        navy_incidents_by_dist: dict[str, int] = {}
         try:
             for sr in query_dicts("SELECT district, sm_rootzone_m3m3 FROM soil_moisture"):
                 if sr.get("sm_rootzone_m3m3") is not None:
@@ -249,6 +253,32 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 g for g in query_dicts("SELECT gauge, basin, district, lat, lon, pct_of_minor_flood, current_stage FROM river_gauges_live")
                 if g.get("lat") is not None and g.get("lon") is not None
             ]
+        except Exception:
+            pass
+        # Optional live Sri Lanka Navy FloodMS coupling (rain gauges, rising rivers, fresh open spill gates & incidents)
+        try:
+            for nr in query_dicts("SELECT district, station_rain_mm, delta_24h_m, hydrograph_trend FROM navy_river_trends_live"):
+                d_k = str(nr.get("district") or "")
+                if not d_k:
+                    continue
+                if nr.get("station_rain_mm") is not None:
+                    navy_rain_by_dist[d_k] = max(navy_rain_by_dist.get(d_k, 0.0), float(nr["station_rain_mm"]))
+                if nr.get("delta_24h_m") is not None and float(nr["delta_24h_m"]) > 0:
+                    navy_rising_by_dist[d_k] = max(navy_rising_by_dist.get(d_k, 0.0), float(nr["delta_24h_m"]))
+        except Exception:
+            pass
+        try:
+            for ng in query_dicts("SELECT district, open_gates FROM navy_reservoirs_live WHERE is_fresh_48h = TRUE AND open_gates > 0"):
+                d_k = str(ng.get("district") or "")
+                if d_k:
+                    navy_gates_by_dist[d_k] = navy_gates_by_dist.get(d_k, 0) + int(ng.get("open_gates") or 0)
+        except Exception:
+            pass
+        try:
+            for ni in query_dicts("SELECT district FROM navy_flood_incidents_live"):
+                d_k = str(ni.get("district") or "")
+                if d_k:
+                    navy_incidents_by_dist[d_k] = navy_incidents_by_dist.get(d_k, 0) + 1
         except Exception:
             pass
 
@@ -407,18 +437,32 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 else rain_1h_peak
             )
             rain_24h_sum = round(sum(precs), 1)
-            obs_r24 = rain24_obs_map.get(dn, 0.0)
+            navy_rain_mm = round(navy_rain_by_dist.get(dn, 0.0), 1)
+            navy_rise_m = round(navy_rising_by_dist.get(dn, 0.0), 2)
+            navy_gates = int(navy_gates_by_dist.get(dn, 0))
+            navy_incidents = int(navy_incidents_by_dist.get(dn, 0))
+
+            # Calibrate antecedent 24h rainfall with live Navy rain-gauge observations when available
+            obs_r24 = max(rain24_obs_map.get(dn, 0.0), navy_rain_mm)
             sm = soil_map.get(dn, 0.30)
             dens = pop_density.get(dn, 350.0)
             flat_gns = int(urban_flat_gns.get(dn, 20))
 
-            # Urban Curve Number (80 rural/dry -> 94 dense impervious saturated city)
+            # Urban Curve Number (80 rural/dry -> 95 dense impervious saturated city)
             imperv_boost = min(8.0, math.log1p(dens) * 0.9)
             sat_boost = max(0.0, (sm - 0.25) * 28.0) + min(4.0, obs_r24 * 0.06)
             cn_urban = max(78.0, min(95.0, 78.0 + imperv_boost + sat_boost))
             s_ret = (25400.0 / cn_urban) - 254.0
             ia = 0.15 * s_ret
             runoff_3h_mm = round(((rain_3h_peak - ia) ** 2 / (rain_3h_peak - ia + s_ret)), 1) if rain_3h_peak > ia else 0.0
+
+            # Canal backwater / rising river / fresh open spill gate coupling (bounded +0..14 pts)
+            backwater_boost = 0.0
+            if rain_3h_peak >= 5.0 or obs_r24 >= 20.0:
+                if navy_rise_m >= 0.15:
+                    backwater_boost += min(8.0, navy_rise_m * 10.0)
+                if navy_gates > 0:
+                    backwater_boost += min(6.0, navy_gates * 1.5)
 
             # Drainage bottleneck score (0-100)
             f_score = int(
@@ -428,9 +472,14 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                         rain_1h_peak * 1.9
                         + runoff_3h_mm * 1.45
                         + (min(12.0, obs_r24 * 0.15) if rain_3h_peak >= 8.0 else 0.0)
+                        + backwater_boost
                     ),
                 )
             )
+            # Verified active Navy crowdsourced flood incidents elevate risk floor to at least High
+            if navy_incidents > 0:
+                f_score = max(f_score, 70)
+
             if rain_1h_peak >= 45.0 or rain_3h_peak >= 75.0 or runoff_3h_mm >= 55.0 or f_score >= 85:
                 f_level = "Extreme"
             elif rain_1h_peak >= 25.0 or rain_3h_peak >= 45.0 or runoff_3h_mm >= 35.0 or f_score >= 65:
@@ -451,6 +500,10 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     "rain_3h_peak_mm": rain_3h_peak,
                     "urban_runoff_3h_mm": runoff_3h_mm,
                     "antecedent_rain_24h_mm": round(obs_r24, 1),
+                    "navy_gauge_rain_mm": navy_rain_mm,
+                    "navy_river_rise_24h_m": navy_rise_m,
+                    "navy_open_gates": navy_gates,
+                    "navy_active_incidents": navy_incidents,
                     "soil_moisture_m3m3": round(sm, 3),
                     "rain_24h_mm": rain_24h_sum,
                     "lowland_drainage_gns": flat_gns,

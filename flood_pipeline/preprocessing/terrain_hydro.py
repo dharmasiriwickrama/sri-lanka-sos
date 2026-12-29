@@ -268,9 +268,17 @@ def run_terrain_hydrology(cfg: dict[str, Any]) -> dict[str, Path]:
     slope_deg = compute_slope_deg(dem, cell_size_m)
     flow_dir, flow_acc = compute_d8_flow(dem, cell_size_m)
 
-    # 4. Stream network (D8 flow accumulation threshold + optional rasterized OSM waterways)
+    # 4a. Fine drainage network (for urban flash flood drainage density & distance to canals/streams)
     stream_thresh = int(cfg["hydrology"]["stream_initiation_cells"])
     stream_mask = flow_acc >= stream_thresh
+
+    # 4b. Major river channel network (ONLY main rivers for Fluvial HAND, excluding tiny hillside gullies/drains)
+    # On full 30m basins (~200 km2), >= 4000 cells (~3.6 km2 upstream) isolates true trunk rivers;
+    # on small synthetic test grids (<50,000 cells), scale down proportionally.
+    major_thresh = int(cfg["hydrology"].get("major_river_cells", 4000))
+    if dem.size < 50_000:
+        major_thresh = max(stream_thresh, int(np.percentile(flow_acc, 98.5)))
+    major_river_mask = flow_acc >= major_thresh
 
     osm_ww_path = raw_dir / "osm_waterways.gpkg"
     if osm_ww_path.exists():
@@ -285,6 +293,26 @@ def run_terrain_hydrology(cfg: dict[str, Any]) -> dict[str, Path]:
                 dtype=np.uint8,
             )
             stream_mask = stream_mask | (ww_burned == 1)
+
+            # Burn ONLY major rivers ("river") into the fluvial HAND trunk channel mask
+            if "waterway" in ww_gdf.columns:
+                main_rivers = ww_gdf[ww_gdf["waterway"].astype(str).str.lower() == "river"]
+            else:
+                main_rivers = ww_gdf
+            if not main_rivers.empty:
+                river_burned = rasterize(
+                    [(geom, 1) for geom in main_rivers.geometry if geom is not None and not geom.is_empty],
+                    out_shape=dem.shape,
+                    transform=ref_profile["transform"],
+                    fill=0,
+                    all_touched=True,
+                    dtype=np.uint8,
+                )
+                major_river_mask = major_river_mask | (river_burned == 1)
+
+    # Safety fallback if basin has no tagged OSM rivers and flat terrain
+    if not np.any(major_river_mask):
+        major_river_mask = stream_mask
 
     # 5. Topographic Wetness Index (TWI) & Stream Power Index (SPI)
     slope_rad = np.radians(slope_deg)
@@ -306,8 +334,8 @@ def run_terrain_hydrology(cfg: dict[str, Any]) -> dict[str, Path]:
         convolve(stream_mask.astype(np.float32) * stream_len_km_per_cell, disk, mode="nearest") / max(area_km2, 1e-6)
     ).astype(np.float32)
 
-    # 7. Height Above Nearest Drainage (HAND)
-    hand_m = compute_hand(dem, flow_dir, stream_mask)
+    # 7. Height Above Nearest Drainage (HAND) relative to MAIN RIVER CHANNELS
+    hand_m = compute_hand(dem, flow_dir, major_river_mask)
 
     # Save all derived hydrological rasters
     derived = {
@@ -319,6 +347,7 @@ def run_terrain_hydrology(cfg: dict[str, Any]) -> dict[str, Path]:
         "dist_to_river_m": dist_to_river_m,
         "hand_m": hand_m,
         "stream_mask": stream_mask.astype(np.uint8),
+        "major_river_mask": major_river_mask.astype(np.uint8),
     }
     for name, arr in derived.items():
         nodata = 255 if arr.dtype == np.uint8 else -9999.0

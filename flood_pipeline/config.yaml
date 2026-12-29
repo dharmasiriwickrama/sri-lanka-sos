@@ -189,7 +189,12 @@ datasets:
       post_end: "2026-12-28"
 
 hydrology:
-  stream_initiation_cells: 150       # Flow accumulation cell threshold (~0.135 km2 at 30m)
+  stream_initiation_cells: 150       # Fine drainage threshold (~0.135 km2 at 30m) for pluvial TWI/drainage density
+  major_river_cells: 8000            # Trunk river threshold (~7.2 km2 upstream) for Fluvial HAND inundation
+  bankfull_freeboard_m: 1.2          # Main river bankfull depth (m) before overbank floodplain spilling begins
+  lateral_attenuation_m_per_km: 0.75 # Hydraulic friction head loss (m/km) moving laterally away from trunk river
+  min_inundation_depth_m: 0.25       # Minimum water depth (m) to filter out DEM noise & shallow puddles
+  max_floodplain_slope_deg: 6.0      # Exclude steep embankments/hillslopes (>6 deg) from river floodplain
   drainage_density_radius_m: 500
   ant_moisture_condition: "AMC_II"   # AMC_I (dry), AMC_II (normal), AMC_III (wet/saturated)
 

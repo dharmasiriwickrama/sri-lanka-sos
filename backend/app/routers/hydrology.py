@@ -158,11 +158,21 @@ _BASINS_DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "basins"
 
 
 def _match_live_gauge(gauge_label: str, live_gauges: list[dict[str, Any]]) -> dict[str, Any] | None:
-    """Fuzzy-match a basin's reference gauge name against live Irrigation Dept gauges."""
-    tokens = [t.strip().lower() for t in gauge_label.replace("/", " ").replace("(", " ").replace(")", " ").split() if len(t.strip()) >= 4]
+    """Fuzzy-match a basin's reference gauge name against live Irrigation Dept / Navy gauges."""
+    stop = {"ganga", "river", "basin", "catchment", "reservoir", "drainage", "lagoon", "street", "upper", "lower"}
+    tokens = [
+        t.strip().lower()
+        for t in gauge_label.replace("/", " ").replace("(", " ").replace(")", " ").split()
+        if len(t.strip()) >= 4 and t.strip().lower() not in stop
+    ]
+    # Prefer exact station name match first, then basin match
     for g in live_gauges:
-        g_name = f"{g.get('gauge', '')} {g.get('basin', '')}".lower()
-        if any(tok in g_name for tok in tokens):
+        st = str(g.get("gauge") or "").lower()
+        if any(tok in st for tok in tokens):
+            return g
+    for g in live_gauges:
+        bs = str(g.get("basin") or "").lower()
+        if any(tok in bs for tok in tokens):
             return g
     return None
 
@@ -185,6 +195,10 @@ def live_30m_basin_models() -> dict[str, Any]:
         live_gauges = query_dicts("SELECT * FROM river_gauges_live")
     except Exception:
         live_gauges = []
+    try:
+        navy_incidents = query_dicts("SELECT * FROM navy_flood_incidents_live")
+    except Exception:
+        navy_incidents = []
 
     basins_out: list[dict[str, Any]] = []
     for item in index_data.get("basins", []):
@@ -201,12 +215,28 @@ def live_30m_basin_models() -> dict[str, Any]:
 
         live_level_m = float(matched["water_level_m"]) if (matched and matched.get("water_level_m") is not None) else None
         live_rise_m = round(max(0.0, live_level_m - baseflow), 2) if live_level_m is not None else 0.0
+        proj_24h_m = float(matched["projected_level_24h_m"]) if (matched and matched.get("projected_level_24h_m") is not None) else None
+        proj_rise_m = round(max(0.0, proj_24h_m - baseflow), 2) if proj_24h_m is not None else 0.0
 
-        # Dynamically select active HAND stage based on live gauge rise above baseflow
+        # Count active Navy flood incidents inside this basin's bounding box
+        west, south, east, north = bundle["bbox_wgs84"]
+        basin_incidents = [
+            inc
+            for inc in navy_incidents
+            if inc.get("lat") is not None
+            and inc.get("lon") is not None
+            and west <= float(inc["lon"]) <= east
+            and south <= float(inc["lat"]) <= north
+        ]
+
+        # Dynamically select active & 24h projected HAND stage based on live gauge + Navy momentum/open gates
         scenarios = bundle.get("exposure_risk_summary", {}).get("river_stage_scenarios", [])
         active_scenario = None
         if live_rise_m >= 1.5 and scenarios:
             active_scenario = min(scenarios, key=lambda s: abs(float(s["stage_rise_m"]) - live_rise_m))
+        projected_24h_scenario = None
+        if proj_rise_m >= 1.5 and scenarios:
+            projected_24h_scenario = min(scenarios, key=lambda s: abs(float(s["stage_rise_m"]) - proj_rise_m))
 
         basins_out.append(
             {
@@ -218,8 +248,16 @@ def live_30m_basin_models() -> dict[str, Any]:
                 "live_gauge_matched": matched.get("gauge") if matched else None,
                 "live_water_level_m": live_level_m,
                 "live_rise_above_baseflow_m": live_rise_m,
-                "live_status": matched.get("status") if matched else "Normal",
+                "projected_level_24h_m": proj_24h_m,
+                "hydrograph_trend": matched.get("hydrograph_trend", "Steady") if matched else "Steady",
+                "delta_24h_m": matched.get("delta_24h_m", 0.0) if matched else 0.0,
+                "rate_of_rise_m_per_hr": matched.get("rate_of_rise_m_per_hr", 0.0) if matched else 0.0,
+                "live_station_rain_mm": matched.get("station_rain_mm") if matched else None,
+                "navy_open_gates_in_district": matched.get("navy_open_gates_in_district", 0) if matched else 0,
+                "active_navy_incidents_in_basin": len(basin_incidents),
+                "live_status": matched.get("current_stage") if matched else "Normal",
                 "active_hand_scenario": active_scenario,
+                "projected_24h_hand_scenario": projected_24h_scenario,
                 "all_scenarios": scenarios,
                 "critical_facilities_by_scenario": bundle.get("exposure_risk_summary", {}).get("critical_facilities_by_scenario", {}),
                 "ml_validation_metrics": bundle.get("ml_validation_metrics", {}),
