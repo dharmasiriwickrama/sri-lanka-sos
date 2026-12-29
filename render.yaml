@@ -28,6 +28,6 @@ services:
         value: "180"
       - key: LANKAWEATHER_JWT_SECRET
         generateValue: true
-      # Replace with your actual Cloudflare Pages URL and/or custom domain (comma-separated)
+      # Replace with your actual Cloudflare Workers/Pages URL and/or custom domain (comma-separated)
       - key: LANKAWEATHER_CORS_ORIGINS_CSV
-        value: "https://srilanka-sos.pages.dev,https://srilankasos.lk,https://www.srilankasos.lk"
+        value: "https://sri-lanka-sos.dharmasiriwickrama.workers.dev,https://sri-lanka-sos.pages.dev,https://srilankasos.lk,https://www.srilankasos.lk"
