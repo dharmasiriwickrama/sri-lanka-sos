@@ -25,33 +25,72 @@ from pipeline.weather_ingest import run_weather_ingestion
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s [%(name)s] %(message)s")
 
 
-def _background_startup_warmup() -> None:
-    """Populate live DuckDB tables asynchronously if running on a fresh ephemeral disk (e.g., Render)."""
+def _bootstrap_duckdb_from_parquet() -> None:
+    """Register all committed Parquet snapshots into DuckDB on startup so fresh ephemeral disks serve data at second 0."""
     try:
-        from app.db_duckdb import query_dicts
-        from pipeline.extended_hazards_ingest import run_all_extended_hazards
-        from pipeline.geohazards_aq_ingest import ingest_cyclone_risk
-        from pipeline.hydrology_ingest import run_all_hydrology_ingestion
+        from app.db_duckdb import get_duckdb
 
-        needs_weather = not query_dicts("SELECT 1 FROM weather_current LIMIT 1")
-        if needs_weather:
-            run_weather_ingestion()
-        needs_ext = not query_dicts("SELECT 1 FROM lightning_risk_ds_live LIMIT 1")
-        if needs_ext:
-            run_all_hydrology_ingestion()
-            ingest_active_fires_firms()
-            ingest_power_outage_proxy()
-            ingest_earthquakes_and_tsunami()
-            ingest_air_quality()
-            ingest_cyclone_risk()
-            run_all_extended_hazards()
+        parquet_table_map = [
+            ("weather_current", settings.analytics_dir / "weather_current.parquet"),
+            ("weather_history_daily", settings.analytics_dir / "weather_history_daily.parquet"),
+            ("weather_forecasts", settings.forecast_dir / "weather_forecasts.parquet"),
+            ("rainfall_accumulations", settings.analytics_dir / "rainfall_accumulations.parquet"),
+            ("soil_moisture", settings.analytics_dir / "soil_moisture.parquet"),
+            ("ditwah_landslides_clean", settings.analytics_dir / "ditwah_landslides_clean.parquet"),
+            ("sri_lanka_gn_master", settings.analytics_dir / "sri_lanka_gn_master.parquet"),
+            ("river_gauges_live", settings.analytics_dir / "river_gauges_live.parquet"),
+            ("irrigation_reservoirs_live", settings.analytics_dir / "irrigation_reservoirs_live.parquet"),
+            ("mahaweli_reservoirs_live", settings.analytics_dir / "mahaweli_reservoirs_live.parquet"),
+            ("active_fires", settings.analytics_dir / "active_fires.parquet"),
+            ("power_outage_proxy_live", settings.analytics_dir / "power_outage_proxy.parquet"),
+            ("earthquakes_live", settings.analytics_dir / "earthquakes_live.parquet"),
+            ("air_quality_live", settings.analytics_dir / "air_quality_live.parquet"),
+            ("cyclones_live", settings.analytics_dir / "cyclones_live.parquet"),
+            ("lightning_risk_live", settings.analytics_dir / "lightning_risk_live.parquet"),
+            ("lightning_risk_ds_live", settings.analytics_dir / "lightning_risk_ds_live.parquet"),
+            ("urban_flash_flood_live", settings.analytics_dir / "urban_flash_flood_live.parquet"),
+            ("urban_flash_flood_gn_live", settings.analytics_dir / "urban_flash_flood_gn_live.parquet"),
+            ("reservoir_spillway_live", settings.analytics_dir / "reservoir_spillway_live.parquet"),
+            ("coastal_waves_live", settings.analytics_dir / "coastal_waves_live.parquet"),
+            ("coastal_erosion_marine_live", settings.analytics_dir / "coastal_erosion_marine_live.parquet"),
+            ("dengue_climate_live", settings.analytics_dir / "dengue_climate_live.parquet"),
+            ("space_weather_live", settings.analytics_dir / "space_weather_live.parquet"),
+        ]
+        with get_duckdb(read_only=False) as conn:
+            existing = {r[0] for r in conn.execute("SHOW TABLES").fetchall()}
+            for tbl, p in parquet_table_map:
+                if tbl not in existing and p.exists():
+                    conn.execute(f"CREATE OR REPLACE TABLE {tbl} AS SELECT * FROM read_parquet('{p.as_posix()}')")
     except Exception as exc:
-        logging.getLogger("lankaweather.startup").warning("Startup warmup skipped/partial: %s", exc)
+        logging.getLogger("lankaweather.startup").warning("Parquet DuckDB bootstrap warning: %s", exc)
+
+
+def _background_startup_warmup() -> None:
+    """Refresh live feeds asynchronously after startup (isolating each job so one 429 never blocks others)."""
+    from pipeline.extended_hazards_ingest import run_all_extended_hazards
+    from pipeline.geohazards_aq_ingest import ingest_cyclone_risk
+    from pipeline.hydrology_ingest import run_all_hydrology_ingestion
+
+    for name, fn in [
+        ("weather", run_weather_ingestion),
+        ("hydrology", run_all_hydrology_ingestion),
+        ("fires", ingest_active_fires_firms),
+        ("power_outages", ingest_power_outage_proxy),
+        ("earthquakes_tsunami", ingest_earthquakes_and_tsunami),
+        ("air_quality", ingest_air_quality),
+        ("cyclone", ingest_cyclone_risk),
+        ("extended_hazards", run_all_extended_hazards),
+    ]:
+        try:
+            fn()
+        except Exception as exc:
+            logging.getLogger("lankaweather.startup").warning("Startup job %s partial/skipped: %s", name, exc)
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_sqlite_db()
+    _bootstrap_duckdb_from_parquet()
     start_scheduler()
     if settings.environment.lower() == "production":
         threading.Thread(target=_background_startup_warmup, daemon=True).start()
@@ -184,6 +223,16 @@ app.include_router(extended_hazards.router, prefix=settings.api_prefix)
 app.include_router(geohazards.router, prefix=settings.api_prefix)
 app.include_router(hydrology.router, prefix=settings.api_prefix)
 app.include_router(geospatial.router, prefix=settings.api_prefix)
+
+
+@app.get("/", tags=["System"])
+def root() -> dict[str, Any]:
+    return {
+        "service": settings.app_name,
+        "status": "ok",
+        "health": f"{settings.api_prefix}/health",
+        "docs": "/docs",
+    }
 
 
 @app.get(f"{settings.api_prefix}/health", tags=["System"])
