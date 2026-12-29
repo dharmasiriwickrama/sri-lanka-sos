@@ -20,6 +20,7 @@ interface Props {
 
 export default function BasinFloodModelsCard({ basinModels }: Props) {
   const [viewMode, setViewMode] = useState<ViewMode>("live");
+  const [basinSearch, setBasinSearch] = useState<string>("");
   const [mapStage, setMapStage] = useState<StageKey>("major_flood_4m");
   const [selectedBasin, setSelectedBasin] = useState<any | null>(null);
   const [geojsonLoading, setGeojsonLoading] = useState(false);
@@ -128,6 +129,17 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
   };
 
   const activeFloodCount = basins.filter((b) => Boolean(b.active_hand_scenario)).length;
+  const filteredBasins = basinSearch.trim()
+    ? basins.filter((b) => {
+        const q = basinSearch.trim().toLowerCase();
+        return (
+          String(b.name || "").toLowerCase().includes(q) ||
+          String(b.basin_key || "").toLowerCase().includes(q) ||
+          String(b.reference_gauge || "").toLowerCase().includes(q) ||
+          String(b.live_gauge_matched || "").toLowerCase().includes(q)
+        );
+      })
+    : basins;
 
   return (
     <>
@@ -188,7 +200,16 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
           </div>
         </div>
 
-        <div className="overflow-x-auto max-h-80 overflow-y-auto">
+        <div className="flex items-center justify-between gap-2">
+          <input
+            value={basinSearch}
+            onChange={(e) => setBasinSearch(e.target.value)}
+            placeholder={`Search all ${basins.length} Sri Lanka districts / river basins (e.g. Colombo, Horana, Polonnaruwa, Ampara, Jaffna)...`}
+            className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400"
+          />
+        </div>
+
+        <div className="overflow-x-auto max-h-96 overflow-y-auto">
           <table className="w-full text-xs text-left">
             <thead className="text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
               <tr>
@@ -202,7 +223,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800/70">
-              {basins.map((b) => {
+              {filteredBasins.map((b) => {
                 const activeSc = b.active_hand_scenario || null;
                 const projSc = b.projected_24h_hand_scenario || null;
                 const activeStageKey = (activeSc?.scenario || projSc?.scenario || "minor_flood_2m") as StageKey;

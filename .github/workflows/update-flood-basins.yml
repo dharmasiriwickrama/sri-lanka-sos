@@ -1,4 +1,4 @@
-name: Update Sri Lanka 30m Flood Basin Models
+name: Update Sri Lanka 30m Flood Basin Models (Nationwide 25 Districts)
 
 on:
   schedule:
@@ -6,8 +6,8 @@ on:
     - cron: "0 2 1 * *"
   workflow_dispatch:
     inputs:
-      study_area:
-        description: "Basin key to run ('all' for all 12 Sri Lanka basins, or e.g. 'horana_kaluganga', 'colombo_kelani')"
+      batch_filter:
+        description: "Which batch to run ('all' for all 27 basins / 25 districts in parallel, or e.g. 'western', 'central', 'southern', 'north_western', 'ncp_uva', 'eastern', 'northern')"
         required: true
         default: "all"
         type: string
@@ -16,15 +16,45 @@ permissions:
   contents: write
 
 jobs:
-  build-flood-models:
+  build-basin-batch:
     runs-on: ubuntu-latest
-    timeout-minutes: 90
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - batch: western
+            basins: "horana_kaluganga,colombo_kelani,gampaha_attanagalu,kalutara_lower_kalu"
+          - batch: central
+            basins: "kandy_mahaweli,ratnapura_kaluganga,kegalle_kelani_maha,matale_amban_ganga"
+          - batch: southern
+            basins: "galle_gin,matara_nilwala,hambantota_walawe,nuwara_eliya_upper_kelani"
+          - batch: north_western
+            basins: "negombo_maha_oya,kurunegala_deduru_oya,puttalam_chilaw_deduru"
+          - batch: ncp_uva
+            basins: "anuradhapura_malwathu_oya,polonnaruwa_mahaweli,badulla_uma_badulu,monaragala_kirindi_kumbukkan"
+          - batch: eastern
+            basins: "batticaloa_eastern,ampara_gal_oya,trincomalee_yan_mahaweli"
+          - batch: northern
+            basins: "jaffna_peninsula,vavuniya_malwathu_upper,mannar_aruvi_aru,kilinochchi_kanagarayan,mullaitivu_per_aru"
 
     steps:
+      - name: Check if batch selected
+        id: check
+        run: |
+          FILTER="${{ github.event.inputs.batch_filter }}"
+          if [ -z "$FILTER" ] || [ "$FILTER" = "all" ] || [ "$FILTER" = "${{ matrix.batch }}" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          fi
+
       - name: Checkout repository
+        if: steps.check.outputs.run == 'true'
         uses: actions/checkout@v4
 
       - name: Set up Python 3.11
+        if: steps.check.outputs.run == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -32,30 +62,57 @@ jobs:
           cache-dependency-path: "flood_pipeline/requirements.txt"
 
       - name: Install geospatial system libraries & Python dependencies
+        if: steps.check.outputs.run == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq gdal-bin libgdal-dev libspatialindex-dev
           pip install --upgrade pip
           pip install -r flood_pipeline/requirements.txt
 
-      - name: Run 30m Compound Flood Modeling Pipeline (Live GEE + OSM)
+      - name: Run 30m Compound Flood Modeling Pipeline (${{ matrix.batch }})
+        if: steps.check.outputs.run == 'true'
         env:
           GEE_SERVICE_ACCOUNT_JSON: ${{ secrets.GEE_SERVICE_ACCOUNT_JSON }}
           EE_PROJECT: ${{ secrets.GEE_PROJECT_ID }}
         working-directory: flood_pipeline
         run: |
-          if [ "${{ github.event.inputs.study_area }}" = "all" ] || [ -z "${{ github.event.inputs.study_area }}" ]; then
-            python run_pipeline.py --mode live --all-basins
-          else
-            python run_pipeline.py --mode live --study-area "${{ github.event.inputs.study_area }}"
-          fi
+          python run_pipeline.py --mode live --basins "${{ matrix.basins }}"
 
       - name: Export lightweight JSON & simplified GeoJSON for Render
+        if: steps.check.outputs.run == 'true'
         working-directory: flood_pipeline
         run: |
           python export_for_render.py
 
-      - name: Commit & push updated basin models to main (triggers Render redeploy)
+      - name: Upload exported batch artifacts
+        if: steps.check.outputs.run == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: basins-${{ matrix.batch }}
+          path: backend/data/basins/*/
+          if-no-files-found: ignore
+
+  publish-basins:
+    needs: build-basin-batch
+    if: always()
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Download all parallel basin artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: basins-*
+          path: backend/data/basins
+          merge-multiple: true
+
+      - name: Rebuild master Render basin index.json
+        run: |
+          python3 flood_pipeline/export_for_render.py --rebuild-index-only
+
+      - name: Commit & push all updated nationwide basin models to main
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -63,7 +120,7 @@ jobs:
           if git diff --staged --quiet; then
             echo "No basin model changes to commit."
           else
-            git commit -m "chore(flood-models): refresh 30m HAND & Sentinel-1 ML basin models"
+            git commit -m "chore(flood-models): refresh nationwide 25-district 30m HAND & Sentinel-1 ML basin models"
             git pull --rebase origin main
             git push
           fi

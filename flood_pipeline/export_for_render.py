@@ -121,5 +121,43 @@ def export_all_completed_basins() -> dict[str, Any]:
     return index_payload
 
 
+def rebuild_index_from_exported_dir() -> dict[str, Any]:
+    """Scan all `backend/data/basins/*/basin_summary.json` files and rebuild master `index.json`."""
+    RENDER_BASINS_DIR.mkdir(parents=True, exist_ok=True)
+    exported: list[dict[str, Any]] = []
+    for summary_file in sorted(RENDER_BASINS_DIR.glob("*/basin_summary.json")):
+        with open(summary_file, "r", encoding="utf-8") as fh:
+            bundle = json.load(fh)
+        exported.append(
+            {
+                "basin_key": bundle["basin_key"],
+                "name": bundle["name"],
+                "bbox_wgs84": bundle["bbox_wgs84"],
+                "river_gauge_name": bundle.get("river_gauge", {}).get("name"),
+                "ensemble_roc_auc": bundle.get("ml_validation_metrics", {}).get("ensemble_roc_auc"),
+                "stages": list(bundle.get("available_stage_geojsons", {}).keys()),
+                "exported_at_utc": bundle.get("exported_at_utc"),
+            }
+        )
+    index_payload = {
+        "updated_at_utc": datetime.now(timezone.utc).isoformat(),
+        "total_basins": len(exported),
+        "basins": exported,
+    }
+    index_path = RENDER_BASINS_DIR / "index.json"
+    with open(index_path, "w", encoding="utf-8") as fh:
+        json.dump(index_payload, fh, indent=2)
+    logger.info("Rebuilt Render basin index at %s (%d basins).", index_path, len(exported))
+    return index_payload
+
+
 if __name__ == "__main__":
-    export_all_completed_basins()
+    import argparse
+
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--rebuild-index-only", action="store_true")
+    args = parser.parse_args()
+    if args.rebuild_index_only:
+        rebuild_index_from_exported_dir()
+    else:
+        export_all_completed_basins()

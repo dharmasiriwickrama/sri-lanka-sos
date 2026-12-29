@@ -198,6 +198,246 @@ study_areas:
         major_flood_4m: 1.00
         critical_flood_6m: 1.65
 
+  kalutara_lower_kalu:
+    name: "Kalutara / Putupaula (Lower Kalu Ganga Basin), Sri Lanka"
+    bbox_wgs84: [79.93, 6.53, 80.07, 6.66]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Putupaula (Kalu Ganga)"
+      baseflow_m: 1.20
+      dmc_alert_m: 3.0
+      dmc_minor_m: 4.0
+      dmc_major_m: 5.0
+      scenarios_m:
+        minor_flood_2m: 1.00
+        major_flood_4m: 2.00
+        critical_flood_6m: 3.00
+
+  kegalle_kelani_maha:
+    name: "Kegalle / Holombuwa (Kelani Tributary & Maha Oya), Sri Lanka"
+    bbox_wgs84: [80.26, 7.16, 80.41, 7.30]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Holombuwa / Kitulgala (Kelani Ganga)"
+      baseflow_m: 1.00
+      dmc_alert_m: 3.0
+      dmc_minor_m: 4.0
+      dmc_major_m: 5.0
+      scenarios_m:
+        minor_flood_2m: 1.00
+        major_flood_4m: 2.00
+        critical_flood_6m: 3.20
+
+  matale_amban_ganga:
+    name: "Matale / Dambulla (Amban Ganga & Sudu Ganga), Sri Lanka"
+    bbox_wgs84: [80.56, 7.42, 80.70, 7.56]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Amban Ganga / Bowatenna Catchment"
+      baseflow_m: 1.50
+      dmc_alert_m: 3.5
+      dmc_minor_m: 4.5
+      dmc_major_m: 5.8
+      scenarios_m:
+        minor_flood_2m: 1.00
+        major_flood_4m: 2.30
+        critical_flood_6m: 3.50
+
+  nuwara_eliya_upper_kelani:
+    name: "Nuwara Eliya / Hatton / Norwood (Upper Kelani & Kotmale), Sri Lanka"
+    bbox_wgs84: [80.55, 6.82, 80.70, 6.96]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Norwood (Kelani Ganga)"
+      baseflow_m: 0.60
+      dmc_alert_m: 1.5
+      dmc_minor_m: 3.0
+      dmc_major_m: 4.5
+      scenarios_m:
+        minor_flood_2m: 1.50
+        major_flood_4m: 3.00
+        critical_flood_6m: 4.20
+
+  hambantota_walawe:
+    name: "Hambantota / Ambalantota (Lower Walawe Ganga), Sri Lanka"
+    bbox_wgs84: [80.95, 6.08, 81.10, 6.23]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Moraketiya (Walawe Ganga)"
+      baseflow_m: 1.10
+      dmc_alert_m: 3.5
+      dmc_minor_m: 5.0
+      dmc_major_m: 7.0
+      scenarios_m:
+        minor_flood_2m: 1.50
+        major_flood_4m: 3.50
+        critical_flood_6m: 4.80
+
+  puttalam_chilaw_deduru:
+    name: "Puttalam / Chilaw (Lower Deduru Oya & Mee Oya), Sri Lanka"
+    bbox_wgs84: [79.77, 7.52, 79.92, 7.67]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Chilaw / Galgamuwa (Deduru & Mee Oya)"
+      baseflow_m: 0.80
+      dmc_alert_m: 2.5
+      dmc_minor_m: 3.5
+      dmc_major_m: 4.8
+      scenarios_m:
+        minor_flood_2m: 1.00
+        major_flood_4m: 2.30
+        critical_flood_6m: 3.40
+
+  polonnaruwa_mahaweli:
+    name: "Polonnaruwa / Manampitiya (Lower Mahaweli Ganga), Sri Lanka"
+    bbox_wgs84: [80.98, 7.86, 81.14, 8.01]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Manampitiya (Mahaweli Ganga)"
+      baseflow_m: 2.10
+      dmc_alert_m: 4.65
+      dmc_minor_m: 6.0
+      dmc_major_m: 7.0
+      scenarios_m:
+        minor_flood_2m: 1.35
+        major_flood_4m: 2.35
+        critical_flood_6m: 3.50
+
+  badulla_uma_badulu:
+    name: "Badulla / Thaldena (Badulu Oya & Uma Oya Valley), Sri Lanka"
+    bbox_wgs84: [81.00, 6.94, 81.14, 7.09]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Thaldena (Badulu Oya / Mahaweli)"
+      baseflow_m: 1.10
+      dmc_alert_m: 3.0
+      dmc_minor_m: 4.0
+      dmc_major_m: 5.0
+      scenarios_m:
+        minor_flood_2m: 1.00
+        major_flood_4m: 2.00
+        critical_flood_6m: 3.20
+
+  monaragala_kirindi_kumbukkan:
+    name: "Monaragala / Wellawaya (Kirindi Oya & Kumbukkan Oya), Sri Lanka"
+    bbox_wgs84: [81.06, 6.68, 81.22, 6.84]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Wellawaya / Nakkala (Kirindi & Kumbukkan Oya)"
+      baseflow_m: 1.40
+      dmc_alert_m: 4.4
+      dmc_minor_m: 5.4
+      dmc_major_m: 5.9
+      scenarios_m:
+        minor_flood_2m: 1.00
+        major_flood_4m: 1.50
+        critical_flood_6m: 2.60
+
+  ampara_gal_oya:
+    name: "Ampara / Kalmunai (Gal Oya & Heda Oya Basin), Sri Lanka"
+    bbox_wgs84: [81.65, 7.22, 81.82, 7.38]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Ampara / Siyambalanduwa (Gal & Heda Oya)"
+      baseflow_m: 1.20
+      dmc_alert_m: 4.5
+      dmc_minor_m: 6.0
+      dmc_major_m: 7.0
+      scenarios_m:
+        minor_flood_2m: 1.50
+        major_flood_4m: 2.50
+        critical_flood_6m: 3.60
+
+  trincomalee_yan_mahaweli:
+    name: "Trincomalee / Kantale (Mahaweli Delta & Yan Oya), Sri Lanka"
+    bbox_wgs84: [81.10, 8.48, 81.26, 8.64]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Horowpothana / Kantale (Yan Oya & Mahaweli)"
+      baseflow_m: 2.00
+      dmc_alert_m: 6.0
+      dmc_minor_m: 7.5
+      dmc_major_m: 10.5
+      scenarios_m:
+        minor_flood_2m: 1.50
+        major_flood_4m: 3.50
+        critical_flood_6m: 5.00
+
+  vavuniya_malwathu_upper:
+    name: "Vavuniya (Upper Malwathu Oya & Tank Cascade), Sri Lanka"
+    bbox_wgs84: [80.42, 8.68, 80.57, 8.83]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Vavuniya / Upper Malwathu Oya"
+      baseflow_m: 1.00
+      dmc_alert_m: 3.0
+      dmc_minor_m: 4.0
+      dmc_major_m: 5.2
+      scenarios_m:
+        minor_flood_2m: 1.00
+        major_flood_4m: 2.20
+        critical_flood_6m: 3.20
+
+  mannar_aruvi_aru:
+    name: "Mannar / Murunkan (Lower Malwathu Oya / Aruvi Aru), Sri Lanka"
+    bbox_wgs84: [79.92, 8.84, 80.08, 8.99]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Thanthirimale / Aruvi Aru (Malwathu Oya)"
+      baseflow_m: 0.90
+      dmc_alert_m: 2.5
+      dmc_minor_m: 3.5
+      dmc_major_m: 4.5
+      scenarios_m:
+        minor_flood_2m: 1.00
+        major_flood_4m: 2.00
+        critical_flood_6m: 3.00
+
+  kilinochchi_kanagarayan:
+    name: "Kilinochchi / Iranamadu (Kanagarayan Aru Basin), Sri Lanka"
+    bbox_wgs84: [80.34, 9.30, 80.50, 9.45]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Iranamadu / Kanagarayan Aru"
+      baseflow_m: 0.80
+      dmc_alert_m: 2.2
+      dmc_minor_m: 3.0
+      dmc_major_m: 4.0
+      scenarios_m:
+        minor_flood_2m: 0.80
+        major_flood_4m: 1.80
+        critical_flood_6m: 2.80
+
+  mullaitivu_per_aru:
+    name: "Mullaitivu (Per Aru & Nanthikadal Lagoon Basin), Sri Lanka"
+    bbox_wgs84: [80.72, 9.18, 80.86, 9.33]
+    target_crs: "EPSG:32644"
+    grid_resolution_m: 30
+    river_gauge:
+      name: "Per Aru / Nanthikadal Catchment"
+      baseflow_m: 0.70
+      dmc_alert_m: 2.0
+      dmc_minor_m: 2.8
+      dmc_major_m: 3.8
+      scenarios_m:
+        minor_flood_2m: 0.80
+        major_flood_4m: 1.80
+        critical_flood_6m: 2.80
+
 datasets:
   dem_source: "COPERNICUS/DEM/GLO30"
   worldcover_source: "ESA/WorldCover/v200"

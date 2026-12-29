@@ -97,6 +97,11 @@ def main() -> None:
         help="Study area key from config.yaml (e.g. horana_kaluganga, colombo_kelani, ratnapura_kaluganga)",
     )
     parser.add_argument(
+        "--basins",
+        default=None,
+        help="Comma-separated list of basin keys to run in one batch (used by parallel GitHub Actions matrix)",
+    )
+    parser.add_argument(
         "--all-basins",
         action="store_true",
         help="Run the pipeline sequentially across every basin configured in config.yaml",
@@ -108,10 +113,15 @@ def main() -> None:
     )
     args = parser.parse_args()
 
-    if args.all_basins:
+    if args.all_basins or args.basins:
         cfg = load_config()
+        target_keys = (
+            [k.strip() for k in args.basins.split(",") if k.strip()]
+            if args.basins
+            else list(cfg["study_areas"].keys())
+        )
         all_results = {}
-        for area_key in cfg["study_areas"].keys():
+        for area_key in target_keys:
             logger.info(">>> Running basin: %s", area_key)
             try:
                 res = run_pipeline(mode=args.mode, study_area=area_key, ee_project=args.ee_project)
