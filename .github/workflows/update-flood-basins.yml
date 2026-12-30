@@ -26,55 +26,63 @@ permissions:
   contents: write
   actions: read
 
+concurrency:
+  group: flood-basins-${{ github.ref }}
+  cancel-in-progress: false
+
 jobs:
-  build-basin-batch:
+  plan-batches:
     if: ${{ inputs.publish_run_id == '' && inputs.custom_basins == '' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+      has_batches: ${{ steps.set-matrix.outputs.has_batches }}
+    steps:
+      - name: Select only matching batches (avoids queuing unused runners)
+        id: set-matrix
+        run: |
+          python3 - <<'PY'
+          import json, os
+          all_batches = [
+              {"batch": "western", "basins": "horana_kaluganga,colombo_kelani,gampaha_attanagalu,kalutara_lower_kalu"},
+              {"batch": "kalu_kelani_corridors", "basins": "ellagawa_kiriella_kaluganga,bulathsinhala_kalawellawa_kuda_ganga,hanwella_avissawella_kelani,kitulgala_deraniyagala_kelani"},
+              {"batch": "central", "basins": "kandy_mahaweli,ratnapura_kaluganga,kegalle_kelani_maha,matale_amban_ganga"},
+              {"batch": "mahaweli_corridors", "basins": "nawalapitiya_gampola_mahaweli,mahiyanganaya_weragantota_mahaweli,somawathiya_mahaweli_lower"},
+              {"batch": "south_west_corridors", "basins": "akuressa_pitabeddara_nilwala,thawalama_nagoda_gin,giriulla_alawwa_maha_oya"},
+              {"batch": "southern", "basins": "galle_gin,matara_nilwala,hambantota_walawe,nuwara_eliya_upper_kelani"},
+              {"batch": "north_western", "basins": "negombo_maha_oya,kurunegala_deduru_oya,puttalam_chilaw_deduru"},
+              {"batch": "ncp_uva", "basins": "anuradhapura_malwathu_oya,polonnaruwa_mahaweli,badulla_uma_badulu,monaragala_kirindi_kumbukkan"},
+              {"batch": "eastern", "basins": "batticaloa_eastern,ampara_gal_oya,trincomalee_yan_mahaweli"},
+              {"batch": "northern", "basins": "jaffna_peninsula,vavuniya_malwathu_upper,mannar_aruvi_aru,kilinochchi_kanagarayan,mullaitivu_per_aru"},
+          ]
+          flt = "${{ github.event.inputs.batch_filter }}".strip() or "all"
+          if flt == "all":
+              selected = all_batches
+          elif flt == "corridors":
+              selected = [b for b in all_batches if b["batch"].endswith("_corridors")]
+          else:
+              selected = [b for b in all_batches if b["batch"] == flt]
+          with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as fh:
+              fh.write(f"matrix={json.dumps({'include': selected})}\n")
+              fh.write(f"has_batches={'true' if selected else 'false'}\n")
+          print("Selected batches:", [b["batch"] for b in selected])
+          PY
+
+  build-basin-batch:
+    needs: plan-batches
+    if: ${{ inputs.publish_run_id == '' && inputs.custom_basins == '' && needs.plan-batches.outputs.has_batches == 'true' }}
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - batch: western
-            basins: "horana_kaluganga,colombo_kelani,gampaha_attanagalu,kalutara_lower_kalu"
-          - batch: kalu_kelani_corridors
-            basins: "ellagawa_kiriella_kaluganga,bulathsinhala_kalawellawa_kuda_ganga,hanwella_avissawella_kelani,kitulgala_deraniyagala_kelani"
-          - batch: central
-            basins: "kandy_mahaweli,ratnapura_kaluganga,kegalle_kelani_maha,matale_amban_ganga"
-          - batch: mahaweli_corridors
-            basins: "nawalapitiya_gampola_mahaweli,mahiyanganaya_weragantota_mahaweli,somawathiya_mahaweli_lower"
-          - batch: south_west_corridors
-            basins: "akuressa_pitabeddara_nilwala,thawalama_nagoda_gin,giriulla_alawwa_maha_oya"
-          - batch: southern
-            basins: "galle_gin,matara_nilwala,hambantota_walawe,nuwara_eliya_upper_kelani"
-          - batch: north_western
-            basins: "negombo_maha_oya,kurunegala_deduru_oya,puttalam_chilaw_deduru"
-          - batch: ncp_uva
-            basins: "anuradhapura_malwathu_oya,polonnaruwa_mahaweli,badulla_uma_badulu,monaragala_kirindi_kumbukkan"
-          - batch: eastern
-            basins: "batticaloa_eastern,ampara_gal_oya,trincomalee_yan_mahaweli"
-          - batch: northern
-            basins: "jaffna_peninsula,vavuniya_malwathu_upper,mannar_aruvi_aru,kilinochchi_kanagarayan,mullaitivu_per_aru"
+      max-parallel: 3
+      matrix: ${{ fromJson(needs.plan-batches.outputs.matrix) }}
 
     steps:
-      - name: Check if batch selected
-        id: check
-        run: |
-          FILTER="${{ github.event.inputs.batch_filter }}"
-          if [ -z "$FILTER" ] || [ "$FILTER" = "all" ] || [ "$FILTER" = "${{ matrix.batch }}" ]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          elif [ "$FILTER" = "corridors" ] && [[ "${{ matrix.batch }}" == *_corridors ]]; then
-            echo "run=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "run=false" >> "$GITHUB_OUTPUT"
-          fi
-
       - name: Checkout repository
-        if: steps.check.outputs.run == 'true'
         uses: actions/checkout@v4
 
       - name: Set up Python 3.11
-        if: steps.check.outputs.run == 'true'
         uses: actions/setup-python@v5
         with:
           python-version: "3.11"
@@ -82,7 +90,6 @@ jobs:
           cache-dependency-path: "flood_pipeline/requirements.txt"
 
       - name: Install geospatial system libraries & Python dependencies
-        if: steps.check.outputs.run == 'true'
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq gdal-bin libgdal-dev libspatialindex-dev
@@ -90,7 +97,6 @@ jobs:
           pip install -r flood_pipeline/requirements.txt
 
       - name: Run 30m Compound Flood Modeling Pipeline (${{ matrix.batch }})
-        if: steps.check.outputs.run == 'true'
         env:
           GEE_SERVICE_ACCOUNT_JSON: ${{ secrets.GEE_SERVICE_ACCOUNT_JSON }}
           EE_PROJECT: ${{ secrets.GEE_PROJECT_ID }}
@@ -99,14 +105,12 @@ jobs:
           python run_pipeline.py --mode live --basins "${{ matrix.basins }}"
 
       - name: Export lightweight JSON & simplified GeoJSON for Render
-        if: steps.check.outputs.run == 'true'
         working-directory: flood_pipeline
         run: |
           rm -rf ../backend/data/basins/*
           python export_for_render.py
 
       - name: Upload exported batch artifacts
-        if: steps.check.outputs.run == 'true'
         uses: actions/upload-artifact@v4
         with:
           name: basins-${{ matrix.batch }}
@@ -115,7 +119,7 @@ jobs:
 
   build-custom-basins:
     if: ${{ inputs.publish_run_id == '' && inputs.custom_basins != '' }}
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 90
 
     steps:
@@ -160,7 +164,7 @@ jobs:
   publish-basins:
     needs: [build-basin-batch, build-custom-basins]
     if: always()
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
 
     steps:
       - name: Checkout repository
