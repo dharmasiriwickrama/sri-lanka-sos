@@ -60,18 +60,30 @@ def fetch_gee_rasters(cfg: dict[str, Any], project_id: str | None = None) -> dic
     outputs: dict[str, Path] = {}
 
     def _export(image, filename: str, export_scale: int = scale) -> Path:
+        import time
+
         out_path = raw_dir / filename
         logger.info("Exporting %s (%dm, %s)...", filename, export_scale, crs)
-        geemap.ee_export_image(
-            image.clip(roi),
-            filename=str(out_path),
-            scale=export_scale,
-            region=roi,
-            crs=crs,
-            file_per_band=False,
-        )
-        outputs[filename] = out_path
-        return out_path
+        last_exc: Exception | None = None
+        for attempt in range(3):
+            try:
+                geemap.ee_export_image(
+                    image.clip(roi),
+                    filename=str(out_path),
+                    scale=export_scale,
+                    region=roi,
+                    crs=crs,
+                    file_per_band=False,
+                )
+                if out_path.exists() and out_path.stat().st_size > 0:
+                    outputs[filename] = out_path
+                    return out_path
+                raise RuntimeError(f"GEE export produced missing/empty file: {out_path}")
+            except Exception as exc:
+                last_exc = exc
+                logger.warning("GEE export %s failed (attempt %d/3): %s", filename, attempt + 1, exc)
+                time.sleep(5 * (attempt + 1))
+        raise RuntimeError(f"GEE export failed after 3 attempts for {filename}: {last_exc}")
 
     # 1. FABDEM v1.2 (30m Bare-Earth DTM: forest & buildings removed) gap-filled with Copernicus GLO-30
     dem_fallback_src = cfg["datasets"].get("dem_fallback_source", "COPERNICUS/DEM/GLO30_2024_1")
@@ -113,23 +125,36 @@ def fetch_gee_rasters(cfg: dict[str, Any], project_id: str | None = None) -> dic
     _export(ndvi, "s2_ndvi.tif")
     _export(ndwi, "s2_ndwi.tif")
 
-    # 4. NASA GPM IMERG V07 Extreme Precipitation (99th percentile half-hourly rate -> mm/24h equivalent)
-    imerg = (
-        ee.ImageCollection(cfg["datasets"]["rainfall_source"])
-        .filterBounds(roi)
-        .filterDate("2022-01-01", "2026-12-28")
-        .select("precipitation")
-    )
-    rain_p99 = imerg.reduce(ee.Reducer.percentile([99])).multiply(24.0).rename("rain_extreme_mm")
-    _export(rain_p99, "gpm_imerg_extreme_mm.tif", export_scale=max(scale, 300))
+    # 4. Extreme Daily Rainfall (CHIRPS Daily 5.5km 2018-2026 99th-percentile storm mm/day; GPM IMERG fallback)
+    # Note: CHIRPS Daily (~3,000 scenes, 5.5km) avoids GEE 5-min timeouts from reducing 87,000 half-hourly IMERG scenes
+    # while doubling spatial resolution over 11km GPM IMERG. `terrain_hydro.py` bilinearly aligns to the 30m DEM grid.
+    try:
+        chirps = (
+            ee.ImageCollection("UCSB-CHG/CHIRPS/DAILY")
+            .filterBounds(roi)
+            .filterDate("2018-01-01", "2026-12-28")
+            .select("precipitation")
+        )
+        rain_p99 = chirps.reduce(ee.Reducer.percentile([99])).rename("rain_extreme_mm").toFloat()
+        _export(rain_p99, "gpm_imerg_extreme_mm.tif", export_scale=2500)
+    except Exception as exc:
+        logger.warning("CHIRPS Daily P99 export failed (%s); falling back to GPM IMERG 2025-2026 at 5km.", exc)
+        imerg = (
+            ee.ImageCollection(cfg["datasets"]["rainfall_source"])
+            .filterBounds(roi)
+            .filterDate("2025-01-01", "2026-12-28")
+            .select("precipitation")
+        )
+        rain_p99 = imerg.reduce(ee.Reducer.percentile([99])).multiply(24.0).rename("rain_extreme_mm").toFloat()
+        _export(rain_p99, "gpm_imerg_extreme_mm.tif", export_scale=5000)
 
-    # 5. ISRIC SoilGrids 250m (0-15 cm clay, sand, silt in g/kg -> % by dividing by 10)
-    clay = ee.Image("projects/soilgrids-isric/clay_mean").select("clay_0-5cm_mean").divide(10.0)
-    sand = ee.Image("projects/soilgrids-isric/sand_mean").select("sand_0-5cm_mean").divide(10.0)
-    silt = ee.Image("projects/soilgrids-isric/silt_mean").select("silt_0-5cm_mean").divide(10.0)
-    _export(clay, "soil_clay_pct.tif")
-    _export(sand, "soil_sand_pct.tif")
-    _export(silt, "soil_silt_pct.tif")
+    # 5. ISRIC SoilGrids 250m (0-5 cm clay, sand, silt in g/kg -> %; export at native 250m & align in preprocessing)
+    clay = ee.Image("projects/soilgrids-isric/clay_mean").select("clay_0-5cm_mean").divide(10.0).toFloat()
+    sand = ee.Image("projects/soilgrids-isric/sand_mean").select("sand_0-5cm_mean").divide(10.0).toFloat()
+    silt = ee.Image("projects/soilgrids-isric/silt_mean").select("silt_0-5cm_mean").divide(10.0).toFloat()
+    _export(clay, "soil_clay_pct.tif", export_scale=250)
+    _export(sand, "soil_sand_pct.tif", export_scale=250)
+    _export(silt, "soil_silt_pct.tif", export_scale=250)
 
     # 6. WorldPop 100m Population Count (Sri Lanka) — scale by pixel-area ratio so 30m sums conserve population
     area_scale_factor = (float(scale) / 100.0) ** 2
