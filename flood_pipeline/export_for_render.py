@@ -13,14 +13,10 @@ from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
 
-import geopandas as gpd
-
 PIPELINE_ROOT = Path(__file__).resolve().parent
 REPO_ROOT = PIPELINE_ROOT.parent
 if str(PIPELINE_ROOT) not in sys.path:
     sys.path.insert(0, str(PIPELINE_ROOT))
-
-from config_loader import load_config
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
 logger = logging.getLogger("flood_pipeline.export_for_render")
@@ -32,6 +28,8 @@ def _simplify_and_copy_geojson(src_geojson: Path, dst_geojson: Path, tolerance_d
     """Simplify 30m HAND polygons (~25m tolerance) so GeoJSON stays compact (<150 KB) for Render/CDN."""
     if not src_geojson.exists():
         return False
+    import geopandas as gpd
+
     gdf = gpd.read_file(src_geojson)
     if gdf.empty:
         return False
@@ -43,6 +41,8 @@ def _simplify_and_copy_geojson(src_geojson: Path, dst_geojson: Path, tolerance_d
 
 
 def export_all_completed_basins() -> dict[str, Any]:
+    from config_loader import load_config
+
     cfg = load_config()
     RENDER_BASINS_DIR.mkdir(parents=True, exist_ok=True)
     exported: list[dict[str, Any]] = []

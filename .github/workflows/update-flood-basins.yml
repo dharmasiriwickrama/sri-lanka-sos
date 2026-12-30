@@ -11,12 +11,19 @@ on:
         required: true
         default: "all"
         type: string
+      publish_run_id:
+        description: "Optional: existing workflow run ID (e.g. 52685351710) to publish already-built artifacts without rebuilding"
+        required: false
+        default: ""
+        type: string
 
 permissions:
   contents: write
+  actions: read
 
 jobs:
   build-basin-batch:
+    if: ${{ inputs.publish_run_id == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 45
     strategy:
@@ -82,6 +89,7 @@ jobs:
         if: steps.check.outputs.run == 'true'
         working-directory: flood_pipeline
         run: |
+          rm -rf ../backend/data/basins/*
           python export_for_render.py
 
       - name: Upload exported batch artifacts
@@ -101,15 +109,57 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Download all parallel basin artifacts
+      - name: Download all parallel basin artifacts (current run)
+        if: ${{ inputs.publish_run_id == '' }}
         uses: actions/download-artifact@v4
         with:
           pattern: basins-*
-          path: backend/data/basins
-          merge-multiple: true
+          path: /tmp/downloaded_basins
+          merge-multiple: false
 
-      - name: Rebuild master Render basin index.json
+      - name: Download all parallel basin artifacts (from specified run ID)
+        if: ${{ inputs.publish_run_id != '' }}
+        uses: actions/download-artifact@v4
+        with:
+          pattern: basins-*
+          path: /tmp/downloaded_basins
+          merge-multiple: false
+          run-id: ${{ inputs.publish_run_id }}
+          github-token: ${{ github.token }}
+
+      - name: Merge newest exported basin folders & rebuild master index.json
         run: |
+          python3 - <<'PY'
+          import json, shutil
+          from pathlib import Path
+
+          dl_root = Path("/tmp/downloaded_basins")
+          target_root = Path("backend/data/basins")
+          target_root.mkdir(parents=True, exist_ok=True)
+
+          # Pick the newest exported_at_utc copy per basin across all downloaded batch artifacts
+          best_by_basin = {}
+          for summary_file in dl_root.rglob("basin_summary.json"):
+              try:
+                  data = json.loads(summary_file.read_text(encoding="utf-8"))
+              except Exception:
+                  continue
+              bkey = data.get("basin_key") or summary_file.parent.name
+              ts = str(data.get("exported_at_utc") or "")
+              has_cal = 1 if data.get("fluvial_calibration") else 0
+              rank = (has_cal, ts)
+              prev = best_by_basin.get(bkey)
+              if prev is None or rank > prev[0]:
+                  best_by_basin[bkey] = (rank, summary_file.parent)
+
+          for bkey, (rank, src_dir) in sorted(best_by_basin.items()):
+              dst_dir = target_root / bkey
+              if dst_dir.exists():
+                  shutil.rmtree(dst_dir)
+              shutil.copytree(src_dir, dst_dir)
+              print(f"Merged {bkey} (calibrated={rank[0]}, exported={rank[1]}) from {src_dir}")
+          print(f"Total basins merged: {len(best_by_basin)}")
+          PY
           python3 flood_pipeline/export_for_render.py --rebuild-index-only
 
       - name: Commit & push all updated nationwide basin models to main
