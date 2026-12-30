@@ -7,7 +7,7 @@ on:
   workflow_dispatch:
     inputs:
       batch_filter:
-        description: "Which batch to run ('all' for all 27 basins / 25 districts in parallel, or e.g. 'western', 'central', 'southern', 'north_western', 'ncp_uva', 'eastern', 'northern')"
+        description: "Which batch to run ('all' for all 37 reaches, 'corridors' for the 10 new continuous river-corridor reaches in 3 parallel runners, or a single batch name)"
         required: true
         default: "all"
         type: string
@@ -37,8 +37,14 @@ jobs:
         include:
           - batch: western
             basins: "horana_kaluganga,colombo_kelani,gampaha_attanagalu,kalutara_lower_kalu"
+          - batch: kalu_kelani_corridors
+            basins: "ellagawa_kiriella_kaluganga,bulathsinhala_kalawellawa_kuda_ganga,hanwella_avissawella_kelani,kitulgala_deraniyagala_kelani"
           - batch: central
             basins: "kandy_mahaweli,ratnapura_kaluganga,kegalle_kelani_maha,matale_amban_ganga"
+          - batch: mahaweli_corridors
+            basins: "nawalapitiya_gampola_mahaweli,mahiyanganaya_weragantota_mahaweli,somawathiya_mahaweli_lower"
+          - batch: south_west_corridors
+            basins: "akuressa_pitabeddara_nilwala,thawalama_nagoda_gin,giriulla_alawwa_maha_oya"
           - batch: southern
             basins: "galle_gin,matara_nilwala,hambantota_walawe,nuwara_eliya_upper_kelani"
           - batch: north_western
@@ -56,6 +62,8 @@ jobs:
         run: |
           FILTER="${{ github.event.inputs.batch_filter }}"
           if [ -z "$FILTER" ] || [ "$FILTER" = "all" ] || [ "$FILTER" = "${{ matrix.batch }}" ]; then
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          elif [ "$FILTER" = "corridors" ] && [[ "${{ matrix.batch }}" == *_corridors ]]; then
             echo "run=true" >> "$GITHUB_OUTPUT"
           else
             echo "run=false" >> "$GITHUB_OUTPUT"

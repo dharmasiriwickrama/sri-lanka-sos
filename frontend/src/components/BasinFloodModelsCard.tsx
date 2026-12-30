@@ -1,12 +1,14 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Building2, Layers, MapPin, Radio, ShieldCheck, Waves, X } from "lucide-react";
+import { Building2, GitBranch, Layers, MapPin, Radio, ShieldCheck, Waves, X } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { formatSriLankaDateTime } from "@/lib/time";
 
 type StageKey = "minor_flood_2m" | "major_flood_4m" | "critical_flood_6m";
 type ViewMode = "live" | StageKey;
+type ModalStageMode = "live_per_reach" | StageKey;
+type TabMode = "corridors" | "basins";
 
 const STAGE_LABELS: Record<StageKey, { short: string; badge: string; fill: string; stroke: string }> = {
   minor_flood_2m: { short: "Minor Flood", badge: "bg-sky-500/20 text-sky-300 border-sky-500/40", fill: "#38bdf8", stroke: "#0284c7" },
@@ -19,29 +21,87 @@ interface Props {
 }
 
 export default function BasinFloodModelsCard({ basinModels }: Props) {
+  const [activeTab, setActiveTab] = useState<TabMode>("corridors");
   const [viewMode, setViewMode] = useState<ViewMode>("live");
   const [basinSearch, setBasinSearch] = useState<string>("");
-  const [mapStage, setMapStage] = useState<StageKey>("major_flood_4m");
+  const [mapStage, setMapStage] = useState<ModalStageMode>("major_flood_4m");
   const [selectedBasin, setSelectedBasin] = useState<any | null>(null);
+  const [selectedCorridor, setSelectedCorridor] = useState<any | null>(null);
   const [geojsonLoading, setGeojsonLoading] = useState(false);
   const [geojsonError, setGeojsonError] = useState<string | null>(null);
+  const [liveCorridorNormalNotice, setLiveCorridorNormalNotice] = useState<string | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
 
   const basins: any[] = basinModels?.basins || [];
+  const corridors: any[] = basinModels?.river_corridors || [];
+
+  const isModalOpen = Boolean(selectedBasin || selectedCorridor);
 
   useEffect(() => {
-    if (!selectedBasin || !mapContainerRef.current) return;
+    if (!isModalOpen || !mapContainerRef.current) return;
     let cancelled = false;
     setGeojsonLoading(true);
     setGeojsonError(null);
+    setLiveCorridorNormalNotice(null);
 
     (async () => {
       try {
         const maplibregl = (await import("maplibre-gl")).default;
-        const gj = await apiGet(
-          `/api/v1/hydrology/basin-models/${encodeURIComponent(selectedBasin.basin_key)}/geojson?stage=${mapStage}`
-        );
+        let combinedGj: any = { type: "FeatureCollection", features: [] };
+        let bbox: [number, number, number, number] = [79.8, 6.0, 81.8, 9.8];
+
+        if (selectedCorridor) {
+          bbox = selectedCorridor.bbox_wgs84 || bbox;
+          const gaugesList: any[] = selectedCorridor.gauges || [];
+          const fetchTasks: Promise<any>[] = [];
+
+          for (const g of gaugesList) {
+            const targetStage: StageKey | null =
+              mapStage === "live_per_reach"
+                ? ((g.active_stage_key as StageKey) || null)
+                : mapStage;
+            if (!targetStage) continue;
+            fetchTasks.push(
+              apiGet(`/api/v1/hydrology/basin-models/${encodeURIComponent(g.reach_key)}/geojson?stage=${targetStage}`)
+                .then((gj) => ({ gj, g, stage: targetStage }))
+                .catch(() => null)
+            );
+          }
+
+          if (fetchTasks.length === 0 && mapStage === "live_per_reach") {
+            setLiveCorridorNormalNotice(
+              `All ${selectedCorridor.total_reaches} reaches along ${selectedCorridor.river_name} are currently Normal (below DMC Alert). Click Minor / Major / Critical Flood above to preview the continuous full-river inundation corridor.`
+            );
+          } else {
+            const results = await Promise.all(fetchTasks);
+            const allFeatures: any[] = [];
+            for (const res of results) {
+              if (!res?.gj?.features) continue;
+              for (const feat of res.gj.features) {
+                allFeatures.push({
+                  ...feat,
+                  properties: {
+                    ...(feat.properties || {}),
+                    reach_name: res.g.reach_name,
+                    live_gauge: res.g.gauge,
+                    live_status: res.g.live_status,
+                    reach_stage: STAGE_LABELS[res.stage as StageKey]?.short || res.stage,
+                  },
+                });
+              }
+            }
+            combinedGj = { type: "FeatureCollection", features: allFeatures };
+          }
+        } else if (selectedBasin) {
+          bbox = selectedBasin.bbox_wgs84 || bbox;
+          const stageToFetch: StageKey = mapStage === "live_per_reach" ? "minor_flood_2m" : mapStage;
+          const gj = await apiGet(
+            `/api/v1/hydrology/basin-models/${encodeURIComponent(selectedBasin.basin_key)}/geojson?stage=${stageToFetch}`
+          );
+          combinedGj = gj;
+        }
+
         if (cancelled || !mapContainerRef.current) return;
 
         if (mapRef.current) {
@@ -49,7 +109,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
           mapRef.current = null;
         }
 
-        const [west, south, east, north] = selectedBasin.bbox_wgs84 || [79.8, 6.0, 81.8, 9.8];
+        const [west, south, east, north] = bbox;
         const map = new maplibregl.Map({
           container: mapContainerRef.current,
           style: {
@@ -65,15 +125,15 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
             layers: [{ id: "osm-tiles", type: "raster", source: "osm" }],
           },
           center: [(west + east) / 2, (south + north) / 2],
-          zoom: 11,
+          zoom: selectedCorridor ? 10 : 11,
         });
         mapRef.current = map;
         map.addControl(new maplibregl.NavigationControl(), "top-right");
 
         map.on("load", () => {
           if (cancelled) return;
-          const styleCfg = STAGE_LABELS[mapStage];
-          map.addSource("hand-flood", { type: "geojson", data: gj });
+          const fallbackStyle = STAGE_LABELS[mapStage === "live_per_reach" ? "major_flood_4m" : mapStage];
+          map.addSource("hand-flood", { type: "geojson", data: combinedGj });
           map.addLayer({
             id: "hand-flood-fill",
             type: "fill",
@@ -88,7 +148,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                 "#2563eb",
                 "severe",
                 "#9333ea",
-                styleCfg.fill,
+                fallbackStyle.fill,
               ],
               "fill-opacity": [
                 "match",
@@ -115,24 +175,27 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                 "#dc2626",
                 "waist_chest",
                 "#1d4ed8",
-                styleCfg.stroke,
+                fallbackStyle.stroke,
               ],
-              "line-width": 1.3,
+              "line-width": 1.2,
             },
           });
 
-          // Interactive click popup showing human-relatable depth guidance & SAR/JRC confidence
           map.on("click", "hand-flood-fill", (e: any) => {
             const props = e.features?.[0]?.properties || {};
-            const rangeTxt = props.depth_range_m || STAGE_LABELS[mapStage].short;
+            const rangeTxt = props.depth_range_m || fallbackStyle.short;
             const guidance =
               props.safety_guidance || "Potential flood inundation zone. Follow official DMC (117) guidance.";
             const conf = props.confidence_tier || "30m Bare-Earth FABDEM HAND";
             const areaTxt = props.area_km2 != null ? `${Number(props.area_km2).toFixed(2)} km²` : "";
-            new maplibregl.Popup({ maxWidth: "280px" })
+            const reachHeader = props.reach_name
+              ? `<div style="font-size:11px;color:#0369a1;font-weight:600;margin-bottom:2px">${props.reach_name} (${props.live_gauge || "Local Gauge"}: ${props.live_status || "Normal"})</div>`
+              : "";
+            new maplibregl.Popup({ maxWidth: "300px" })
               .setLngLat(e.lngLat)
               .setHTML(
                 `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;line-height:1.4">
+                  ${reachHeader}
                   <div style="font-weight:700;margin-bottom:3px">Flood Depth: ${rangeTxt}</div>
                   <div style="margin-bottom:4px">${guidance}</div>
                   <div style="font-size:11px;color:#475569">Confidence: <b>${conf}</b>${areaTxt ? ` • Band area: ${areaTxt}` : ""}</div>
@@ -169,7 +232,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
         mapRef.current = null;
       }
     };
-  }, [selectedBasin, mapStage]);
+  }, [isModalOpen, selectedBasin, selectedCorridor, mapStage]);
 
   if (!basins.length) {
     return null;
@@ -185,8 +248,24 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
     const projKey = b.projected_24h_hand_scenario?.scenario as StageKey | undefined;
     const targetStage: StageKey =
       viewMode === "live" ? activeKey || projKey || "minor_flood_2m" : viewMode;
+    setSelectedCorridor(null);
     setMapStage(targetStage);
     setSelectedBasin(b);
+  };
+
+  const openCorridorMap = (c: any) => {
+    setSelectedBasin(null);
+    if (viewMode === "live") {
+      setMapStage(c.active_reaches_count > 0 ? "live_per_reach" : "major_flood_4m");
+    } else {
+      setMapStage(viewMode);
+    }
+    setSelectedCorridor(c);
+  };
+
+  const closeModal = () => {
+    setSelectedBasin(null);
+    setSelectedCorridor(null);
   };
 
   const activeFloodCount = basins.filter((b) => Boolean(b.active_hand_scenario)).length;
@@ -202,6 +281,24 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
       })
     : basins;
 
+  const filteredCorridors = basinSearch.trim()
+    ? corridors.filter((c) => {
+        const q = basinSearch.trim().toLowerCase();
+        return (
+          String(c.name || "").toLowerCase().includes(q) ||
+          String(c.route_summary || "").toLowerCase().includes(q) ||
+          String(c.river_name || "").toLowerCase().includes(q)
+        );
+      })
+    : corridors;
+
+  const statusBadgeClass = (status: string) =>
+    status.includes("Major") || status.includes("Critical")
+      ? "bg-rose-500/20 text-rose-300"
+      : status.includes("Minor") || status.includes("Alert")
+      ? "bg-amber-500/20 text-amber-300"
+      : "bg-emerald-500/15 text-emerald-300";
+
   return (
     <>
       <section className="lg:col-span-2 rounded-2xl border border-cyan-500/30 bg-slate-900/90 p-5 shadow-lg space-y-4">
@@ -212,9 +309,9 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
             </div>
             <div>
               <h2 className="text-sm font-semibold text-white flex flex-wrap items-center gap-2">
-                30m HAND + Sentinel-1 ML Compound Basin Flood Models (River + Urban Flash)
+                30m Bare-Earth FABDEM HAND + Sentinel-1 ML Flood Models (Full Rivers + All 25 Districts)
                 <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-300 border border-cyan-500/30">
-                  {basins.length} Basins
+                  {corridors.length} Full Rivers • {basins.length} Reaches
                 </span>
                 {activeFloodCount > 0 ? (
                   <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-rose-500/20 text-rose-200 border border-rose-500/40 animate-pulse">
@@ -227,7 +324,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                 )}
               </h2>
               <p className="text-[11px] text-slate-400">
-                DMC-Calibrated 30m HAND • SoilGrids + WorldCover SCS-CN • Sentinel-1 SAR ML • Live Irrigation &amp; Navy FloodMS Coupling
+                Bare-Earth FABDEM v1.2 • Flood Bunds • 10-Yr SAR/JRC Calibration • Ocean/Lagoon Mask • Continuous Gauge-Routed Corridors
               </p>
             </div>
           </div>
@@ -261,198 +358,315 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-2">
+        {/* View Tabs: Full River Corridors vs Individual District Reaches */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800">
+            <button
+              type="button"
+              onClick={() => setActiveTab("corridors")}
+              className={`px-3 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition ${
+                activeTab === "corridors"
+                  ? "bg-cyan-500/20 text-cyan-200 border border-cyan-500/40"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              <GitBranch className="w-3.5 h-3.5" />
+              Full River Corridors ({corridors.length})
+            </button>
+            <button
+              type="button"
+              onClick={() => setActiveTab("basins")}
+              className={`px-3 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition ${
+                activeTab === "basins"
+                  ? "bg-cyan-500/20 text-cyan-200 border border-cyan-500/40"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              <Layers className="w-3.5 h-3.5" />
+              All Districts &amp; Reaches ({basins.length})
+            </button>
+          </div>
+
           <input
             value={basinSearch}
             onChange={(e) => setBasinSearch(e.target.value)}
-            placeholder={`Search all ${basins.length} Sri Lanka districts / river basins (e.g. Colombo, Horana, Polonnaruwa, Ampara, Jaffna)...`}
-            className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400"
+            placeholder={
+              activeTab === "corridors"
+                ? "Filter river corridors (Kalu, Kelani, Mahaweli, Nilwala, Gin, Maha Oya...)"
+                : `Search all ${basins.length} reaches & 25 districts (e.g. Ellagawa, Hanwella, Nawalapitiya, Colombo)...`
+            }
+            className="flex-1 min-w-[220px] rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400"
           />
         </div>
 
-        <div className="overflow-x-auto max-h-96 overflow-y-auto">
-          <table className="w-full text-xs text-left">
-            <thead className="text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
-              <tr>
-                <th className="py-2 pr-3">Basin &amp; Live Gauge Stage</th>
-                <th className="py-2 pr-3">ML ROC-AUC</th>
-                <th className="py-2 pr-3">Inundated</th>
-                <th className="py-2 pr-3">Flooded Roads</th>
-                <th className="py-2 pr-3">Buildings &amp; Est. Damage</th>
-                <th className="py-2 pr-3">Critical Facilities</th>
-                <th className="py-2 text-right">30m Footprint</th>
-              </tr>
-            </thead>
-            <tbody className="divide-y divide-slate-800/70">
-              {filteredBasins.map((b) => {
-                const activeSc = b.active_hand_scenario || null;
-                const projSc = b.projected_24h_hand_scenario || null;
-                const activeStageKey = (activeSc?.scenario || projSc?.scenario || "minor_flood_2m") as StageKey;
-                const displayStageKey: StageKey = viewMode === "live" ? activeStageKey : viewMode;
-                const sc = viewMode === "live" ? activeSc : getScenarioByKey(b, viewMode);
-                const roc = b.ml_validation_metrics?.ensemble_roc_auc;
-                const facs: any[] = sc ? b.critical_facilities_by_scenario?.[displayStageKey] || [] : [];
-                const liveLvl = b.live_water_level_m;
-                const liveStatus = b.live_status || "Normal";
-                const trend = b.hydrograph_trend || "Steady";
-                const openGates = Number(b.navy_open_gates_in_district || 0);
-                const activeIncidents = Number(b.active_navy_incidents_in_basin || 0);
-
-                const statusBadge =
-                  liveStatus.includes("Major") || liveStatus.includes("Critical")
-                    ? "bg-rose-500/20 text-rose-300"
-                    : liveStatus.includes("Minor") || liveStatus.includes("Alert")
-                    ? "bg-amber-500/20 text-amber-300"
-                    : "bg-emerald-500/15 text-emerald-300";
-
-                const activeLabel = activeSc
-                  ? STAGE_LABELS[activeSc.scenario as StageKey]?.short || activeSc.scenario
-                  : null;
-                const projLabel = !activeSc && projSc
-                  ? STAGE_LABELS[projSc.scenario as StageKey]?.short || projSc.scenario
-                  : null;
-
-                return (
-                  <tr key={b.basin_key} className="hover:bg-slate-800/40">
-                    <td className="py-2 pr-3">
-                      <div className="font-semibold text-white flex flex-wrap items-center gap-1.5">
-                        <span>{b.name.replace(", Sri Lanka", "")}</span>
-                        {activeLabel && (
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 border border-rose-400/50 animate-pulse">
-                            ACTIVE: {activeLabel}
+        {activeTab === "corridors" && corridors.length > 0 ? (
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[420px] overflow-y-auto pr-1">
+            {filteredCorridors.map((c) => {
+              const stageKey: StageKey = viewMode === "live" ? "major_flood_4m" : viewMode;
+              const comb = c.combined_scenarios?.[stageKey];
+              const uniqueGauges = (c.gauges || []).filter((g: any) => !g.duplicate_gauge);
+              return (
+                <div
+                  key={c.corridor_key}
+                  className="rounded-xl border border-slate-800 bg-slate-950/70 p-3.5 flex flex-col justify-between gap-2.5 hover:border-cyan-500/40 transition"
+                >
+                  <div className="space-y-1.5">
+                    <div className="flex items-start justify-between gap-2">
+                      <div>
+                        <h3 className="text-xs font-bold text-white flex flex-wrap items-center gap-1.5">
+                          <Waves className="w-3.5 h-3.5 text-cyan-400 shrink-0" />
+                          <span>{c.river_name} — Full River Corridor</span>
+                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-cyan-300">
+                            {c.total_reaches} reaches
                           </span>
-                        )}
-                        {projLabel && (
-                          <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40">
-                            24h Watch: {projLabel}
-                          </span>
-                        )}
+                        </h3>
+                        <p className="text-[10px] text-slate-400 mt-0.5">{c.route_summary}</p>
                       </div>
-                      <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">
-                        <span>{b.live_gauge_matched || b.reference_gauge}</span>
-                        <span className={`px-1.5 py-0.2 rounded font-mono ${statusBadge}`}>
-                          {liveLvl != null ? `${liveLvl.toFixed(2)}m • ${liveStatus}` : liveStatus}
+                      <span className={`text-[10px] font-mono px-2 py-0.5 rounded shrink-0 ${statusBadgeClass(c.live_worst_status || "Normal")}`}>
+                        {c.active_reaches_count > 0 ? `${c.active_reaches_count} Active` : c.live_worst_status || "Normal"}
+                      </span>
+                    </div>
+
+                    {/* Per-gauge live pills along this continuous river */}
+                    <div className="flex flex-wrap gap-1 pt-0.5">
+                      {uniqueGauges.map((g: any) => (
+                        <span
+                          key={g.reach_key}
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded border border-slate-800 ${statusBadgeClass(g.live_status || "Normal")}`}
+                          title={g.routing_eta_summary || `${g.gauge}: ${g.live_status}`}
+                        >
+                          {g.gauge}: {g.water_level_m != null ? `${Number(g.water_level_m).toFixed(2)}m` : g.live_status}
                         </span>
-                        <span className="font-mono text-slate-300">({trend})</span>
-                        {openGates > 0 && (
-                          <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono">
-                            {openGates} spill gate{openGates > 1 ? "s" : ""} open
-                          </span>
-                        )}
-                        {activeIncidents > 0 && (
-                          <span className="px-1.5 py-0.2 rounded bg-rose-500/25 text-rose-200 font-mono">
-                            {activeIncidents} incident{activeIncidents > 1 ? "s" : ""}
-                          </span>
-                        )}
+                      ))}
+                    </div>
+
+                    {uniqueGauges.some((g: any) => g.routing_eta_summary) && (
+                      <div className="text-[10px] font-mono text-amber-300">
+                        ⚡ {uniqueGauges.find((g: any) => g.routing_eta_summary)?.routing_eta_summary}
                       </div>
-                      {b.routing_eta_summary && (
-                        <div className="text-[10px] font-mono text-amber-300 mt-0.5">
-                          ⚡ {b.routing_eta_summary}
-                        </div>
-                      )}
-                    </td>
-                    <td className="py-2 pr-3 font-mono">
-                      {roc != null ? (
-                        <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
-                          <ShieldCheck className="w-3.5 h-3.5" /> {(roc * 100).toFixed(1)}%
-                        </span>
-                      ) : (
-                        <span className="text-slate-400 text-[10px]">Physics HAND</span>
-                      )}
-                    </td>
-                    {viewMode === "live" && !sc ? (
-                      <td colSpan={4} className="py-2 pr-3 text-[11px] text-emerald-300/90 font-mono">
-                        Normal (Below DMC Alert — No active overbank flood; switch to Sim buttons to preview stages)
-                      </td>
-                    ) : (
-                      <>
-                        <td className="py-2 pr-3 font-mono text-sky-300 font-semibold">
-                          {sc ? `${Number(sc.inundated_area_km2).toFixed(1)} km²` : "—"}
-                        </td>
-                        <td className="py-2 pr-3 font-mono text-amber-300">
-                          {sc ? `${Number(sc.roads_inundated_km).toFixed(1)} km` : "—"}
-                        </td>
-                        <td className="py-2 pr-3">
-                          {sc ? (
-                            <div>
-                              <span className="font-mono text-white font-semibold">{sc.buildings_flooded}</span>{" "}
-                              <span className="text-slate-400">bldgs</span>
-                              <div className="text-[10px] font-mono text-rose-300">
-                                ${(Number(sc.estimated_damage_usd) / 1_000_000).toFixed(2)}M USD
-                              </div>
-                            </div>
-                          ) : (
-                            "—"
-                          )}
-                        </td>
-                        <td className="py-2 pr-3">
-                          <div className="inline-flex items-center gap-1 font-mono text-slate-200">
-                            <Building2 className="w-3.5 h-3.5 text-cyan-400" />
-                            <span>{facs.length}</span>
-                          </div>
-                          {facs.length > 0 && (
-                            <div
-                              className="text-[10px] text-slate-400 truncate max-w-[180px]"
-                              title={facs.map((f) => `${f.name} (${f.depth_m}m)`).join(", ")}
-                            >
-                              {facs
-                                .filter((f) => f.name && f.name !== "nan")
-                                .slice(0, 2)
-                                .map((f) => f.name)
-                                .join(", ") || `${facs.length} exposed`}
-                            </div>
-                          )}
-                        </td>
-                      </>
                     )}
-                    <td className="py-2 text-right">
-                      <button
-                        type="button"
-                        onClick={() => openBasinMap(b)}
-                        className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/35 text-[11px] font-medium transition"
-                      >
-                        <MapPin className="w-3 h-3" /> 30m Map
-                      </button>
-                    </td>
-                  </tr>
-                );
-              })}
-            </tbody>
-          </table>
-        </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
+                    <div className="flex flex-wrap gap-2.5 text-[10px] font-mono">
+                      <span className="text-slate-400">
+                        {viewMode === "live" ? "Major ref:" : `${STAGE_LABELS[stageKey].short}:`}
+                      </span>
+                      <span className="text-sky-300 font-semibold">{comb ? `${comb.inundated_area_km2} km²` : "—"}</span>
+                      <span className="text-amber-300">{comb ? `${comb.roads_inundated_km} km rds` : "—"}</span>
+                      <span className="text-white">{comb ? `${comb.buildings_flooded} bldgs` : "—"}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => openCorridorMap(c)}
+                      className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-500/40 text-[11px] font-semibold transition"
+                    >
+                      <MapPin className="w-3 h-3" /> Full River 30m Map
+                    </button>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="overflow-x-auto max-h-96 overflow-y-auto">
+            <table className="w-full text-xs text-left">
+              <thead className="text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
+                <tr>
+                  <th className="py-2 pr-3">Basin / Reach &amp; Live Gauge Stage</th>
+                  <th className="py-2 pr-3">ML ROC-AUC</th>
+                  <th className="py-2 pr-3">Inundated</th>
+                  <th className="py-2 pr-3">Flooded Roads</th>
+                  <th className="py-2 pr-3">Buildings &amp; Est. Damage</th>
+                  <th className="py-2 pr-3">Critical Facilities</th>
+                  <th className="py-2 text-right">30m Footprint</th>
+                </tr>
+              </thead>
+              <tbody className="divide-y divide-slate-800/70">
+                {filteredBasins.map((b) => {
+                  const activeSc = b.active_hand_scenario || null;
+                  const projSc = b.projected_24h_hand_scenario || null;
+                  const activeStageKey = (activeSc?.scenario || projSc?.scenario || "minor_flood_2m") as StageKey;
+                  const displayStageKey: StageKey = viewMode === "live" ? activeStageKey : viewMode;
+                  const sc = viewMode === "live" ? activeSc : getScenarioByKey(b, viewMode);
+                  const roc = b.ml_validation_metrics?.ensemble_roc_auc;
+                  const facs: any[] = sc ? b.critical_facilities_by_scenario?.[displayStageKey] || [] : [];
+                  const liveLvl = b.live_water_level_m;
+                  const liveStatus = b.live_status || "Normal";
+                  const trend = b.hydrograph_trend || "Steady";
+                  const openGates = Number(b.navy_open_gates_in_district || 0);
+                  const activeIncidents = Number(b.active_navy_incidents_in_basin || 0);
+
+                  const activeLabel = activeSc
+                    ? STAGE_LABELS[activeSc.scenario as StageKey]?.short || activeSc.scenario
+                    : null;
+                  const projLabel = !activeSc && projSc
+                    ? STAGE_LABELS[projSc.scenario as StageKey]?.short || projSc.scenario
+                    : null;
+
+                  return (
+                    <tr key={b.basin_key} className="hover:bg-slate-800/40">
+                      <td className="py-2 pr-3">
+                        <div className="font-semibold text-white flex flex-wrap items-center gap-1.5">
+                          <span>{b.name.replace(", Sri Lanka", "")}</span>
+                          {activeLabel && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-rose-500/25 text-rose-200 border border-rose-400/50 animate-pulse">
+                              ACTIVE: {activeLabel}
+                            </span>
+                          )}
+                          {projLabel && (
+                            <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-400/40">
+                              24h Watch: {projLabel}
+                            </span>
+                          )}
+                        </div>
+                        <div className="text-[10px] text-slate-400 flex flex-wrap items-center gap-1.5 mt-0.5">
+                          <span>{b.live_gauge_matched || b.reference_gauge}</span>
+                          <span className={`px-1.5 py-0.2 rounded font-mono ${statusBadgeClass(liveStatus)}`}>
+                            {liveLvl != null ? `${liveLvl.toFixed(2)}m • ${liveStatus}` : liveStatus}
+                          </span>
+                          <span className="font-mono text-slate-300">({trend})</span>
+                          {openGates > 0 && (
+                            <span className="px-1.5 py-0.2 rounded bg-amber-500/20 text-amber-300 font-mono">
+                              {openGates} spill gate{openGates > 1 ? "s" : ""} open
+                            </span>
+                          )}
+                          {activeIncidents > 0 && (
+                            <span className="px-1.5 py-0.2 rounded bg-rose-500/25 text-rose-200 font-mono">
+                              {activeIncidents} incident{activeIncidents > 1 ? "s" : ""}
+                            </span>
+                          )}
+                        </div>
+                        {b.routing_eta_summary && (
+                          <div className="text-[10px] font-mono text-amber-300 mt-0.5">
+                            ⚡ {b.routing_eta_summary}
+                          </div>
+                        )}
+                      </td>
+                      <td className="py-2 pr-3 font-mono">
+                        {roc != null ? (
+                          <span className="inline-flex items-center gap-1 text-emerald-300 font-semibold">
+                            <ShieldCheck className="w-3.5 h-3.5" /> {(roc * 100).toFixed(1)}%
+                          </span>
+                        ) : (
+                          <span className="text-slate-400 text-[10px]">Physics HAND</span>
+                        )}
+                      </td>
+                      {viewMode === "live" && !sc ? (
+                        <td colSpan={4} className="py-2 pr-3 text-[11px] text-emerald-300/90 font-mono">
+                          Normal (Below DMC Alert — No active overbank flood; switch to Sim buttons to preview stages)
+                        </td>
+                      ) : (
+                        <>
+                          <td className="py-2 pr-3 font-mono text-sky-300 font-semibold">
+                            {sc ? `${Number(sc.inundated_area_km2).toFixed(1)} km²` : "—"}
+                          </td>
+                          <td className="py-2 pr-3 font-mono text-amber-300">
+                            {sc ? `${Number(sc.roads_inundated_km).toFixed(1)} km` : "—"}
+                          </td>
+                          <td className="py-2 pr-3">
+                            {sc ? (
+                              <div>
+                                <span className="font-mono text-white font-semibold">{sc.buildings_flooded}</span>{" "}
+                                <span className="text-slate-400">bldgs</span>
+                                <div className="text-[10px] font-mono text-rose-300">
+                                  ${(Number(sc.estimated_damage_usd) / 1_000_000).toFixed(2)}M USD
+                                </div>
+                              </div>
+                            ) : (
+                              "—"
+                            )}
+                          </td>
+                          <td className="py-2 pr-3">
+                            <div className="inline-flex items-center gap-1 font-mono text-slate-200">
+                              <Building2 className="w-3.5 h-3.5 text-cyan-400" />
+                              <span>{facs.length}</span>
+                            </div>
+                            {facs.length > 0 && (
+                              <div
+                                className="text-[10px] text-slate-400 truncate max-w-[180px]"
+                                title={facs.map((f) => `${f.name} (${f.depth_m}m)`).join(", ")}
+                              >
+                                {facs
+                                  .filter((f) => f.name && f.name !== "nan")
+                                  .slice(0, 2)
+                                  .map((f) => f.name)
+                                  .join(", ") || `${facs.length} exposed`}
+                              </div>
+                            )}
+                          </td>
+                        </>
+                      )}
+                      <td className="py-2 text-right">
+                        <button
+                          type="button"
+                          onClick={() => openBasinMap(b)}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-cyan-500/15 hover:bg-cyan-500/25 text-cyan-200 border border-cyan-500/35 text-[11px] font-medium transition"
+                        >
+                          <MapPin className="w-3 h-3" /> 30m Map
+                        </button>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        )}
 
         <p className="text-[10px] font-mono text-slate-400 border-t border-slate-800/80 pt-2 flex flex-wrap justify-between gap-2">
           <span>
-            Models updated via GitHub Actions:{" "}
+            Models updated:{" "}
             <span className="text-slate-200">{formatSriLankaDateTime(basinModels?.updated_at_utc)}</span>
           </span>
-          <span>Live Now tracks active DMC flood stage • Sim buttons preview Minor / Major / Critical footprints</span>
+          <span>Full River Corridors stitch gauge-specific reaches seamlessly • Cloudflare CDN cached (zero Render overload)</span>
         </p>
       </section>
 
-      {selectedBasin && (
+      {isModalOpen && (
         <div
           className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
-          onClick={() => setSelectedBasin(null)}
+          onClick={closeModal}
         >
           <div
-            className="w-full max-w-4xl rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[90vh]"
+            className="w-full max-w-5xl rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-800 bg-slate-950/70">
               <div>
                 <h3 className="text-sm font-bold text-white flex items-center gap-2">
                   <Waves className="w-4 h-4 text-cyan-400" />
-                  {selectedBasin.name} — 30m HAND ({STAGE_LABELS[mapStage].short})
+                  {selectedCorridor
+                    ? `${selectedCorridor.name} — ${mapStage === "live_per_reach" ? "Live Per-Reach Stage" : STAGE_LABELS[mapStage].short}`
+                    : `${selectedBasin.name} — 30m HAND (${STAGE_LABELS[mapStage === "live_per_reach" ? "minor_flood_2m" : mapStage].short})`}
                 </h3>
-                <p className="text-[11px] text-slate-400">
-                  Gauge: {selectedBasin.live_gauge_matched || selectedBasin.reference_gauge} • Live Level:{" "}
-                  {selectedBasin.live_water_level_m != null
-                    ? `${selectedBasin.live_water_level_m.toFixed(2)} m (${selectedBasin.live_status} • ${selectedBasin.hydrograph_trend || "Steady"})`
-                    : "Normal"}
-                </p>
+                {selectedCorridor ? (
+                  <p className="text-[11px] text-slate-400">
+                    {selectedCorridor.total_reaches} continuous 30m FABDEM reaches • {selectedCorridor.route_summary}
+                  </p>
+                ) : (
+                  <p className="text-[11px] text-slate-400">
+                    Gauge: {selectedBasin.live_gauge_matched || selectedBasin.reference_gauge} • Live Level:{" "}
+                    {selectedBasin.live_water_level_m != null
+                      ? `${selectedBasin.live_water_level_m.toFixed(2)} m (${selectedBasin.live_status} • ${selectedBasin.hydrograph_trend || "Steady"})`
+                      : "Normal"}
+                  </p>
+                )}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center gap-1.5">
+                {selectedCorridor && (
+                  <button
+                    type="button"
+                    onClick={() => setMapStage("live_per_reach")}
+                    className={`px-2 py-1 rounded text-[11px] font-semibold border inline-flex items-center gap-1 ${
+                      mapStage === "live_per_reach"
+                        ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/50"
+                        : "bg-slate-900 text-slate-400 border-slate-700"
+                    }`}
+                  >
+                    <Radio className="w-3 h-3" /> Live Per-Reach
+                  </button>
+                )}
                 {(Object.keys(STAGE_LABELS) as StageKey[]).map((sk) => (
                   <button
                     key={sk}
@@ -467,7 +681,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                 ))}
                 <button
                   type="button"
-                  onClick={() => setSelectedBasin(null)}
+                  onClick={closeModal}
                   className="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300"
                   aria-label="Close map"
                 >
@@ -476,11 +690,18 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
               </div>
             </div>
 
-            <div className="relative w-full h-[420px] sm:h-[480px] bg-slate-950">
+            <div className="relative w-full h-[430px] sm:h-[500px] bg-slate-950">
               <div ref={mapContainerRef} className="w-full h-full" />
               {geojsonLoading && (
                 <div className="absolute inset-0 bg-slate-950/60 flex items-center justify-center text-xs text-cyan-200 font-mono">
-                  Loading 30m HAND flood polygon...
+                  {selectedCorridor
+                    ? `Stitching ${selectedCorridor.total_reaches} continuous 30m reaches along ${selectedCorridor.river_name}...`
+                    : "Loading 30m HAND flood polygon..."}
+                </div>
+              )}
+              {liveCorridorNormalNotice && !geojsonLoading && (
+                <div className="absolute top-3 left-3 right-14 rounded-lg bg-slate-900/95 border border-emerald-500/40 px-3 py-2 text-xs text-emerald-200 shadow-lg">
+                  {liveCorridorNormalNotice}
                 </div>
               )}
               {geojsonError && (
@@ -506,45 +727,70 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                 </span>
               </div>
               <span className="font-mono text-[10px] text-rose-300">
-                Emergency DMC Hotline: <b>117</b> • Click shaded zone for confidence &amp; guidance
+                Emergency DMC Hotline: <b>117</b> • Click shaded zone for reach, confidence &amp; guidance
               </span>
             </div>
 
-            {(() => {
-              const sc = getScenarioByKey(selectedBasin, mapStage);
-              const facs: any[] = (selectedBasin.critical_facilities_by_scenario?.[mapStage] || []).filter(
-                (f: any) => f.name && f.name !== "nan"
-              );
-              const cal = selectedBasin.fluvial_calibration || {};
-              return (
-                <div className="px-4 py-3 border-t border-slate-800 bg-slate-950/60 text-xs flex flex-wrap items-center justify-between gap-3">
-                  <div className="flex flex-wrap gap-4 font-mono">
-                    <span className="text-sky-300">Area: {sc ? `${Number(sc.inundated_area_km2).toFixed(1)} km²` : "—"}</span>
-                    <span className="text-amber-300">Roads: {sc ? `${Number(sc.roads_inundated_km).toFixed(1)} km` : "—"}</span>
-                    <span className="text-white">Buildings: {sc?.buildings_flooded ?? "—"}</span>
-                    <span className="text-rose-300">
-                      Est. Damage: {sc ? `$${(Number(sc.estimated_damage_usd) / 1_000_000).toFixed(2)}M USD` : "—"}
-                    </span>
-                    {cal.hand_vs_sar_jrc_csi != null && (
-                      <span className="text-emerald-300">
-                        SAR/JRC CSI: {(Number(cal.hand_vs_sar_jrc_csi) * 100).toFixed(1)}% (att {cal.calibrated_attenuation_m_per_km}m/km)
+            {selectedCorridor ? (
+              (() => {
+                const refSk: StageKey = mapStage === "live_per_reach" ? "major_flood_4m" : mapStage;
+                const comb = selectedCorridor.combined_scenarios?.[refSk];
+                return (
+                  <div className="px-4 py-3 border-t border-slate-800 bg-slate-950/60 text-xs flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-4 font-mono">
+                      <span className="text-sky-300">
+                        Corridor Area ({STAGE_LABELS[refSk].short}): {comb ? `${comb.inundated_area_km2} km²` : "—"}
                       </span>
-                    )}
-                  </div>
-                  {facs.length > 0 && (
-                    <div className="text-[11px] text-slate-300">
-                      At-risk facilities:{" "}
+                      <span className="text-amber-300">Roads: {comb ? `${comb.roads_inundated_km} km` : "—"}</span>
+                      <span className="text-white">Buildings: {comb?.buildings_flooded ?? "—"}</span>
+                      <span className="text-rose-300">
+                        Est. Damage: {comb ? `$${(Number(comb.estimated_damage_usd) / 1_000_000).toFixed(2)}M USD` : "—"}
+                      </span>
                       <span className="text-cyan-300">
-                        {facs
-                          .slice(0, 4)
-                          .map((f: any) => `${f.name} (${f.depth_m}m)`)
-                          .join(" • ")}
+                        Critical Facilities: {comb?.critical_facilities_count ?? "—"}
                       </span>
                     </div>
-                  )}
-                </div>
-              );
-            })()}
+                  </div>
+                );
+              })()
+            ) : (
+              (() => {
+                const stKey: StageKey = mapStage === "live_per_reach" ? "minor_flood_2m" : mapStage;
+                const sc = getScenarioByKey(selectedBasin, stKey);
+                const facs: any[] = (selectedBasin.critical_facilities_by_scenario?.[stKey] || []).filter(
+                  (f: any) => f.name && f.name !== "nan"
+                );
+                const cal = selectedBasin.fluvial_calibration || {};
+                return (
+                  <div className="px-4 py-3 border-t border-slate-800 bg-slate-950/60 text-xs flex flex-wrap items-center justify-between gap-3">
+                    <div className="flex flex-wrap gap-4 font-mono">
+                      <span className="text-sky-300">Area: {sc ? `${Number(sc.inundated_area_km2).toFixed(1)} km²` : "—"}</span>
+                      <span className="text-amber-300">Roads: {sc ? `${Number(sc.roads_inundated_km).toFixed(1)} km` : "—"}</span>
+                      <span className="text-white">Buildings: {sc?.buildings_flooded ?? "—"}</span>
+                      <span className="text-rose-300">
+                        Est. Damage: {sc ? `$${(Number(sc.estimated_damage_usd) / 1_000_000).toFixed(2)}M USD` : "—"}
+                      </span>
+                      {cal.hand_vs_sar_jrc_csi != null && (
+                        <span className="text-emerald-300">
+                          SAR/JRC CSI: {(Number(cal.hand_vs_sar_jrc_csi) * 100).toFixed(1)}% (att {cal.calibrated_attenuation_m_per_km}m/km)
+                        </span>
+                      )}
+                    </div>
+                    {facs.length > 0 && (
+                      <div className="text-[11px] text-slate-300">
+                        At-risk facilities:{" "}
+                        <span className="text-cyan-300">
+                          {facs
+                            .slice(0, 4)
+                            .map((f: any) => `${f.name} (${f.depth_m}m)`)
+                            .join(" • ")}
+                        </span>
+                      </div>
+                    )}
+                  </div>
+                );
+              })()
+            )}
           </div>
         </div>
       )}

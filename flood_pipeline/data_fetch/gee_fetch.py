@@ -63,6 +63,10 @@ def fetch_gee_rasters(cfg: dict[str, Any], project_id: str | None = None) -> dic
         import time
 
         out_path = raw_dir / filename
+        if out_path.exists() and out_path.stat().st_size > 1000:
+            logger.info("Reusing cached %s (%d bytes).", filename, out_path.stat().st_size)
+            outputs[filename] = out_path
+            return out_path
         logger.info("Exporting %s (%dm, %s)...", filename, export_scale, crs)
         last_exc: Exception | None = None
         for attempt in range(3):

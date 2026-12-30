@@ -5,6 +5,7 @@ from pathlib import Path
 import json
 from typing import Any
 from fastapi import APIRouter, HTTPException, Query
+from fastapi.responses import JSONResponse
 
 from app.db_duckdb import query_dicts
 from app.services.flood_footprints import compute_realistic_flood_footprints
@@ -156,6 +157,167 @@ def refresh_hydrology() -> dict[str, Any]:
 
 _BASINS_DATA_DIR = Path(__file__).resolve().parents[2] / "data" / "basins"
 
+# Continuous Full-River Corridor definitions stitching gauge-specific 30m HAND reaches end-to-end
+_RIVER_CORRIDORS: list[dict[str, Any]] = [
+    {
+        "corridor_key": "kalu_ganga",
+        "river_name": "Kalu Ganga",
+        "name": "Kalu Ganga — Full River Corridor (Kalutara Mouth → Ratnapura & Kuda Ganga)",
+        "route_summary": "Kalutara / Putupaula → Horana → Bulathsinhala / Millakanda / Magura → Ellagawa / Kiriella → Ratnapura",
+        "reach_keys": [
+            "kalutara_lower_kalu",
+            "horana_kaluganga",
+            "bulathsinhala_kalawellawa_kuda_ganga",
+            "ellagawa_kiriella_kaluganga",
+            "ratnapura_kaluganga",
+        ],
+    },
+    {
+        "corridor_key": "kelani_ganga",
+        "river_name": "Kelani Ganga",
+        "name": "Kelani Ganga — Full River Corridor (Colombo Mouth → Norwood)",
+        "route_summary": "Colombo / Nagalagam St → Kaduwela / Hanwella / Glencourse → Deraniyagala / Kitulgala → Holombuwa → Norwood",
+        "reach_keys": [
+            "colombo_kelani",
+            "hanwella_avissawella_kelani",
+            "kitulgala_deraniyagala_kelani",
+            "kegalle_kelani_maha",
+            "nuwara_eliya_upper_kelani",
+        ],
+    },
+    {
+        "corridor_key": "mahaweli_ganga",
+        "river_name": "Mahaweli Ganga",
+        "name": "Mahaweli Ganga — Full River Corridor (Nawalapitiya → Trincomalee Delta)",
+        "route_summary": "Nawalapitiya / Gampola → Peradeniya / Kandy → Badulla / Thaldena → Mahiyanganaya / Weraganthota → Manampitiya → Somawathiya → Trincomalee",
+        "reach_keys": [
+            "nawalapitiya_gampola_mahaweli",
+            "kandy_mahaweli",
+            "badulla_uma_badulu",
+            "mahiyanganaya_weragantota_mahaweli",
+            "polonnaruwa_mahaweli",
+            "somawathiya_mahaweli_lower",
+            "trincomalee_yan_mahaweli",
+        ],
+    },
+    {
+        "corridor_key": "nilwala_ganga",
+        "river_name": "Nilwala Ganga",
+        "name": "Nilwala Ganga — Full River Corridor (Matara Mouth → Akuressa & Urawa)",
+        "route_summary": "Matara / Thalgahagoda → Panadugama → Akuressa / Pitabeddara → Urawa",
+        "reach_keys": ["matara_nilwala", "akuressa_pitabeddara_nilwala"],
+    },
+    {
+        "corridor_key": "gin_ganga",
+        "river_name": "Gin Ganga",
+        "name": "Gin Ganga — Full River Corridor (Galle / Baddegama → Thawalama)",
+        "route_summary": "Galle / Wakwella / Baddegama → Nagoda / Hiniduma → Thawalama",
+        "reach_keys": ["galle_gin", "thawalama_nagoda_gin"],
+    },
+    {
+        "corridor_key": "maha_oya",
+        "river_name": "Maha Oya",
+        "name": "Maha Oya — Full River Corridor (Negombo Mouth → Giriulla & Alawwa)",
+        "route_summary": "Negombo / Kochchikade / Badalgama → Pannala → Giriulla / Alawwa",
+        "reach_keys": ["negombo_maha_oya", "giriulla_alawwa_maha_oya"],
+    },
+    {
+        "corridor_key": "deduru_oya",
+        "river_name": "Deduru Oya",
+        "name": "Deduru Oya — River Corridor (Chilaw / Puttalam → Kurunegala)",
+        "route_summary": "Chilaw / Puttalam Coast → Moragaswewa / Kurunegala",
+        "reach_keys": ["puttalam_chilaw_deduru", "kurunegala_deduru_oya"],
+    },
+    {
+        "corridor_key": "malwathu_oya",
+        "river_name": "Malwathu Oya",
+        "name": "Malwathu Oya / Aruvi Aru — River Corridor (Mannar → Anuradhapura → Vavuniya)",
+        "route_summary": "Mannar / Aruvi Aru → Thanthirimale / Anuradhapura → Vavuniya",
+        "reach_keys": ["mannar_aruvi_aru", "anuradhapura_malwathu_oya", "vavuniya_malwathu_upper"],
+    },
+]
+
+_STAGE_SEVERITY_RANK = {"Normal": 0, "Alert": 1, "Minor Flood": 2, "Major Flood": 3, "Critical Flood": 4}
+
+
+def _build_river_corridors(basins_out: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Aggregate gauge-specific reaches into continuous Full River Corridors (zero extra RAM on Render)."""
+    by_key = {b["basin_key"]: b for b in basins_out}
+    corridors: list[dict[str, Any]] = []
+    for spec in _RIVER_CORRIDORS:
+        reaches = [by_key[k] for k in spec["reach_keys"] if k in by_key]
+        if not reaches:
+            continue
+        west = min(r["bbox_wgs84"][0] for r in reaches)
+        south = min(r["bbox_wgs84"][1] for r in reaches)
+        east = max(r["bbox_wgs84"][2] for r in reaches)
+        north = max(r["bbox_wgs84"][3] for r in reaches)
+
+        worst_status = max(
+            (str(r.get("live_status") or "Normal") for r in reaches),
+            key=lambda s: _STAGE_SEVERITY_RANK.get(s, 0),
+        )
+        active_reaches = [r for r in reaches if r.get("active_hand_scenario")]
+        gauges = []
+        seen_gauges: set[str] = set()
+        for r in reaches:
+            gname = str(r.get("live_gauge_matched") or r.get("reference_gauge") or "")
+            gauges.append(
+                {
+                    "reach_key": r["basin_key"],
+                    "reach_name": r["name"].replace(", Sri Lanka", ""),
+                    "gauge": gname,
+                    "water_level_m": r.get("live_water_level_m"),
+                    "live_status": r.get("live_status", "Normal"),
+                    "hydrograph_trend": r.get("hydrograph_trend", "Steady"),
+                    "active_stage_key": (r.get("active_hand_scenario") or {}).get("scenario"),
+                    "routing_eta_summary": r.get("routing_eta_summary", ""),
+                    "duplicate_gauge": gname in seen_gauges,
+                }
+            )
+            seen_gauges.add(gname)
+
+        combined_scenarios: dict[str, dict[str, Any]] = {}
+        for sk in ("minor_flood_2m", "major_flood_4m", "critical_flood_6m"):
+            tot_area = 0.0
+            tot_roads = 0.0
+            tot_bldgs = 0
+            tot_dmg = 0.0
+            tot_facs = 0
+            for r in reaches:
+                sc = next((s for s in (r.get("all_scenarios") or []) if s.get("scenario") == sk), None)
+                if sc:
+                    tot_area += float(sc.get("inundated_area_km2") or 0.0)
+                    tot_roads += float(sc.get("roads_inundated_km") or 0.0)
+                    tot_bldgs += int(sc.get("buildings_flooded") or 0)
+                    tot_dmg += float(sc.get("estimated_damage_usd") or 0.0)
+                tot_facs += len(r.get("critical_facilities_by_scenario", {}).get(sk, []))
+            combined_scenarios[sk] = {
+                "scenario": sk,
+                "inundated_area_km2": round(tot_area, 2),
+                "roads_inundated_km": round(tot_roads, 2),
+                "buildings_flooded": tot_bldgs,
+                "estimated_damage_usd": round(tot_dmg, 0),
+                "critical_facilities_count": tot_facs,
+            }
+
+        corridors.append(
+            {
+                "corridor_key": spec["corridor_key"],
+                "river_name": spec["river_name"],
+                "name": spec["name"],
+                "route_summary": spec["route_summary"],
+                "reach_keys": [r["basin_key"] for r in reaches],
+                "total_reaches": len(reaches),
+                "active_reaches_count": len(active_reaches),
+                "live_worst_status": worst_status,
+                "bbox_wgs84": [round(west, 4), round(south, 4), round(east, 4), round(north, 4)],
+                "gauges": gauges,
+                "combined_scenarios": combined_scenarios,
+            }
+        )
+    return corridors
+
 
 def _match_live_gauge(gauge_label: str, live_gauges: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Fuzzy-match a basin's reference gauge name against live Irrigation Dept / Navy gauges."""
@@ -275,10 +437,17 @@ def live_30m_basin_models() -> dict[str, Any]:
             }
         )
 
+    corridors_out = _build_river_corridors(basins_out)
+
     return {
         "count": len(basins_out),
+        "corridors_count": len(corridors_out),
         "updated_at_utc": index_data.get("updated_at_utc"),
-        "methodology": "30m Copernicus GLO-30 HAND + ISRIC SoilGrids/ESA WorldCover SCS-CN + Sentinel-1 SAR Spatial-CV ML",
+        "methodology": (
+            "30m Bare-Earth FABDEM v1.2 HAND + Engineered Flood Bunds + Leopold-Maddock Scaling + "
+            "10-Yr Sentinel-1/JRC CSI Calibration + Ocean/Lagoon Mask + Live Gauge Wave Routing"
+        ),
+        "river_corridors": corridors_out,
         "basins": basins_out,
     }
 
@@ -287,14 +456,18 @@ def live_30m_basin_models() -> dict[str, Any]:
 def basin_model_stage_geojson(
     basin_key: str,
     stage: str = Query(default="major_flood_4m", pattern="^(minor_flood_2m|major_flood_4m|critical_flood_6m)$"),
-) -> dict[str, Any]:
-    """Return simplified WGS84 30m HAND flood inundation polygon for a basin and river stage."""
+) -> JSONResponse:
+    """Return simplified WGS84 30m HAND flood inundation polygon for a basin and river stage (CDN-cached 24h)."""
     safe_key = "".join(c for c in basin_key if c.isalnum() or c in ("_", "-"))
     gj_path = _BASINS_DATA_DIR / safe_key / f"fluvial_extent_{stage}.geojson"
     if not gj_path.exists():
         raise HTTPException(status_code=404, detail=f"GeoJSON not found for basin '{safe_key}' stage '{stage}'")
     with open(gj_path, "r", encoding="utf-8") as fh:
-        return json.load(fh)
+        payload = json.load(fh)
+    return JSONResponse(
+        content=payload,
+        headers={"Cache-Control": "public, max-age=3600, s-maxage=86400"},
+    )
 
 
 @router.get("/navy-floodms")
