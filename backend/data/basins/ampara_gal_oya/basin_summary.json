@@ -1,0 +1,163 @@
+{
+  "basin_key": "ampara_gal_oya",
+  "name": "Ampara / Kalmunai (Gal Oya & Heda Oya Basin), Sri Lanka",
+  "bbox_wgs84": [
+    81.65,
+    7.22,
+    81.82,
+    7.38
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Ampara / Siyambalanduwa (Gal & Heda Oya)",
+    "baseflow_m": 1.2,
+    "dmc_alert_m": 4.5,
+    "dmc_minor_m": 6.0,
+    "dmc_major_m": 7.0,
+    "scenarios_m": {
+      "minor_flood_2m": 1.5,
+      "major_flood_4m": 2.5,
+      "critical_flood_6m": 3.6
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 114,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.3109,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Ampara / Kalmunai (Gal Oya & Heda Oya Basin), Sri Lanka",
+    "river_gauge": "Ampara / Siyambalanduwa (Gal & Heda Oya)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 229.0302,
+        "population_exposed": 147451
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 81.6093,
+        "population_exposed": 3620
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 23.3928,
+        "population_exposed": 1345
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.0009,
+        "population_exposed": 0
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.5,
+        "inundated_area_km2": 43.1919,
+        "population_exposed": 3990,
+        "buildings_flooded": 80,
+        "estimated_damage_usd": 909763.94,
+        "estimated_damage_lkr": 272929181.0,
+        "roads_inundated_km": 77.753,
+        "critical_facilities_exposed": 0
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 2.5,
+        "inundated_area_km2": 69.1623,
+        "population_exposed": 5902,
+        "buildings_flooded": 140,
+        "estimated_damage_usd": 2323056.75,
+        "estimated_damage_lkr": 696917025.0,
+        "roads_inundated_km": 132.02,
+        "critical_facilities_exposed": 1
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 3.6,
+        "inundated_area_km2": 89.2368,
+        "population_exposed": 8093,
+        "buildings_flooded": 227,
+        "estimated_damage_usd": 4306769.0,
+        "estimated_damage_lkr": 1292030700.0,
+        "roads_inundated_km": 184.4,
+        "critical_facilities_exposed": 4
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [],
+      "major_flood_4m": [
+        {
+          "name": "Korakkar Vidyalam",
+          "amenity": "school",
+          "depth_m": 0.3
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Maha Vidyalam (National School)",
+          "amenity": "school",
+          "depth_m": 0.32
+        },
+        {
+          "name": "Korakkar Vidyalam",
+          "amenity": "school",
+          "depth_m": 1.4
+        },
+        {
+          "name": "Veeramunai RKM Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.56
+        },
+        {
+          "name": "AL- Ameer Vidiyalayam Sammanthurai",
+          "amenity": "school",
+          "depth_m": 0.38
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.1619,
+    "calibrated_threshold": 0.575,
+    "random_forest_roc_auc": 0.8573,
+    "gradient_boosting_roc_auc": 0.8553,
+    "ensemble_roc_auc": 0.8589,
+    "ensemble_pr_auc": 0.535,
+    "ensemble_f1_score": 0.5401,
+    "ensemble_precision": 0.4376,
+    "ensemble_recall": 0.7054,
+    "feature_importances": {
+      "slope_deg": 0.217,
+      "worldcover_lulc": 0.1283,
+      "scs_cn": 0.1251,
+      "hand_m": 0.1188,
+      "dem_conditioned": 0.0877,
+      "s2_ndwi": 0.0804,
+      "s2_ndvi": 0.0747,
+      "twi": 0.0543,
+      "drainage_density": 0.0276,
+      "gpm_imerg_extreme_mm": 0.0261,
+      "spi": 0.0238,
+      "dist_to_river_m": 0.0202,
+      "flow_accum": 0.0161
+    }
+  },
+  "exported_at_utc": "2026-12-30T05:43:16.058179+00:00"
+}

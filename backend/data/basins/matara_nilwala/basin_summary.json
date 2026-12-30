@@ -11,17 +11,28 @@
   "grid_resolution_m": 30,
   "river_gauge": {
     "name": "Panadugama (Nilwala Ganga)",
-    "baseflow_m": 2.0,
+    "baseflow_m": 3.07,
+    "dmc_alert_m": 5.0,
+    "dmc_minor_m": 6.0,
+    "dmc_major_m": 7.5,
     "scenarios_m": {
-      "minor_flood_2m": 2.0,
-      "major_flood_4m": 4.0,
-      "critical_flood_6m": 6.0
+      "minor_flood_2m": 1.0,
+      "major_flood_4m": 2.5,
+      "critical_flood_6m": 3.7
     }
   },
   "available_stage_geojsons": {
     "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
     "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
     "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 311,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.4927,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
   },
   "exposure_risk_summary": {
     "study_area": "Matara / Akuressa (Nilwala Ganga Lower Basin), Sri Lanka",
@@ -30,168 +41,127 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 213.4602,
-        "population_exposed": 211197
+        "area_km2": 212.3136,
+        "population_exposed": 192487
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 23.8302,
-        "population_exposed": 15215
+        "area_km2": 33.3279,
+        "population_exposed": 9730
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 24.4017,
-        "population_exposed": 14522
+        "area_km2": 29.8827,
+        "population_exposed": 5676
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 13.8321,
-        "population_exposed": 7570
+        "area_km2": 0.0,
+        "population_exposed": 0
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
-        "stage_rise_m": 2.0,
-        "inundated_area_km2": 25.3944,
-        "population_exposed": 15385,
-        "buildings_flooded": 303,
-        "estimated_damage_usd": 3485615.5,
-        "estimated_damage_lkr": 1045684650.0,
-        "roads_inundated_km": 133.415,
-        "critical_facilities_exposed": 4
+        "stage_rise_m": 1.0,
+        "inundated_area_km2": 27.7821,
+        "population_exposed": 6270,
+        "buildings_flooded": 547,
+        "estimated_damage_usd": 3515949.5,
+        "estimated_damage_lkr": 1054784850.0,
+        "roads_inundated_km": 138.653,
+        "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
-        "stage_rise_m": 4.0,
-        "inundated_area_km2": 52.8192,
-        "population_exposed": 32598,
-        "buildings_flooded": 991,
-        "estimated_damage_usd": 24608202.0,
-        "estimated_damage_lkr": 7382460600.0,
-        "roads_inundated_km": 270.27,
-        "critical_facilities_exposed": 8
+        "stage_rise_m": 2.5,
+        "inundated_area_km2": 51.6384,
+        "population_exposed": 14882,
+        "buildings_flooded": 2007,
+        "estimated_damage_usd": 22998182.0,
+        "estimated_damage_lkr": 6899454600.0,
+        "roads_inundated_km": 286.756,
+        "critical_facilities_exposed": 5
       },
       {
         "scenario": "critical_flood_6m",
-        "stage_rise_m": 6.0,
-        "inundated_area_km2": 64.7469,
-        "population_exposed": 40840,
-        "buildings_flooded": 2193,
-        "estimated_damage_usd": 52112112.0,
-        "estimated_damage_lkr": 15633633600.0,
-        "roads_inundated_km": 368.261,
-        "critical_facilities_exposed": 8
+        "stage_rise_m": 3.7,
+        "inundated_area_km2": 60.0588,
+        "population_exposed": 19596,
+        "buildings_flooded": 3356,
+        "estimated_damage_usd": 46849756.0,
+        "estimated_damage_lkr": 14054926800.0,
+        "roads_inundated_km": 362.493,
+        "critical_facilities_exposed": 7
       }
     ],
     "critical_facilities_by_scenario": {
-      "minor_flood_2m": [
-        {
-          "name": "Narandeniya National School's Ground",
-          "amenity": "school",
-          "depth_m": 0.55
-        },
-        {
-          "name": "Medical Center",
-          "amenity": "clinic",
-          "depth_m": 0.39
-        },
-        {
-          "name": "Medical Center",
-          "amenity": "clinic",
-          "depth_m": 0.4
-        },
-        {
-          "name": "Medical Center",
-          "amenity": "clinic",
-          "depth_m": 0.34
-        }
-      ],
+      "minor_flood_2m": [],
       "major_flood_4m": [
+        {
+          "name": "Kithalagama (East) School",
+          "amenity": "school",
+          "depth_m": 0.87
+        },
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 0.6
-        },
-        {
-          "name": "Narandeniya National School's Ground",
-          "amenity": "school",
-          "depth_m": 2.55
+          "depth_m": 0.65
         },
         {
           "name": "Matara Grid Substation",
           "amenity": "nan",
-          "depth_m": 0.66
-        },
-        {
-          "name": "Medical Center",
-          "amenity": "clinic",
-          "depth_m": 2.39
-        },
-        {
-          "name": "Medical Center",
-          "amenity": "clinic",
-          "depth_m": 2.4
-        },
-        {
-          "name": "Medical Center",
-          "amenity": "clinic",
-          "depth_m": 2.34
+          "depth_m": 0.9
         },
         {
           "name": "Medical Clinic",
           "amenity": "clinic",
-          "depth_m": 2.14
+          "depth_m": 0.75
         },
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 2.12
+          "depth_m": 0.74
         }
       ],
       "critical_flood_6m": [
         {
+          "name": "Kithalagama (East) School",
+          "amenity": "school",
+          "depth_m": 1.41
+        },
+        {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 2.6
+          "depth_m": 1.02
         },
         {
           "name": "Narandeniya National School's Ground",
           "amenity": "school",
-          "depth_m": 4.55
+          "depth_m": 0.67
+        },
+        {
+          "name": "Kamburupitiya Police",
+          "amenity": "police",
+          "depth_m": 0.65
         },
         {
           "name": "Matara Grid Substation",
           "amenity": "nan",
-          "depth_m": 2.66
-        },
-        {
-          "name": "Medical Center",
-          "amenity": "clinic",
-          "depth_m": 4.39
-        },
-        {
-          "name": "Medical Center",
-          "amenity": "clinic",
-          "depth_m": 4.4
-        },
-        {
-          "name": "Medical Center",
-          "amenity": "clinic",
-          "depth_m": 4.34
+          "depth_m": 1.17
         },
         {
           "name": "Medical Clinic",
           "amenity": "clinic",
-          "depth_m": 4.14
+          "depth_m": 1.29
         },
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 4.12
+          "depth_m": 1.28
         }
       ]
     }
@@ -199,30 +169,30 @@
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.1365,
-    "calibrated_threshold": 0.65,
-    "random_forest_roc_auc": 0.9622,
-    "gradient_boosting_roc_auc": 0.9619,
-    "ensemble_roc_auc": 0.9637,
-    "ensemble_pr_auc": 0.7945,
-    "ensemble_f1_score": 0.7632,
-    "ensemble_precision": 0.7047,
-    "ensemble_recall": 0.8322,
+    "positive_flood_fraction": 0.1825,
+    "calibrated_threshold": 0.625,
+    "random_forest_roc_auc": 0.9674,
+    "gradient_boosting_roc_auc": 0.9661,
+    "ensemble_roc_auc": 0.9679,
+    "ensemble_pr_auc": 0.8751,
+    "ensemble_f1_score": 0.8332,
+    "ensemble_precision": 0.8005,
+    "ensemble_recall": 0.8687,
     "feature_importances": {
-      "hand_m": 0.245,
-      "worldcover_lulc": 0.2037,
-      "dem_conditioned": 0.1724,
-      "scs_cn": 0.1387,
-      "slope_deg": 0.0674,
-      "twi": 0.0405,
-      "s2_ndwi": 0.0402,
-      "s2_ndvi": 0.0331,
-      "gpm_imerg_extreme_mm": 0.0206,
-      "drainage_density": 0.0109,
-      "spi": 0.0108,
-      "flow_accum": 0.0087,
+      "hand_m": 0.2568,
+      "worldcover_lulc": 0.2058,
+      "dem_conditioned": 0.1757,
+      "scs_cn": 0.1229,
+      "twi": 0.0498,
+      "s2_ndwi": 0.0495,
+      "slope_deg": 0.0488,
+      "s2_ndvi": 0.0389,
+      "spi": 0.0115,
+      "flow_accum": 0.0113,
+      "drainage_density": 0.0112,
+      "gpm_imerg_extreme_mm": 0.0097,
       "dist_to_river_m": 0.008
     }
   },
-  "exported_at_utc": "2026-12-29T16:50:41.969834+00:00"
+  "exported_at_utc": "2026-12-30T05:33:52.694582+00:00"
 }

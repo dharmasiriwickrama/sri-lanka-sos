@@ -1,0 +1,159 @@
+{
+  "basin_key": "vavuniya_malwathu_upper",
+  "name": "Vavuniya (Upper Malwathu Oya & Tank Cascade), Sri Lanka",
+  "bbox_wgs84": [
+    80.42,
+    8.68,
+    80.57,
+    8.83
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Vavuniya / Upper Malwathu Oya",
+    "baseflow_m": 1.0,
+    "dmc_alert_m": 3.0,
+    "dmc_minor_m": 4.0,
+    "dmc_major_m": 5.2,
+    "scenarios_m": {
+      "minor_flood_2m": 1.0,
+      "major_flood_4m": 2.2,
+      "critical_flood_6m": 3.2
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 0,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.227,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Vavuniya (Upper Malwathu Oya & Tank Cascade), Sri Lanka",
+    "river_gauge": "Vavuniya / Upper Malwathu Oya",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 230.5881,
+        "population_exposed": 92617
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 35.694,
+        "population_exposed": 3636
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 8.9451,
+        "population_exposed": 32
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.0,
+        "population_exposed": 0
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.0,
+        "inundated_area_km2": 18.1386,
+        "population_exposed": 310,
+        "buildings_flooded": 40,
+        "estimated_damage_usd": 290825.88,
+        "estimated_damage_lkr": 87247762.0,
+        "roads_inundated_km": 26.146,
+        "critical_facilities_exposed": 1
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 2.2,
+        "inundated_area_km2": 31.6287,
+        "population_exposed": 852,
+        "buildings_flooded": 125,
+        "estimated_damage_usd": 1515042.62,
+        "estimated_damage_lkr": 454512788.0,
+        "roads_inundated_km": 59.108,
+        "critical_facilities_exposed": 1
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 3.2,
+        "inundated_area_km2": 41.418,
+        "population_exposed": 1546,
+        "buildings_flooded": 225,
+        "estimated_damage_usd": 3383049.5,
+        "estimated_damage_lkr": 1014914850.0,
+        "roads_inundated_km": 89.472,
+        "critical_facilities_exposed": 2
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "V/Pampaimadu GTMS",
+          "amenity": "school",
+          "depth_m": 0.3
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "V/Pampaimadu GTMS",
+          "amenity": "school",
+          "depth_m": 1.03
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Poonthoddam Police Post",
+          "amenity": "police",
+          "depth_m": 0.63
+        },
+        {
+          "name": "V/Pampaimadu GTMS",
+          "amenity": "school",
+          "depth_m": 1.64
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0776,
+    "calibrated_threshold": 0.75,
+    "random_forest_roc_auc": 0.9171,
+    "gradient_boosting_roc_auc": 0.9173,
+    "ensemble_roc_auc": 0.92,
+    "ensemble_pr_auc": 0.6185,
+    "ensemble_f1_score": 0.6175,
+    "ensemble_precision": 0.6877,
+    "ensemble_recall": 0.5602,
+    "feature_importances": {
+      "s2_ndwi": 0.2617,
+      "worldcover_lulc": 0.153,
+      "s2_ndvi": 0.1199,
+      "slope_deg": 0.0859,
+      "scs_cn": 0.0762,
+      "hand_m": 0.0682,
+      "drainage_density": 0.0564,
+      "dist_to_river_m": 0.0492,
+      "dem_conditioned": 0.0437,
+      "twi": 0.0343,
+      "spi": 0.0233,
+      "flow_accum": 0.0147,
+      "gpm_imerg_extreme_mm": 0.0135
+    }
+  },
+  "exported_at_utc": "2026-12-30T05:35:44.507485+00:00"
+}

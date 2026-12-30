@@ -10,12 +10,15 @@
   "target_crs": "EPSG:32644",
   "grid_resolution_m": 30,
   "river_gauge": {
-    "name": "Tantirimale / Kappachchi (Malwathu Oya)",
-    "baseflow_m": 1.5,
+    "name": "Thanthirimale (Malwathu Oya)",
+    "baseflow_m": 1.33,
+    "dmc_alert_m": 5.0,
+    "dmc_minor_m": 6.8,
+    "dmc_major_m": 7.8,
     "scenarios_m": {
-      "minor_flood_2m": 2.0,
-      "major_flood_4m": 4.0,
-      "critical_flood_6m": 6.0
+      "minor_flood_2m": 1.8,
+      "major_flood_4m": 2.8,
+      "critical_flood_6m": 3.8
     }
   },
   "available_stage_geojsons": {
@@ -23,88 +26,98 @@
     "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
     "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
   },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 2,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.1807,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+  },
   "exposure_risk_summary": {
     "study_area": "Anuradhapura (Malwathu Oya & Tank Cascade Basin), Sri Lanka",
-    "river_gauge": "Tantirimale / Kappachchi (Malwathu Oya)",
+    "river_gauge": "Thanthirimale (Malwathu Oya)",
     "compound_hazard_exposure": [
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 179.1522,
-        "population_exposed": 96132
+        "area_km2": 180.5625,
+        "population_exposed": 137732
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 28.6821,
-        "population_exposed": 10381
+        "area_km2": 34.4403,
+        "population_exposed": 4924
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 10.8882,
-        "population_exposed": 2995
+        "area_km2": 8.019,
+        "population_exposed": 512
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 4.6539,
-        "population_exposed": 761
+        "area_km2": 0.3546,
+        "population_exposed": 15
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
-        "stage_rise_m": 2.0,
-        "inundated_area_km2": 16.6257,
-        "population_exposed": 6229,
-        "buildings_flooded": 255,
-        "estimated_damage_usd": 2458546.0,
-        "estimated_damage_lkr": 737563800.0,
-        "roads_inundated_km": 76.792,
-        "critical_facilities_exposed": 0
+        "stage_rise_m": 1.8,
+        "inundated_area_km2": 18.8019,
+        "population_exposed": 4803,
+        "buildings_flooded": 648,
+        "estimated_damage_usd": 7210088.0,
+        "estimated_damage_lkr": 2163026400.0,
+        "roads_inundated_km": 104.505,
+        "critical_facilities_exposed": 1
       },
       {
         "scenario": "major_flood_4m",
-        "stage_rise_m": 4.0,
-        "inundated_area_km2": 32.4378,
-        "population_exposed": 13249,
-        "buildings_flooded": 1180,
-        "estimated_damage_usd": 20521720.0,
-        "estimated_damage_lkr": 6156516000.0,
-        "roads_inundated_km": 182.154,
-        "critical_facilities_exposed": 0
+        "stage_rise_m": 2.8,
+        "inundated_area_km2": 24.696,
+        "population_exposed": 7309,
+        "buildings_flooded": 1086,
+        "estimated_damage_usd": 15253862.0,
+        "estimated_damage_lkr": 4576158600.0,
+        "roads_inundated_km": 144.312,
+        "critical_facilities_exposed": 1
       },
       {
         "scenario": "critical_flood_6m",
-        "stage_rise_m": 6.0,
-        "inundated_area_km2": 50.013,
-        "population_exposed": 20998,
-        "buildings_flooded": 2702,
-        "estimated_damage_usd": 55664956.0,
-        "estimated_damage_lkr": 16699486800.0,
-        "roads_inundated_km": 308.955,
-        "critical_facilities_exposed": 3
+        "stage_rise_m": 3.8,
+        "inundated_area_km2": 29.916,
+        "population_exposed": 9644,
+        "buildings_flooded": 1587,
+        "estimated_damage_usd": 25637220.0,
+        "estimated_damage_lkr": 7691166000.0,
+        "roads_inundated_km": 183.619,
+        "critical_facilities_exposed": 1
       }
     ],
     "critical_facilities_by_scenario": {
-      "minor_flood_2m": [],
-      "major_flood_4m": [],
+      "minor_flood_2m": [
+        {
+          "name": "Gunawardana Ayurveda Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.32
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Gunawardana Ayurveda Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.91
+        }
+      ],
       "critical_flood_6m": [
         {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 1.5
-        },
-        {
-          "name": "Army Base Hospital_Anuradhapura",
+          "name": "Gunawardana Ayurveda Hospital",
           "amenity": "hospital",
-          "depth_m": 1.56
-        },
-        {
-          "name": "Anuradhapura Central College",
-          "amenity": "school",
-          "depth_m": 0.89
+          "depth_m": 1.49
         }
       ]
     }
@@ -112,30 +125,29 @@
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0685,
+    "positive_flood_fraction": 0.1042,
     "calibrated_threshold": 0.7,
-    "random_forest_roc_auc": 0.939,
-    "gradient_boosting_roc_auc": 0.9395,
-    "ensemble_roc_auc": 0.941,
-    "ensemble_pr_auc": 0.4981,
-    "ensemble_f1_score": 0.559,
-    "ensemble_precision": 0.4695,
-    "ensemble_recall": 0.6907,
+    "random_forest_roc_auc": 0.9425,
+    "gradient_boosting_roc_auc": 0.9419,
+    "ensemble_roc_auc": 0.9435,
+    "ensemble_pr_auc": 0.6487,
+    "ensemble_f1_score": 0.6557,
+    "ensemble_precision": 0.6409,
+    "ensemble_recall": 0.6713,
     "feature_importances": {
-      "worldcover_lulc": 0.1993,
-      "scs_cn": 0.1792,
-      "s2_ndwi": 0.1509,
-      "slope_deg": 0.1028,
-      "s2_ndvi": 0.081,
-      "hand_m": 0.0778,
-      "dem_conditioned": 0.0758,
-      "twi": 0.0418,
-      "drainage_density": 0.0316,
-      "dist_to_river_m": 0.0173,
-      "gpm_imerg_extreme_mm": 0.0158,
-      "spi": 0.0143,
-      "flow_accum": 0.0125
+      "worldcover_lulc": 0.2577,
+      "scs_cn": 0.2012,
+      "s2_ndwi": 0.1689,
+      "s2_ndvi": 0.1071,
+      "slope_deg": 0.0784,
+      "dem_conditioned": 0.0561,
+      "hand_m": 0.0407,
+      "twi": 0.0257,
+      "drainage_density": 0.0248,
+      "dist_to_river_m": 0.0186,
+      "spi": 0.0133,
+      "flow_accum": 0.0077
     }
   },
-  "exported_at_utc": "2026-12-29T16:50:42.358984+00:00"
+  "exported_at_utc": "2026-12-30T05:40:06.678780+00:00"
 }

@@ -11,17 +11,28 @@
   "grid_resolution_m": 30,
   "river_gauge": {
     "name": "Baddegama (Gin Ganga)",
-    "baseflow_m": 1.8,
+    "baseflow_m": 1.36,
+    "dmc_alert_m": 3.5,
+    "dmc_minor_m": 4.0,
+    "dmc_major_m": 5.0,
     "scenarios_m": {
-      "minor_flood_2m": 2.0,
-      "major_flood_4m": 4.0,
-      "critical_flood_6m": 6.0
+      "minor_flood_2m": 0.55,
+      "major_flood_4m": 1.5,
+      "critical_flood_6m": 2.5
     }
   },
   "available_stage_geojsons": {
     "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
     "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
     "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 813,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.2999,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
   },
   "exposure_risk_summary": {
     "study_area": "Galle / Baddegama (Gin Ganga Lower Basin), Sri Lanka",
@@ -30,228 +41,127 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 207.3996,
-        "population_exposed": 254617
+        "area_km2": 220.6467,
+        "population_exposed": 338371
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 29.4075,
-        "population_exposed": 26815
+        "area_km2": 51.8886,
+        "population_exposed": 7400
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 34.2882,
-        "population_exposed": 14056
+        "area_km2": 2.9889,
+        "population_exposed": 128
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 4.4289,
-        "population_exposed": 2455
+        "area_km2": 0.0,
+        "population_exposed": 0
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
-        "stage_rise_m": 2.0,
-        "inundated_area_km2": 29.2194,
-        "population_exposed": 25586,
-        "buildings_flooded": 1709,
-        "estimated_damage_usd": 14259219.0,
-        "estimated_damage_lkr": 4277765700.0,
-        "roads_inundated_km": 126.242,
-        "critical_facilities_exposed": 2
+        "stage_rise_m": 0.55,
+        "inundated_area_km2": 8.352,
+        "population_exposed": 913,
+        "buildings_flooded": 19,
+        "estimated_damage_usd": 84494.33,
+        "estimated_damage_lkr": 25348298.0,
+        "roads_inundated_km": 12.887,
+        "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
-        "stage_rise_m": 4.0,
-        "inundated_area_km2": 73.7703,
-        "population_exposed": 58840,
-        "buildings_flooded": 5534,
-        "estimated_damage_usd": 109036072.0,
-        "estimated_damage_lkr": 32710821600.0,
-        "roads_inundated_km": 321.697,
-        "critical_facilities_exposed": 9
+        "stage_rise_m": 1.5,
+        "inundated_area_km2": 40.3416,
+        "population_exposed": 30220,
+        "buildings_flooded": 3363,
+        "estimated_damage_usd": 26127522.0,
+        "estimated_damage_lkr": 7838256600.0,
+        "roads_inundated_km": 188.808,
+        "critical_facilities_exposed": 5
       },
       {
         "scenario": "critical_flood_6m",
-        "stage_rise_m": 6.0,
-        "inundated_area_km2": 92.6433,
-        "population_exposed": 82295,
-        "buildings_flooded": 9484,
-        "estimated_damage_usd": 229182896.0,
-        "estimated_damage_lkr": 68754868800.0,
-        "roads_inundated_km": 514.307,
-        "critical_facilities_exposed": 21
+        "stage_rise_m": 2.5,
+        "inundated_area_km2": 51.2145,
+        "population_exposed": 42116,
+        "buildings_flooded": 4947,
+        "estimated_damage_usd": 57988048.0,
+        "estimated_damage_lkr": 17396414400.0,
+        "roads_inundated_km": 274.481,
+        "critical_facilities_exposed": 7
       }
     ],
     "critical_facilities_by_scenario": {
-      "minor_flood_2m": [
-        {
-          "name": "Malharasulliya Boys College",
-          "amenity": "school",
-          "depth_m": 0.41
-        },
-        {
-          "name": "Ginthota Sri Medhankara Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 0.44
-        }
-      ],
+      "minor_flood_2m": [],
       "major_flood_4m": [
         {
           "name": "Anuladevi girl school",
           "amenity": "school",
-          "depth_m": 1.61
+          "depth_m": 0.64
         },
         {
           "name": "nan",
           "amenity": "police",
-          "depth_m": 1.38
-        },
-        {
-          "name": "nan",
-          "amenity": "nan",
-          "depth_m": 1.52
+          "depth_m": 0.55
         },
         {
           "name": "Malharasulliya Boys College",
           "amenity": "school",
-          "depth_m": 2.41
+          "depth_m": 0.57
         },
         {
           "name": "Jennath International School",
           "amenity": "school",
-          "depth_m": 1.97
-        },
-        {
-          "name": "Leeds International College",
-          "amenity": "school",
-          "depth_m": 0.6
-        },
-        {
-          "name": "The International School",
-          "amenity": "school",
-          "depth_m": 0.59
+          "depth_m": 0.47
         },
         {
           "name": "Sudarma College",
           "amenity": "school",
-          "depth_m": 1.65
-        },
-        {
-          "name": "Ginthota Sri Medhankara Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 2.44
+          "depth_m": 0.47
         }
       ],
       "critical_flood_6m": [
         {
-          "name": "Sanghamitta College",
-          "amenity": "school",
-          "depth_m": 3.47
-        },
-        {
-          "name": "Co-op Hospital",
-          "amenity": "hospital",
-          "depth_m": 2.26
-        },
-        {
-          "name": "Yatagala Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 0.41
-        },
-        {
           "name": "Anuladevi girl school",
           "amenity": "school",
-          "depth_m": 3.61
+          "depth_m": 1.09
         },
         {
           "name": "nan",
           "amenity": "police",
-          "depth_m": 3.79
-        },
-        {
-          "name": "Car Park",
-          "amenity": "hospital",
-          "depth_m": 2.26
-        },
-        {
-          "name": "nan",
-          "amenity": "police",
-          "depth_m": 3.38
+          "depth_m": 1.0
         },
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 3.52
+          "depth_m": 0.37
         },
         {
           "name": "Malharasulliya Boys College",
           "amenity": "school",
-          "depth_m": 4.41
-        },
-        {
-          "name": "Asiri Hospital",
-          "amenity": "hospital",
-          "depth_m": 3.56
-        },
-        {
-          "name": "Athiligoda Sudharshi Vidyalaya",
-          "amenity": "school",
-          "depth_m": 2.14
-        },
-        {
-          "name": "Mahamodara Teaching Hospital",
-          "amenity": "hospital",
-          "depth_m": 2.94
+          "depth_m": 1.02
         },
         {
           "name": "Jennath International School",
           "amenity": "school",
-          "depth_m": 3.97
-        },
-        {
-          "name": "Leeds International College",
-          "amenity": "school",
-          "depth_m": 2.6
-        },
-        {
-          "name": "nan",
-          "amenity": "hospital",
-          "depth_m": 0.74
-        },
-        {
-          "name": "The International School",
-          "amenity": "school",
-          "depth_m": 2.59
+          "depth_m": 0.92
         },
         {
           "name": "Srikatha Medical Center",
           "amenity": "clinic",
-          "depth_m": 2.22
+          "depth_m": 0.39
         },
         {
           "name": "Sudarma College",
           "amenity": "school",
-          "depth_m": 3.65
-        },
-        {
-          "name": "A.R.M. Thassim College",
-          "amenity": "school",
-          "depth_m": 1.28
-        },
-        {
-          "name": "Ginthota Sri Medhankara Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 4.44
-        },
-        {
-          "name": "Zahira College",
-          "amenity": "school",
-          "depth_m": 0.94
+          "depth_m": 0.92
         }
       ]
     }
@@ -259,29 +169,30 @@
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0659,
-    "calibrated_threshold": 0.75,
-    "random_forest_roc_auc": 0.928,
-    "gradient_boosting_roc_auc": 0.9275,
-    "ensemble_roc_auc": 0.9296,
-    "ensemble_pr_auc": 0.3852,
-    "ensemble_f1_score": 0.51,
-    "ensemble_precision": 0.3803,
-    "ensemble_recall": 0.7741,
+    "positive_flood_fraction": 0.0819,
+    "calibrated_threshold": 0.65,
+    "random_forest_roc_auc": 0.9141,
+    "gradient_boosting_roc_auc": 0.9118,
+    "ensemble_roc_auc": 0.9143,
+    "ensemble_pr_auc": 0.403,
+    "ensemble_f1_score": 0.5154,
+    "ensemble_precision": 0.3971,
+    "ensemble_recall": 0.7343,
     "feature_importances": {
-      "hand_m": 0.2444,
-      "dem_conditioned": 0.2064,
-      "slope_deg": 0.1489,
-      "worldcover_lulc": 0.1182,
-      "scs_cn": 0.0846,
-      "s2_ndwi": 0.053,
-      "s2_ndvi": 0.043,
-      "twi": 0.0414,
-      "drainage_density": 0.0195,
-      "flow_accum": 0.0143,
-      "spi": 0.0136,
-      "dist_to_river_m": 0.0128
+      "slope_deg": 0.1837,
+      "worldcover_lulc": 0.1651,
+      "hand_m": 0.1431,
+      "scs_cn": 0.1318,
+      "dem_conditioned": 0.1227,
+      "s2_ndvi": 0.0598,
+      "s2_ndwi": 0.0581,
+      "twi": 0.0375,
+      "drainage_density": 0.026,
+      "gpm_imerg_extreme_mm": 0.0241,
+      "flow_accum": 0.0168,
+      "spi": 0.0163,
+      "dist_to_river_m": 0.0149
     }
   },
-  "exported_at_utc": "2026-12-29T16:50:41.809729+00:00"
+  "exported_at_utc": "2026-12-30T05:33:52.504791+00:00"
 }

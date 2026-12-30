@@ -1,0 +1,213 @@
+{
+  "basin_key": "puttalam_chilaw_deduru",
+  "name": "Puttalam / Chilaw (Lower Deduru Oya & Mee Oya), Sri Lanka",
+  "bbox_wgs84": [
+    79.77,
+    7.52,
+    79.92,
+    7.67
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Chilaw / Galgamuwa (Deduru & Mee Oya)",
+    "baseflow_m": 0.8,
+    "dmc_alert_m": 2.5,
+    "dmc_minor_m": 3.5,
+    "dmc_major_m": 4.8,
+    "scenarios_m": {
+      "minor_flood_2m": 1.0,
+      "major_flood_4m": 2.3,
+      "critical_flood_6m": 3.4
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 0,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.4306,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Puttalam / Chilaw (Lower Deduru Oya & Mee Oya), Sri Lanka",
+    "river_gauge": "Chilaw / Galgamuwa (Deduru & Mee Oya)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 190.2744,
+        "population_exposed": 93276
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 78.3054,
+        "population_exposed": 11673
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 8.6418,
+        "population_exposed": 702
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.0,
+        "population_exposed": 0
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.0,
+        "inundated_area_km2": 48.096,
+        "population_exposed": 9160,
+        "buildings_flooded": 3261,
+        "estimated_damage_usd": 22213944.0,
+        "estimated_damage_lkr": 6664183200.0,
+        "roads_inundated_km": 140.1,
+        "critical_facilities_exposed": 0
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 2.3,
+        "inundated_area_km2": 78.6015,
+        "population_exposed": 21759,
+        "buildings_flooded": 8962,
+        "estimated_damage_usd": 111071504.0,
+        "estimated_damage_lkr": 33321451200.0,
+        "roads_inundated_km": 334.379,
+        "critical_facilities_exposed": 7
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 3.4,
+        "inundated_area_km2": 94.6179,
+        "population_exposed": 33527,
+        "buildings_flooded": 13618,
+        "estimated_damage_usd": 209281152.0,
+        "estimated_damage_lkr": 62784345600.0,
+        "roads_inundated_km": 485.374,
+        "critical_facilities_exposed": 8
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [],
+      "major_flood_4m": [
+        {
+          "name": "fire station - chilaw",
+          "amenity": "fire_station",
+          "depth_m": 0.88
+        },
+        {
+          "name": "District General Hospital Chilaw",
+          "amenity": "hospital",
+          "depth_m": 1.14
+        },
+        {
+          "name": "Suwana Private Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.14
+        },
+        {
+          "name": "Chilaw International School",
+          "amenity": "school",
+          "depth_m": 1.02
+        },
+        {
+          "name": "nan",
+          "amenity": "fire_station",
+          "depth_m": 0.88
+        },
+        {
+          "name": "District General Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.06
+        },
+        {
+          "name": "Ananda National School - Chilaw",
+          "amenity": "school",
+          "depth_m": 1.01
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "fire station - chilaw",
+          "amenity": "fire_station",
+          "depth_m": 1.64
+        },
+        {
+          "name": "District General Hospital Chilaw",
+          "amenity": "hospital",
+          "depth_m": 1.9
+        },
+        {
+          "name": "Suwana Private Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.9
+        },
+        {
+          "name": "Chilaw International School",
+          "amenity": "school",
+          "depth_m": 1.78
+        },
+        {
+          "name": "nan",
+          "amenity": "fire_station",
+          "depth_m": 1.64
+        },
+        {
+          "name": "District General Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.82
+        },
+        {
+          "name": "Ananda National School - Chilaw",
+          "amenity": "school",
+          "depth_m": 1.65
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.32
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0949,
+    "calibrated_threshold": 0.55,
+    "random_forest_roc_auc": 0.8661,
+    "gradient_boosting_roc_auc": 0.8694,
+    "ensemble_roc_auc": 0.8709,
+    "ensemble_pr_auc": 0.3721,
+    "ensemble_f1_score": 0.4187,
+    "ensemble_precision": 0.2817,
+    "ensemble_recall": 0.8155,
+    "feature_importances": {
+      "worldcover_lulc": 0.1786,
+      "scs_cn": 0.1738,
+      "s2_ndwi": 0.1593,
+      "s2_ndvi": 0.1009,
+      "hand_m": 0.0938,
+      "dem_conditioned": 0.0676,
+      "slope_deg": 0.0629,
+      "dist_to_river_m": 0.0399,
+      "drainage_density": 0.0334,
+      "twi": 0.0289,
+      "spi": 0.0244,
+      "gpm_imerg_extreme_mm": 0.0185,
+      "flow_accum": 0.0179
+    }
+  },
+  "exported_at_utc": "2026-12-30T05:30:11.886880+00:00"
+}

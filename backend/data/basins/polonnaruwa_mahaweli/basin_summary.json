@@ -1,0 +1,154 @@
+{
+  "basin_key": "polonnaruwa_mahaweli",
+  "name": "Polonnaruwa / Manampitiya (Lower Mahaweli Ganga), Sri Lanka",
+  "bbox_wgs84": [
+    80.98,
+    7.86,
+    81.14,
+    8.01
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Manampitiya (Mahaweli Ganga)",
+    "baseflow_m": 2.1,
+    "dmc_alert_m": 4.65,
+    "dmc_minor_m": 6.0,
+    "dmc_major_m": 7.0,
+    "scenarios_m": {
+      "minor_flood_2m": 1.35,
+      "major_flood_4m": 2.35,
+      "critical_flood_6m": 3.5
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 75,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.3194,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Polonnaruwa / Manampitiya (Lower Mahaweli Ganga), Sri Lanka",
+    "river_gauge": "Manampitiya (Mahaweli Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 197.2881,
+        "population_exposed": 73988
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 62.9784,
+        "population_exposed": 4528
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 33.1443,
+        "population_exposed": 613
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.2646,
+        "population_exposed": 0
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.35,
+        "inundated_area_km2": 57.87,
+        "population_exposed": 1608,
+        "buildings_flooded": 60,
+        "estimated_damage_usd": 497323.62,
+        "estimated_damage_lkr": 149197088.0,
+        "roads_inundated_km": 40.569,
+        "critical_facilities_exposed": 1
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 2.35,
+        "inundated_area_km2": 79.6932,
+        "population_exposed": 2841,
+        "buildings_flooded": 118,
+        "estimated_damage_usd": 1297108.75,
+        "estimated_damage_lkr": 389132625.0,
+        "roads_inundated_km": 63.332,
+        "critical_facilities_exposed": 1
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 3.5,
+        "inundated_area_km2": 96.5502,
+        "population_exposed": 4192,
+        "buildings_flooded": 163,
+        "estimated_damage_usd": 2435531.5,
+        "estimated_damage_lkr": 730659450.0,
+        "roads_inundated_km": 85.018,
+        "critical_facilities_exposed": 1
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "Polonnaruwa Grid Substation",
+          "amenity": "nan",
+          "depth_m": 0.6
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Polonnaruwa Grid Substation",
+          "amenity": "nan",
+          "depth_m": 1.05
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Polonnaruwa Grid Substation",
+          "amenity": "nan",
+          "depth_m": 1.56
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.2541,
+    "calibrated_threshold": 0.65,
+    "random_forest_roc_auc": 0.9416,
+    "gradient_boosting_roc_auc": 0.9382,
+    "ensemble_roc_auc": 0.9409,
+    "ensemble_pr_auc": 0.8241,
+    "ensemble_f1_score": 0.7647,
+    "ensemble_precision": 0.7931,
+    "ensemble_recall": 0.7383,
+    "feature_importances": {
+      "scs_cn": 0.2533,
+      "worldcover_lulc": 0.2371,
+      "s2_ndvi": 0.106,
+      "s2_ndwi": 0.1013,
+      "slope_deg": 0.0717,
+      "dem_conditioned": 0.0708,
+      "hand_m": 0.062,
+      "twi": 0.0336,
+      "drainage_density": 0.0153,
+      "gpm_imerg_extreme_mm": 0.0129,
+      "flow_accum": 0.0128,
+      "spi": 0.0118,
+      "dist_to_river_m": 0.0115
+    }
+  },
+  "exported_at_utc": "2026-12-30T05:40:06.973906+00:00"
+}

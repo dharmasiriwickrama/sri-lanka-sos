@@ -11,17 +11,28 @@
   "grid_resolution_m": 30,
   "river_gauge": {
     "name": "Badalgama / Giriulla (Maha Oya)",
-    "baseflow_m": 1.8,
+    "baseflow_m": 2.34,
+    "dmc_alert_m": 5.0,
+    "dmc_minor_m": 6.2,
+    "dmc_major_m": 9.6,
     "scenarios_m": {
-      "minor_flood_2m": 2.0,
-      "major_flood_4m": 4.0,
-      "critical_flood_6m": 6.0
+      "minor_flood_2m": 1.2,
+      "major_flood_4m": 3.8,
+      "critical_flood_6m": 5.2
     }
   },
   "available_stage_geojsons": {
     "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
     "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
     "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 1,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.3572,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
   },
   "exposure_risk_summary": {
     "study_area": "Negombo / Kochchikade (Maha Oya Lower Basin & Lagoon), Sri Lanka",
@@ -30,117 +41,248 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 174.7152,
-        "population_exposed": 263104
+        "area_km2": 171.1251,
+        "population_exposed": 326156
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 18.9639,
-        "population_exposed": 20879
+        "area_km2": 47.7027,
+        "population_exposed": 31662
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 28.2609,
-        "population_exposed": 17178
+        "area_km2": 4.8564,
+        "population_exposed": 2808
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 2.3022,
-        "population_exposed": 1510
+        "area_km2": 0.558,
+        "population_exposed": 148
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
-        "stage_rise_m": 2.0,
-        "inundated_area_km2": 19.6002,
-        "population_exposed": 17941,
-        "buildings_flooded": 1018,
-        "estimated_damage_usd": 9512027.0,
-        "estimated_damage_lkr": 2853608100.0,
-        "roads_inundated_km": 90.357,
-        "critical_facilities_exposed": 0
+        "stage_rise_m": 1.2,
+        "inundated_area_km2": 30.0015,
+        "population_exposed": 28724,
+        "buildings_flooded": 3098,
+        "estimated_damage_usd": 27095212.0,
+        "estimated_damage_lkr": 8128563600.0,
+        "roads_inundated_km": 163.397,
+        "critical_facilities_exposed": 6
       },
       {
         "scenario": "major_flood_4m",
-        "stage_rise_m": 4.0,
-        "inundated_area_km2": 52.6095,
-        "population_exposed": 51438,
-        "buildings_flooded": 3774,
-        "estimated_damage_usd": 68758224.0,
-        "estimated_damage_lkr": 20627467200.0,
-        "roads_inundated_km": 272.412,
-        "critical_facilities_exposed": 2
+        "stage_rise_m": 3.8,
+        "inundated_area_km2": 54.7632,
+        "population_exposed": 67544,
+        "buildings_flooded": 10232,
+        "estimated_damage_usd": 163739040.0,
+        "estimated_damage_lkr": 49121712000.0,
+        "roads_inundated_km": 468.093,
+        "critical_facilities_exposed": 12
       },
       {
         "scenario": "critical_flood_6m",
-        "stage_rise_m": 6.0,
-        "inundated_area_km2": 75.8259,
-        "population_exposed": 94707,
-        "buildings_flooded": 13039,
-        "estimated_damage_usd": 250159072.0,
-        "estimated_damage_lkr": 75047721600.0,
-        "roads_inundated_km": 703.845,
-        "critical_facilities_exposed": 8
+        "stage_rise_m": 5.2,
+        "inundated_area_km2": 69.2676,
+        "population_exposed": 96937,
+        "buildings_flooded": 15391,
+        "estimated_damage_usd": 289259904.0,
+        "estimated_damage_lkr": 86777971200.0,
+        "roads_inundated_km": 711.89,
+        "critical_facilities_exposed": 18
       }
     ],
     "critical_facilities_by_scenario": {
-      "minor_flood_2m": [],
-      "major_flood_4m": [
+      "minor_flood_2m": [
         {
-          "name": "St. Franciscan Convent",
+          "name": "Maris Stella College",
           "amenity": "school",
-          "depth_m": 1.03
+          "depth_m": 0.7
         },
         {
-          "name": "nan",
+          "name": "St. Fransiscan Convent",
           "amenity": "school",
-          "depth_m": 0.29
-        }
-      ],
-      "critical_flood_6m": [
-        {
-          "name": "St. Annes College",
-          "amenity": "school",
-          "depth_m": 0.82
+          "depth_m": 0.39
         },
         {
-          "name": "Don Bosco Technical Centre",
+          "name": "Ave Maria Convent Branch",
           "amenity": "school",
-          "depth_m": 1.75
+          "depth_m": 0.53
         },
         {
-          "name": "St. Franciscan Convent",
+          "name": "Maris Stella College Branch",
           "amenity": "school",
-          "depth_m": 3.03
+          "depth_m": 0.44
         },
         {
-          "name": "Al Falah Vidyalaya",
+          "name": "Al Hilal College",
           "amenity": "school",
-          "depth_m": 1.38
-        },
-        {
-          "name": "Adventist International",
-          "amenity": "school",
-          "depth_m": 0.27
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 2.29
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 0.87
+          "depth_m": 0.74
         },
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 1.19
+          "depth_m": 0.57
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Nawaloka Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.9
+        },
+        {
+          "name": "Croos Convent",
+          "amenity": "school",
+          "depth_m": 1.53
+        },
+        {
+          "name": "Maris Stella College",
+          "amenity": "school",
+          "depth_m": 2.34
+        },
+        {
+          "name": "St. Fransiscan Convent",
+          "amenity": "school",
+          "depth_m": 2.06
+        },
+        {
+          "name": "Ave Maria Convent Branch",
+          "amenity": "school",
+          "depth_m": 1.79
+        },
+        {
+          "name": "Maris Stella College Branch",
+          "amenity": "school",
+          "depth_m": 1.7
+        },
+        {
+          "name": "Ave Maria Convent",
+          "amenity": "school",
+          "depth_m": 0.31
+        },
+        {
+          "name": "Al Hilal College",
+          "amenity": "school",
+          "depth_m": 2.36
+        },
+        {
+          "name": "Adventist International",
+          "amenity": "school",
+          "depth_m": 1.09
+        },
+        {
+          "name": "St.Peter's College",
+          "amenity": "school",
+          "depth_m": 0.51
+        },
+        {
+          "name": "Negombo General Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.57
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 1.85
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Nawaloka Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.78
+        },
+        {
+          "name": "Croos Convent",
+          "amenity": "school",
+          "depth_m": 2.41
+        },
+        {
+          "name": "Maris Stella College",
+          "amenity": "school",
+          "depth_m": 3.22
+        },
+        {
+          "name": "Negombo Police Station",
+          "amenity": "police",
+          "depth_m": 0.47
+        },
+        {
+          "name": "Wijaratnam Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.79
+        },
+        {
+          "name": "St. Fransiscan Convent",
+          "amenity": "school",
+          "depth_m": 2.95
+        },
+        {
+          "name": "Ave Maria Convent Branch",
+          "amenity": "school",
+          "depth_m": 2.46
+        },
+        {
+          "name": "Maris Stella College Branch",
+          "amenity": "school",
+          "depth_m": 2.37
+        },
+        {
+          "name": "Ave Maria Convent",
+          "amenity": "school",
+          "depth_m": 1.18
+        },
+        {
+          "name": "Al Hilal College",
+          "amenity": "school",
+          "depth_m": 3.22
+        },
+        {
+          "name": "Harishchandra Collage",
+          "amenity": "school",
+          "depth_m": 0.27
+        },
+        {
+          "name": "Adventist International",
+          "amenity": "school",
+          "depth_m": 1.89
+        },
+        {
+          "name": "St. Mary's Medical Center",
+          "amenity": "clinic",
+          "depth_m": 1.02
+        },
+        {
+          "name": "St.Peter's College",
+          "amenity": "school",
+          "depth_m": 1.38
+        },
+        {
+          "name": "Police Station Negombo",
+          "amenity": "police",
+          "depth_m": 0.47
+        },
+        {
+          "name": "Negombo General Hospital",
+          "amenity": "hospital",
+          "depth_m": 2.45
+        },
+        {
+          "name": "Newstead Girls College",
+          "amenity": "school",
+          "depth_m": 0.98
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 2.53
         }
       ]
     }
@@ -148,30 +290,30 @@
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0331,
-    "calibrated_threshold": 0.575,
-    "random_forest_roc_auc": 0.8992,
-    "gradient_boosting_roc_auc": 0.8826,
-    "ensemble_roc_auc": 0.8971,
-    "ensemble_pr_auc": 0.1663,
-    "ensemble_f1_score": 0.2704,
-    "ensemble_precision": 0.1662,
-    "ensemble_recall": 0.7247,
+    "positive_flood_fraction": 0.0481,
+    "calibrated_threshold": 0.55,
+    "random_forest_roc_auc": 0.9017,
+    "gradient_boosting_roc_auc": 0.8952,
+    "ensemble_roc_auc": 0.903,
+    "ensemble_pr_auc": 0.2583,
+    "ensemble_f1_score": 0.3492,
+    "ensemble_precision": 0.2241,
+    "ensemble_recall": 0.7902,
     "feature_importances": {
-      "hand_m": 0.237,
-      "worldcover_lulc": 0.1674,
-      "scs_cn": 0.1353,
-      "dem_conditioned": 0.1038,
-      "s2_ndwi": 0.0779,
-      "slope_deg": 0.0632,
-      "s2_ndvi": 0.0539,
-      "drainage_density": 0.0365,
-      "twi": 0.0344,
-      "gpm_imerg_extreme_mm": 0.0329,
-      "dist_to_river_m": 0.0209,
-      "spi": 0.0187,
-      "flow_accum": 0.0181
+      "worldcover_lulc": 0.2045,
+      "scs_cn": 0.1806,
+      "hand_m": 0.1642,
+      "s2_ndwi": 0.0922,
+      "s2_ndvi": 0.0664,
+      "dem_conditioned": 0.0634,
+      "slope_deg": 0.0584,
+      "drainage_density": 0.0432,
+      "gpm_imerg_extreme_mm": 0.0379,
+      "dist_to_river_m": 0.0294,
+      "twi": 0.0243,
+      "spi": 0.0198,
+      "flow_accum": 0.0158
     }
   },
-  "exported_at_utc": "2026-12-29T16:50:42.202553+00:00"
+  "exported_at_utc": "2026-12-30T05:30:11.413028+00:00"
 }

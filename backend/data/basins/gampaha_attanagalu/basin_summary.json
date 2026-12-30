@@ -11,17 +11,28 @@
   "grid_resolution_m": 30,
   "river_gauge": {
     "name": "Dunamale (Attanagalu Oya)",
-    "baseflow_m": 1.5,
+    "baseflow_m": 0.9,
+    "dmc_alert_m": 3.3,
+    "dmc_minor_m": 4.4,
+    "dmc_major_m": 5.5,
     "scenarios_m": {
-      "minor_flood_2m": 2.0,
-      "major_flood_4m": 4.0,
-      "critical_flood_6m": 6.0
+      "minor_flood_2m": 1.1,
+      "major_flood_4m": 2.2,
+      "critical_flood_6m": 3.2
     }
   },
   "available_stage_geojsons": {
     "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
     "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
     "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 306,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 1.0,
+    "hand_vs_sar_jrc_csi": 0.3715,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
   },
   "exposure_risk_summary": {
     "study_area": "Gampaha / Ja-Ela (Attanagalu Oya Basin), Sri Lanka",
@@ -30,438 +41,198 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 202.2534,
-        "population_exposed": 451434
+        "area_km2": 205.767,
+        "population_exposed": 552786
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 12.8619,
-        "population_exposed": 21763
+        "area_km2": 18.2025,
+        "population_exposed": 15181
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 12.0762,
-        "population_exposed": 16210
+        "area_km2": 12.726,
+        "population_exposed": 5171
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 9.504,
-        "population_exposed": 11887
+        "area_km2": 0.0,
+        "population_exposed": 0
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
-        "stage_rise_m": 2.0,
-        "inundated_area_km2": 16.0047,
-        "population_exposed": 22481,
-        "buildings_flooded": 577,
-        "estimated_damage_usd": 6073893.0,
-        "estimated_damage_lkr": 1822167900.0,
-        "roads_inundated_km": 65.501,
-        "critical_facilities_exposed": 1
+        "stage_rise_m": 1.1,
+        "inundated_area_km2": 15.3441,
+        "population_exposed": 9987,
+        "buildings_flooded": 1054,
+        "estimated_damage_usd": 8675161.0,
+        "estimated_damage_lkr": 2602548300.0,
+        "roads_inundated_km": 73.574,
+        "critical_facilities_exposed": 3
       },
       {
         "scenario": "major_flood_4m",
-        "stage_rise_m": 4.0,
-        "inundated_area_km2": 37.2276,
-        "population_exposed": 58687,
-        "buildings_flooded": 5679,
-        "estimated_damage_usd": 104593864.0,
-        "estimated_damage_lkr": 31378159200.0,
-        "roads_inundated_km": 247.301,
-        "critical_facilities_exposed": 21
+        "stage_rise_m": 2.2,
+        "inundated_area_km2": 28.278,
+        "population_exposed": 28270,
+        "buildings_flooded": 4568,
+        "estimated_damage_usd": 50414328.0,
+        "estimated_damage_lkr": 15124298400.0,
+        "roads_inundated_km": 200.028,
+        "critical_facilities_exposed": 9
       },
       {
         "scenario": "critical_flood_6m",
-        "stage_rise_m": 6.0,
-        "inundated_area_km2": 49.8402,
-        "population_exposed": 89261,
-        "buildings_flooded": 15577,
-        "estimated_damage_usd": 355121600.0,
-        "estimated_damage_lkr": 106536480000.0,
-        "roads_inundated_km": 498.875,
-        "critical_facilities_exposed": 52
+        "stage_rise_m": 3.2,
+        "inundated_area_km2": 37.4112,
+        "population_exposed": 46121,
+        "buildings_flooded": 8479,
+        "estimated_damage_usd": 116318176.0,
+        "estimated_damage_lkr": 34895452800.0,
+        "roads_inundated_km": 313.416,
+        "critical_facilities_exposed": 14
       }
     ],
     "critical_facilities_by_scenario": {
       "minor_flood_2m": [
         {
           "name": "nan",
-          "amenity": "nan",
-          "depth_m": 0.29
+          "amenity": "clinic",
+          "depth_m": 0.5
+        },
+        {
+          "name": "ABC_1",
+          "amenity": "school",
+          "depth_m": 0.33
+        },
+        {
+          "name": "ABC_3",
+          "amenity": "school",
+          "depth_m": 0.33
         }
       ],
       "major_flood_4m": [
         {
-          "name": "Jaela Police Station",
+          "name": "Police staion - Yakkala",
           "amenity": "police",
-          "depth_m": 1.69
-        },
-        {
-          "name": "Susipone higher education center",
-          "amenity": "school",
-          "depth_m": 0.42
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 0.81
-        },
-        {
-          "name": "kids are schools",
-          "amenity": "school",
-          "depth_m": 0.28
+          "depth_m": 0.61
         },
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 2.21
+          "depth_m": 0.29
         },
         {
           "name": "nan",
           "amenity": "clinic",
+          "depth_m": 1.39
+        },
+        {
+          "name": "urban council pre school",
+          "amenity": "school",
           "depth_m": 0.53
         },
         {
           "name": "nan",
-          "amenity": "school",
-          "depth_m": 1.04
-        },
-        {
-          "name": "Purnodhaya pre school",
-          "amenity": "school",
-          "depth_m": 0.38
-        },
-        {
-          "name": "St Mical Pre School",
-          "amenity": "school",
-          "depth_m": 0.75
-        },
-        {
-          "name": "urban council pre school",
-          "amenity": "school",
-          "depth_m": 1.4
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 0.28
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 0.33
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 0.79
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 0.33
-        },
-        {
-          "name": "nan",
           "amenity": "clinic",
-          "depth_m": 1.4
-        },
-        {
-          "name": "Nimalamariya Girls Primary School",
-          "amenity": "school",
-          "depth_m": 0.65
+          "depth_m": 0.3
         },
         {
           "name": "Montana Tution Classes",
           "amenity": "school",
-          "depth_m": 1.04
-        },
-        {
-          "name": "Sriwardana school POLPITIMUKALANA",
-          "amenity": "school",
-          "depth_m": 1.98
+          "depth_m": 0.35
         },
         {
           "name": "ABC_1",
           "amenity": "school",
-          "depth_m": 1.23
+          "depth_m": 0.83
         },
         {
           "name": "ABC_3",
           "amenity": "school",
-          "depth_m": 1.23
+          "depth_m": 0.83
         },
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 2.29
+          "depth_m": 0.78
         }
       ],
       "critical_flood_6m": [
         {
-          "name": "St.Sebastian's Girls College",
-          "amenity": "school",
-          "depth_m": 0.64
-        },
-        {
-          "name": "Jaela Police Station",
+          "name": "Police staion - Yakkala",
           "amenity": "police",
-          "depth_m": 3.69
-        },
-        {
-          "name": "Susipone higher education center",
-          "amenity": "school",
-          "depth_m": 2.42
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 2.81
-        },
-        {
-          "name": "Gampaha Police Station",
-          "amenity": "police",
-          "depth_m": 0.65
-        },
-        {
-          "name": "Sumedha International School",
-          "amenity": "school",
-          "depth_m": 1.42
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 2.02
-        },
-        {
-          "name": "School Laborotary",
-          "amenity": "school",
-          "depth_m": 0.43
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 1.05
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 0.43
-        },
-        {
-          "name": "kids are schools",
-          "amenity": "school",
-          "depth_m": 2.28
+          "depth_m": 1.06
         },
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 4.21
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 1.82
-        },
-        {
-          "name": "Rediant Way Eye Hospital",
-          "amenity": "clinic",
-          "depth_m": 1.42
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 0.44
+          "depth_m": 0.74
         },
         {
           "name": "nan",
           "amenity": "clinic",
-          "depth_m": 0.8
-        },
-        {
-          "name": "nan",
-          "amenity": "clinic",
-          "depth_m": 2.53
+          "depth_m": 2.2
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 2.07
-        },
-        {
-          "name": "Suwasarana Aurvedic Medical Center",
-          "amenity": "clinic",
-          "depth_m": 1.33
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 3.04
-        },
-        {
-          "name": "Purnodhaya pre school",
-          "amenity": "school",
-          "depth_m": 2.38
+          "depth_m": 0.57
         },
         {
           "name": "St Mical Pre School",
           "amenity": "school",
-          "depth_m": 2.75
-        },
-        {
-          "name": "nan",
-          "amenity": "clinic",
-          "depth_m": 1.41
-        },
-        {
-          "name": "Family Clinic",
-          "amenity": "clinic",
-          "depth_m": 1.69
+          "depth_m": 0.35
         },
         {
           "name": "Mid Wife Office",
           "amenity": "clinic",
-          "depth_m": 2.02
+          "depth_m": 0.62
         },
         {
           "name": "urban council pre school",
           "amenity": "school",
-          "depth_m": 3.4
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 1.1
-        },
-        {
-          "name": "St. xavior maha viduhala",
-          "amenity": "school",
-          "depth_m": 0.37
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 1.08
-        },
-        {
-          "name": "Xavior viduhala",
-          "amenity": "school",
-          "depth_m": 1.1
-        },
-        {
-          "name": "St. xavior maha viduhala",
-          "amenity": "school",
-          "depth_m": 1.08
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 2.28
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 2.33
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 2.79
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 1.54
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 2.33
+          "depth_m": 0.98
         },
         {
           "name": "nan",
           "amenity": "clinic",
-          "depth_m": 3.4
-        },
-        {
-          "name": "Nimalamariya Girls Primary School",
-          "amenity": "school",
-          "depth_m": 1.61
-        },
-        {
-          "name": "Nimalamariya Girls Primary School",
-          "amenity": "school",
-          "depth_m": 2.65
-        },
-        {
-          "name": "Sri Jothi Rathana Pre School",
-          "amenity": "school",
-          "depth_m": 1.75
-        },
-        {
-          "name": "WP/NC/Maries Immaculate Convant",
-          "amenity": "school",
-          "depth_m": 0.49
-        },
-        {
-          "name": "Mahindodaya Lab",
-          "amenity": "school",
-          "depth_m": 1.12
+          "depth_m": 0.75
         },
         {
           "name": "Montana Tution Classes",
           "amenity": "school",
-          "depth_m": 3.04
+          "depth_m": 0.85
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 1.04
-        },
-        {
-          "name": "Holy Rocery School",
-          "amenity": "school",
-          "depth_m": 1.07
-        },
-        {
-          "name": "Kalaeliya Primary School",
-          "amenity": "school",
-          "depth_m": 1.54
-        },
-        {
-          "name": "St.Xaviour School",
-          "amenity": "school",
-          "depth_m": 1.1
+          "depth_m": 0.35
         },
         {
           "name": "Sriwardana school POLPITIMUKALANA",
           "amenity": "school",
-          "depth_m": 3.98
+          "depth_m": 0.54
         },
         {
           "name": "ABC_1",
           "amenity": "school",
-          "depth_m": 3.23
+          "depth_m": 1.28
         },
         {
           "name": "ABC_3",
           "amenity": "school",
-          "depth_m": 3.23
+          "depth_m": 1.28
         },
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 4.29
-        },
-        {
-          "name": "nan",
-          "amenity": "nan",
-          "depth_m": 2.03
+          "depth_m": 1.29
         }
       ]
     }
@@ -469,30 +240,30 @@
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0667,
-    "calibrated_threshold": 0.675,
-    "random_forest_roc_auc": 0.9725,
-    "gradient_boosting_roc_auc": 0.9685,
-    "ensemble_roc_auc": 0.9726,
-    "ensemble_pr_auc": 0.6943,
-    "ensemble_f1_score": 0.685,
-    "ensemble_precision": 0.6019,
-    "ensemble_recall": 0.7946,
+    "positive_flood_fraction": 0.0803,
+    "calibrated_threshold": 0.7,
+    "random_forest_roc_auc": 0.9706,
+    "gradient_boosting_roc_auc": 0.9671,
+    "ensemble_roc_auc": 0.9705,
+    "ensemble_pr_auc": 0.7467,
+    "ensemble_f1_score": 0.7157,
+    "ensemble_precision": 0.6549,
+    "ensemble_recall": 0.7888,
     "feature_importances": {
-      "hand_m": 0.3172,
-      "scs_cn": 0.1731,
-      "worldcover_lulc": 0.1591,
-      "dem_conditioned": 0.1103,
-      "slope_deg": 0.0727,
-      "twi": 0.0383,
-      "s2_ndwi": 0.0328,
-      "drainage_density": 0.0268,
-      "s2_ndvi": 0.0267,
-      "dist_to_river_m": 0.0153,
-      "spi": 0.0104,
-      "gpm_imerg_extreme_mm": 0.0093,
-      "flow_accum": 0.0078
+      "hand_m": 0.2534,
+      "scs_cn": 0.1874,
+      "worldcover_lulc": 0.1835,
+      "slope_deg": 0.0887,
+      "dem_conditioned": 0.0866,
+      "s2_ndwi": 0.0406,
+      "twi": 0.0394,
+      "drainage_density": 0.0304,
+      "s2_ndvi": 0.0302,
+      "dist_to_river_m": 0.0256,
+      "gpm_imerg_extreme_mm": 0.0137,
+      "spi": 0.0106,
+      "flow_accum": 0.0099
     }
   },
-  "exported_at_utc": "2026-12-29T16:50:41.637036+00:00"
+  "exported_at_utc": "2026-12-30T05:35:28.570320+00:00"
 }

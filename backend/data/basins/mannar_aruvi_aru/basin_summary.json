@@ -1,0 +1,163 @@
+{
+  "basin_key": "mannar_aruvi_aru",
+  "name": "Mannar / Murunkan (Lower Malwathu Oya / Aruvi Aru), Sri Lanka",
+  "bbox_wgs84": [
+    79.92,
+    8.84,
+    80.08,
+    8.99
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Thanthirimale / Aruvi Aru (Malwathu Oya)",
+    "baseflow_m": 0.9,
+    "dmc_alert_m": 2.5,
+    "dmc_minor_m": 3.5,
+    "dmc_major_m": 4.5,
+    "scenarios_m": {
+      "minor_flood_2m": 1.0,
+      "major_flood_4m": 2.0,
+      "critical_flood_6m": 3.0
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 0,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.3928,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Mannar / Murunkan (Lower Malwathu Oya / Aruvi Aru), Sri Lanka",
+    "river_gauge": "Thanthirimale / Aruvi Aru (Malwathu Oya)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 178.5375,
+        "population_exposed": 17042
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 99.3636,
+        "population_exposed": 1515
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 16.3044,
+        "population_exposed": 84
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.0,
+        "population_exposed": 0
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.0,
+        "inundated_area_km2": 54.1818,
+        "population_exposed": 797,
+        "buildings_flooded": 77,
+        "estimated_damage_usd": 482682.84,
+        "estimated_damage_lkr": 144804853.0,
+        "roads_inundated_km": 47.553,
+        "critical_facilities_exposed": 0
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 2.0,
+        "inundated_area_km2": 100.5912,
+        "population_exposed": 2083,
+        "buildings_flooded": 276,
+        "estimated_damage_usd": 2657683.5,
+        "estimated_damage_lkr": 797305050.0,
+        "roads_inundated_km": 118.643,
+        "critical_facilities_exposed": 1
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 3.0,
+        "inundated_area_km2": 129.4182,
+        "population_exposed": 3869,
+        "buildings_flooded": 617,
+        "estimated_damage_usd": 6992097.0,
+        "estimated_damage_lkr": 2097629100.0,
+        "roads_inundated_km": 197.443,
+        "critical_facilities_exposed": 4
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [],
+      "major_flood_4m": [
+        {
+          "name": "Mn/Puthukkamam GTMS",
+          "amenity": "school",
+          "depth_m": 0.58
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Mn/Palaikuly RCTMS",
+          "amenity": "school",
+          "depth_m": 0.79
+        },
+        {
+          "name": "Mn/Puthukkamam GTMS",
+          "amenity": "school",
+          "depth_m": 1.08
+        },
+        {
+          "name": "Mn/Nochchikkulam RCTMS",
+          "amenity": "school",
+          "depth_m": 0.28
+        },
+        {
+          "name": "Mn/Maruthonduwan Velankulam GTMS",
+          "amenity": "school",
+          "depth_m": 0.27
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.3363,
+    "calibrated_threshold": 0.475,
+    "random_forest_roc_auc": 0.8388,
+    "gradient_boosting_roc_auc": 0.8384,
+    "ensemble_roc_auc": 0.8403,
+    "ensemble_pr_auc": 0.7316,
+    "ensemble_f1_score": 0.6575,
+    "ensemble_precision": 0.5769,
+    "ensemble_recall": 0.7642,
+    "feature_importances": {
+      "s2_ndwi": 0.2215,
+      "worldcover_lulc": 0.1551,
+      "s2_ndvi": 0.1527,
+      "scs_cn": 0.1509,
+      "dem_conditioned": 0.091,
+      "slope_deg": 0.0618,
+      "hand_m": 0.0454,
+      "twi": 0.0252,
+      "drainage_density": 0.0234,
+      "dist_to_river_m": 0.0201,
+      "flow_accum": 0.0196,
+      "spi": 0.0167,
+      "gpm_imerg_extreme_mm": 0.0164
+    }
+  },
+  "exported_at_utc": "2026-12-30T05:35:44.653802+00:00"
+}

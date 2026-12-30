@@ -1,0 +1,269 @@
+{
+  "basin_key": "nuwara_eliya_upper_kelani",
+  "name": "Nuwara Eliya / Hatton / Norwood (Upper Kelani & Kotmale), Sri Lanka",
+  "bbox_wgs84": [
+    80.55,
+    6.82,
+    80.7,
+    6.96
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Norwood (Kelani Ganga)",
+    "baseflow_m": 0.6,
+    "dmc_alert_m": 1.5,
+    "dmc_minor_m": 3.0,
+    "dmc_major_m": 4.5,
+    "scenarios_m": {
+      "minor_flood_2m": 1.5,
+      "major_flood_4m": 3.0,
+      "critical_flood_6m": 4.2
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 26,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 1.35,
+    "hand_vs_sar_jrc_csi": 0.1424,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Nuwara Eliya / Hatton / Norwood (Upper Kelani & Kotmale), Sri Lanka",
+    "river_gauge": "Norwood (Kelani Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 227.1465,
+        "population_exposed": 148470
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 27.8064,
+        "population_exposed": 12821
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 3.3219,
+        "population_exposed": 388
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.0,
+        "population_exposed": 0
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.5,
+        "inundated_area_km2": 11.0754,
+        "population_exposed": 11132,
+        "buildings_flooded": 746,
+        "estimated_damage_usd": 5573959.5,
+        "estimated_damage_lkr": 1672187850.0,
+        "roads_inundated_km": 100.324,
+        "critical_facilities_exposed": 7
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 3.0,
+        "inundated_area_km2": 16.2009,
+        "population_exposed": 16029,
+        "buildings_flooded": 1090,
+        "estimated_damage_usd": 15826858.0,
+        "estimated_damage_lkr": 4748057400.0,
+        "roads_inundated_km": 143.335,
+        "critical_facilities_exposed": 8
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 4.2,
+        "inundated_area_km2": 17.6229,
+        "population_exposed": 18212,
+        "buildings_flooded": 1201,
+        "estimated_damage_usd": 22441472.0,
+        "estimated_damage_lkr": 6732441600.0,
+        "roads_inundated_km": 156.607,
+        "critical_facilities_exposed": 11
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.58
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 0.56
+        },
+        {
+          "name": "Lindula Divisional Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.59
+        },
+        {
+          "name": "CP/N/Talawakele T.M.V",
+          "amenity": "school",
+          "depth_m": 0.55
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.59
+        },
+        {
+          "name": "Dell Tamil Vidyayam",
+          "amenity": "school",
+          "depth_m": 0.58
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.55
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.26
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 1.24
+        },
+        {
+          "name": "Lindula Divisional Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.27
+        },
+        {
+          "name": "CP/N/Talawakele T.M.V",
+          "amenity": "school",
+          "depth_m": 1.23
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.27
+        },
+        {
+          "name": "Holbrook Tamil Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.64
+        },
+        {
+          "name": "Dell Tamil Vidyayam",
+          "amenity": "school",
+          "depth_m": 1.26
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.22
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.8
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 1.78
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.65
+        },
+        {
+          "name": "Lindula Divisional Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.81
+        },
+        {
+          "name": "CP/N/Talawakele T.M.V",
+          "amenity": "school",
+          "depth_m": 1.77
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.81
+        },
+        {
+          "name": "Holbrook Tamil Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.18
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.67
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.49
+        },
+        {
+          "name": "Dell Tamil Vidyayam",
+          "amenity": "school",
+          "depth_m": 1.8
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.76
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.064,
+    "calibrated_threshold": 0.75,
+    "random_forest_roc_auc": 0.8315,
+    "gradient_boosting_roc_auc": 0.8148,
+    "ensemble_roc_auc": 0.8296,
+    "ensemble_pr_auc": 0.5349,
+    "ensemble_f1_score": 0.5288,
+    "ensemble_precision": 0.8893,
+    "ensemble_recall": 0.3763,
+    "feature_importances": {
+      "slope_deg": 0.1794,
+      "scs_cn": 0.1051,
+      "s2_ndwi": 0.1046,
+      "worldcover_lulc": 0.1004,
+      "dem_conditioned": 0.0977,
+      "s2_ndvi": 0.0861,
+      "hand_m": 0.0794,
+      "spi": 0.0724,
+      "twi": 0.0614,
+      "drainage_density": 0.0418,
+      "dist_to_river_m": 0.0331,
+      "flow_accum": 0.0215,
+      "gpm_imerg_extreme_mm": 0.0171
+    }
+  },
+  "exported_at_utc": "2026-12-30T05:33:52.739721+00:00"
+}

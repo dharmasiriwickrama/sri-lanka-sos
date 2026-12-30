@@ -11,17 +11,28 @@
   "grid_resolution_m": 30,
   "river_gauge": {
     "name": "Jaffna Lagoon / Valukkai Aru Drainage",
-    "baseflow_m": 0.8,
+    "baseflow_m": 0.5,
+    "dmc_alert_m": 1.2,
+    "dmc_minor_m": 1.6,
+    "dmc_major_m": 2.2,
     "scenarios_m": {
-      "minor_flood_2m": 1.0,
-      "major_flood_4m": 2.0,
-      "critical_flood_6m": 3.0
+      "minor_flood_2m": 0.45,
+      "major_flood_4m": 1.0,
+      "critical_flood_6m": 1.65
     }
   },
   "available_stage_geojsons": {
     "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
     "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
     "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 0,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.3825,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
   },
   "exposure_risk_summary": {
     "study_area": "Jaffna Peninsula (Lagoon & Urban Pluvial Drainage), Sri Lanka",
@@ -30,20 +41,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 176.6907,
-        "population_exposed": 225588
+        "area_km2": 156.6216,
+        "population_exposed": 260911
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 72.2781,
-        "population_exposed": 16355
+        "area_km2": 92.2536,
+        "population_exposed": 5567
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 6.1056,
-        "population_exposed": 527
+        "area_km2": 6.1992,
+        "population_exposed": 0
       },
       {
         "hazard_class_id": 4,
@@ -55,66 +66,67 @@
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
-        "stage_rise_m": 1.0,
-        "inundated_area_km2": 11.2635,
-        "population_exposed": 3896,
-        "buildings_flooded": 263,
-        "estimated_damage_usd": 1341706.88,
-        "estimated_damage_lkr": 402512062.0,
-        "roads_inundated_km": 30.851,
+        "stage_rise_m": 0.45,
+        "inundated_area_km2": 9.0684,
+        "population_exposed": 151,
+        "buildings_flooded": 27,
+        "estimated_damage_usd": 115800.06,
+        "estimated_damage_lkr": 34740019.0,
+        "roads_inundated_km": 3.543,
         "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
-        "stage_rise_m": 2.0,
-        "inundated_area_km2": 32.4783,
-        "population_exposed": 10718,
-        "buildings_flooded": 773,
-        "estimated_damage_usd": 6780903.5,
-        "estimated_damage_lkr": 2034271050.0,
-        "roads_inundated_km": 85.178,
-        "critical_facilities_exposed": 0
+        "stage_rise_m": 1.0,
+        "inundated_area_km2": 48.3534,
+        "population_exposed": 6653,
+        "buildings_flooded": 1404,
+        "estimated_damage_usd": 8929876.0,
+        "estimated_damage_lkr": 2678962800.0,
+        "roads_inundated_km": 111.351,
+        "critical_facilities_exposed": 2
       },
       {
         "scenario": "critical_flood_6m",
-        "stage_rise_m": 3.0,
-        "inundated_area_km2": 76.8042,
-        "population_exposed": 33119,
-        "buildings_flooded": 2526,
-        "estimated_damage_usd": 35063040.0,
-        "estimated_damage_lkr": 10518912000.0,
-        "roads_inundated_km": 241.65,
-        "critical_facilities_exposed": 5
+        "stage_rise_m": 1.65,
+        "inundated_area_km2": 77.9634,
+        "population_exposed": 12697,
+        "buildings_flooded": 2807,
+        "estimated_damage_usd": 24667072.0,
+        "estimated_damage_lkr": 7400121600.0,
+        "roads_inundated_km": 230.497,
+        "critical_facilities_exposed": 3
       }
     ],
     "critical_facilities_by_scenario": {
       "minor_flood_2m": [],
-      "major_flood_4m": [],
-      "critical_flood_6m": [
+      "major_flood_4m": [
         {
           "name": "J/Atchelu Saivapragasa Vidyalayam",
           "amenity": "school",
-          "depth_m": 0.84
-        },
-        {
-          "name": "J - Punnakaikkadduvan Sithyvinayagar Vidyalayam",
-          "amenity": "school",
-          "depth_m": 0.81
+          "depth_m": 0.42
         },
         {
           "name": "J/Atchelu MMTMS",
           "amenity": "school",
-          "depth_m": 0.71
+          "depth_m": 0.26
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Jaffna Prison",
+          "amenity": "police",
+          "depth_m": 0.45
         },
         {
-          "name": "J/Urumpirai Hindu College Ground",
+          "name": "J/Atchelu Saivapragasa Vidyalayam",
           "amenity": "school",
-          "depth_m": 1.08
+          "depth_m": 0.75
         },
         {
-          "name": "Chunnakam Grid Substation",
-          "amenity": "nan",
-          "depth_m": 1.04
+          "name": "J/Atchelu MMTMS",
+          "amenity": "school",
+          "depth_m": 0.6
         }
       ]
     }
@@ -122,30 +134,30 @@
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.2514,
-    "calibrated_threshold": 0.625,
-    "random_forest_roc_auc": 0.9425,
-    "gradient_boosting_roc_auc": 0.9416,
-    "ensemble_roc_auc": 0.9427,
-    "ensemble_pr_auc": 0.7953,
-    "ensemble_f1_score": 0.8076,
-    "ensemble_precision": 0.7638,
-    "ensemble_recall": 0.8568,
+    "positive_flood_fraction": 0.3253,
+    "calibrated_threshold": 0.475,
+    "random_forest_roc_auc": 0.9394,
+    "gradient_boosting_roc_auc": 0.9379,
+    "ensemble_roc_auc": 0.9395,
+    "ensemble_pr_auc": 0.8722,
+    "ensemble_f1_score": 0.7997,
+    "ensemble_precision": 0.7211,
+    "ensemble_recall": 0.8976,
     "feature_importances": {
-      "worldcover_lulc": 0.2095,
-      "dem_conditioned": 0.194,
-      "s2_ndwi": 0.1773,
-      "s2_ndvi": 0.1086,
-      "hand_m": 0.0948,
-      "scs_cn": 0.0795,
-      "slope_deg": 0.0559,
-      "twi": 0.0217,
-      "gpm_imerg_extreme_mm": 0.015,
-      "drainage_density": 0.0138,
-      "dist_to_river_m": 0.0108,
-      "spi": 0.0104,
-      "flow_accum": 0.0087
+      "dem_conditioned": 0.2686,
+      "worldcover_lulc": 0.1604,
+      "s2_ndwi": 0.1466,
+      "hand_m": 0.1105,
+      "s2_ndvi": 0.0914,
+      "scs_cn": 0.0817,
+      "slope_deg": 0.0501,
+      "twi": 0.0211,
+      "drainage_density": 0.0184,
+      "flow_accum": 0.0143,
+      "spi": 0.0137,
+      "dist_to_river_m": 0.0126,
+      "gpm_imerg_extreme_mm": 0.0107
     }
   },
-  "exported_at_utc": "2026-12-29T16:50:42.456092+00:00"
+  "exported_at_utc": "2026-12-30T05:35:44.383127+00:00"
 }

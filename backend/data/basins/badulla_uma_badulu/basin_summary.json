@@ -1,0 +1,158 @@
+{
+  "basin_key": "badulla_uma_badulu",
+  "name": "Badulla / Thaldena (Badulu Oya & Uma Oya Valley), Sri Lanka",
+  "bbox_wgs84": [
+    81.0,
+    6.94,
+    81.14,
+    7.09
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Thaldena (Badulu Oya / Mahaweli)",
+    "baseflow_m": 1.1,
+    "dmc_alert_m": 3.0,
+    "dmc_minor_m": 4.0,
+    "dmc_major_m": 5.0,
+    "scenarios_m": {
+      "minor_flood_2m": 1.0,
+      "major_flood_4m": 2.0,
+      "critical_flood_6m": 3.2
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 0,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 1.35,
+    "hand_vs_sar_jrc_csi": 0.0026,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Badulla / Thaldena (Badulu Oya & Uma Oya Valley), Sri Lanka",
+    "river_gauge": "Thaldena (Badulu Oya / Mahaweli)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 208.6452,
+        "population_exposed": 142498
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 49.1229,
+        "population_exposed": 8979
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 0.0081,
+        "population_exposed": 0
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.0,
+        "population_exposed": 0
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.0,
+        "inundated_area_km2": 3.2796,
+        "population_exposed": 5219,
+        "buildings_flooded": 1001,
+        "estimated_damage_usd": 7630346.0,
+        "estimated_damage_lkr": 2289103800.0,
+        "roads_inundated_km": 18.582,
+        "critical_facilities_exposed": 0
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 2.0,
+        "inundated_area_km2": 3.9267,
+        "population_exposed": 7024,
+        "buildings_flooded": 1368,
+        "estimated_damage_usd": 17878924.0,
+        "estimated_damage_lkr": 5363677200.0,
+        "roads_inundated_km": 26.752,
+        "critical_facilities_exposed": 2
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 3.2,
+        "inundated_area_km2": 4.3344,
+        "population_exposed": 8152,
+        "buildings_flooded": 1620,
+        "estimated_damage_usd": 28854244.0,
+        "estimated_damage_lkr": 8656273200.0,
+        "roads_inundated_km": 31.937,
+        "critical_facilities_exposed": 2
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [],
+      "major_flood_4m": [
+        {
+          "name": "soranatota pimary school",
+          "amenity": "school",
+          "depth_m": 0.3
+        },
+        {
+          "name": "Sujatha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.37
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "soranatota pimary school",
+          "amenity": "school",
+          "depth_m": 0.84
+        },
+        {
+          "name": "Sujatha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.06
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0847,
+    "calibrated_threshold": 0.675,
+    "random_forest_roc_auc": 0.8336,
+    "gradient_boosting_roc_auc": 0.8313,
+    "ensemble_roc_auc": 0.8353,
+    "ensemble_pr_auc": 0.4012,
+    "ensemble_f1_score": 0.4262,
+    "ensemble_precision": 0.3894,
+    "ensemble_recall": 0.4708,
+    "feature_importances": {
+      "slope_deg": 0.3493,
+      "spi": 0.1209,
+      "s2_ndwi": 0.0816,
+      "twi": 0.0804,
+      "s2_ndvi": 0.0637,
+      "hand_m": 0.0612,
+      "dem_conditioned": 0.0561,
+      "drainage_density": 0.0431,
+      "dist_to_river_m": 0.0405,
+      "scs_cn": 0.0312,
+      "flow_accum": 0.0306,
+      "worldcover_lulc": 0.0242,
+      "gpm_imerg_extreme_mm": 0.0173
+    }
+  },
+  "exported_at_utc": "2026-12-30T05:40:07.038190+00:00"
+}

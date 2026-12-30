@@ -1,0 +1,173 @@
+{
+  "basin_key": "kalutara_lower_kalu",
+  "name": "Kalutara / Putupaula (Lower Kalu Ganga Basin), Sri Lanka",
+  "bbox_wgs84": [
+    79.93,
+    6.53,
+    80.07,
+    6.66
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Putupaula (Kalu Ganga)",
+    "baseflow_m": 1.2,
+    "dmc_alert_m": 3.0,
+    "dmc_minor_m": 4.0,
+    "dmc_major_m": 5.0,
+    "scenarios_m": {
+      "minor_flood_2m": 1.0,
+      "major_flood_4m": 2.0,
+      "critical_flood_6m": 3.0
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 0,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.3895,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Kalutara / Putupaula (Lower Kalu Ganga Basin), Sri Lanka",
+    "river_gauge": "Putupaula (Kalu Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 154.917,
+        "population_exposed": 253972
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 63.6138,
+        "population_exposed": 16595
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 6.1776,
+        "population_exposed": 1296
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.0,
+        "population_exposed": 0
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.0,
+        "inundated_area_km2": 39.645,
+        "population_exposed": 14270,
+        "buildings_flooded": 3368,
+        "estimated_damage_usd": 20103700.0,
+        "estimated_damage_lkr": 6031110000.0,
+        "roads_inundated_km": 113.66,
+        "critical_facilities_exposed": 1
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 2.0,
+        "inundated_area_km2": 61.8435,
+        "population_exposed": 38850,
+        "buildings_flooded": 9122,
+        "estimated_damage_usd": 85584112.0,
+        "estimated_damage_lkr": 25675233600.0,
+        "roads_inundated_km": 275.293,
+        "critical_facilities_exposed": 2
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 3.0,
+        "inundated_area_km2": 68.5863,
+        "population_exposed": 50063,
+        "buildings_flooded": 11903,
+        "estimated_damage_usd": 161921392.0,
+        "estimated_damage_lkr": 48576417600.0,
+        "roads_inundated_km": 349.26,
+        "critical_facilities_exposed": 4
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "Bandaranayake Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.57
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Dharmapala Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.45
+        },
+        {
+          "name": "Bandaranayake Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.16
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Dharmapala Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.9
+        },
+        {
+          "name": "Buddhist Primary School",
+          "amenity": "school",
+          "depth_m": 0.7
+        },
+        {
+          "name": "AURA AESTHETICS CLINIC",
+          "amenity": "hospital",
+          "depth_m": 0.3
+        },
+        {
+          "name": "Bandaranayake Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.74
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.1236,
+    "calibrated_threshold": 0.625,
+    "random_forest_roc_auc": 0.8771,
+    "gradient_boosting_roc_auc": 0.8812,
+    "ensemble_roc_auc": 0.8812,
+    "ensemble_pr_auc": 0.4972,
+    "ensemble_f1_score": 0.4983,
+    "ensemble_precision": 0.3631,
+    "ensemble_recall": 0.7937,
+    "feature_importances": {
+      "dem_conditioned": 0.2542,
+      "hand_m": 0.177,
+      "worldcover_lulc": 0.1116,
+      "s2_ndwi": 0.0873,
+      "twi": 0.0809,
+      "slope_deg": 0.0731,
+      "scs_cn": 0.0677,
+      "s2_ndvi": 0.052,
+      "drainage_density": 0.0257,
+      "dist_to_river_m": 0.0242,
+      "flow_accum": 0.0235,
+      "spi": 0.0229
+    }
+  },
+  "exported_at_utc": "2026-12-30T05:35:28.746874+00:00"
+}

@@ -11,17 +11,28 @@
   "grid_resolution_m": 30,
   "river_gauge": {
     "name": "Peradeniya (Mahaweli Ganga)",
-    "baseflow_m": 2.0,
+    "baseflow_m": 1.92,
+    "dmc_alert_m": 5.0,
+    "dmc_minor_m": 7.0,
+    "dmc_major_m": 9.0,
     "scenarios_m": {
       "minor_flood_2m": 2.0,
       "major_flood_4m": 4.0,
-      "critical_flood_6m": 6.0
+      "critical_flood_6m": 5.5
     }
   },
   "available_stage_geojsons": {
     "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
     "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
     "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 8,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 1.35,
+    "hand_vs_sar_jrc_csi": 0.0803,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
   },
   "exposure_risk_summary": {
     "study_area": "Kandy / Akurana Urban Valley (Mahaweli Basin), Sri Lanka",
@@ -30,103 +41,318 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 177.1632,
-        "population_exposed": 366324
+        "area_km2": 158.8113,
+        "population_exposed": 353547
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 12.4488,
-        "population_exposed": 21272
+        "area_km2": 29.52,
+        "population_exposed": 67262
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 0.4752,
-        "population_exposed": 959
+        "area_km2": 2.8935,
+        "population_exposed": 3921
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 1.2888,
-        "population_exposed": 2261
+        "area_km2": 0.1512,
+        "population_exposed": 127
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 2.0,
-        "inundated_area_km2": 3.2958,
-        "population_exposed": 8164,
-        "buildings_flooded": 393,
-        "estimated_damage_usd": 4354867.0,
-        "estimated_damage_lkr": 1306460100.0,
-        "roads_inundated_km": 29.755,
-        "critical_facilities_exposed": 2
+        "inundated_area_km2": 20.9943,
+        "population_exposed": 61060,
+        "buildings_flooded": 6460,
+        "estimated_damage_usd": 76984808.0,
+        "estimated_damage_lkr": 23095442400.0,
+        "roads_inundated_km": 336.743,
+        "critical_facilities_exposed": 15
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 4.0,
-        "inundated_area_km2": 3.8205,
-        "population_exposed": 10111,
-        "buildings_flooded": 561,
-        "estimated_damage_usd": 12864362.0,
-        "estimated_damage_lkr": 3859308600.0,
-        "roads_inundated_km": 37.586,
-        "critical_facilities_exposed": 2
+        "inundated_area_km2": 28.2483,
+        "population_exposed": 80982,
+        "buildings_flooded": 7992,
+        "estimated_damage_usd": 157616736.0,
+        "estimated_damage_lkr": 47285020800.0,
+        "roads_inundated_km": 436.433,
+        "critical_facilities_exposed": 17
       },
       {
         "scenario": "critical_flood_6m",
-        "stage_rise_m": 6.0,
-        "inundated_area_km2": 4.2021,
-        "population_exposed": 11282,
-        "buildings_flooded": 660,
-        "estimated_damage_usd": 18241178.0,
-        "estimated_damage_lkr": 5472353400.0,
-        "roads_inundated_km": 42.98,
-        "critical_facilities_exposed": 3
+        "stage_rise_m": 5.5,
+        "inundated_area_km2": 30.4974,
+        "population_exposed": 87794,
+        "buildings_flooded": 8463,
+        "estimated_damage_usd": 200478128.0,
+        "estimated_damage_lkr": 60143438400.0,
+        "roads_inundated_km": 463.335,
+        "critical_facilities_exposed": 18
       }
     ],
     "critical_facilities_by_scenario": {
       "minor_flood_2m": [
         {
+          "name": "Zahira College",
+          "amenity": "school",
+          "depth_m": 0.39
+        },
+        {
+          "name": "Katugastota",
+          "amenity": "police",
+          "depth_m": 0.47
+        },
+        {
           "name": "Fire Brigade Kandy",
           "amenity": "fire_station",
-          "depth_m": 0.8
+          "depth_m": 0.9
+        },
+        {
+          "name": "Vidyaloka Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.68
+        },
+        {
+          "name": "St. Anthony's Girls College",
+          "amenity": "school",
+          "depth_m": 1.37
+        },
+        {
+          "name": "Sri Rahula College",
+          "amenity": "school",
+          "depth_m": 0.62
+        },
+        {
+          "name": "Peradeniya Police Station",
+          "amenity": "police",
+          "depth_m": 0.54
+        },
+        {
+          "name": "Sussex International School",
+          "amenity": "school",
+          "depth_m": 0.57
+        },
+        {
+          "name": "Colombo International School",
+          "amenity": "school",
+          "depth_m": 0.64
+        },
+        {
+          "name": "St. Anthony's College",
+          "amenity": "school",
+          "depth_m": 0.66
         },
         {
           "name": "nan",
           "amenity": "fire_station",
-          "depth_m": 0.8
+          "depth_m": 0.9
+        },
+        {
+          "name": "Senkadagala Veerodara Vidyalaya - Mawaweli Uyana",
+          "amenity": "school",
+          "depth_m": 0.57
+        },
+        {
+          "name": "Ranawana Janaraja Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.93
+        },
+        {
+          "name": "Wattarantenna Primary Substation",
+          "amenity": "nan",
+          "depth_m": 0.75
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 0.75
         }
       ],
       "major_flood_4m": [
         {
-          "name": "Fire Brigade Kandy",
-          "amenity": "fire_station",
-          "depth_m": 2.8
+          "name": "Zahira College",
+          "amenity": "school",
+          "depth_m": 1.29
         },
         {
-          "name": "nan",
-          "amenity": "fire_station",
-          "depth_m": 2.8
-        }
-      ],
-      "critical_flood_6m": [
+          "name": "Katugastota",
+          "amenity": "police",
+          "depth_m": 1.6
+        },
         {
           "name": "Fire Brigade Kandy",
           "amenity": "fire_station",
-          "depth_m": 4.8
+          "depth_m": 1.8
+        },
+        {
+          "name": "Vidyaloka Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.58
         },
         {
           "name": "Amaya Medical Consultations",
           "amenity": "clinic",
-          "depth_m": 1.42
+          "depth_m": 0.56
+        },
+        {
+          "name": "St. Anthony's Girls College",
+          "amenity": "school",
+          "depth_m": 2.95
+        },
+        {
+          "name": "Sri Rahula College",
+          "amenity": "school",
+          "depth_m": 1.52
+        },
+        {
+          "name": "Peradeniya Police Station",
+          "amenity": "police",
+          "depth_m": 1.44
+        },
+        {
+          "name": "Central College",
+          "amenity": "school",
+          "depth_m": 0.82
+        },
+        {
+          "name": "Sussex International School",
+          "amenity": "school",
+          "depth_m": 1.47
+        },
+        {
+          "name": "Colombo International School",
+          "amenity": "school",
+          "depth_m": 1.54
+        },
+        {
+          "name": "St. Anthony's College",
+          "amenity": "school",
+          "depth_m": 1.56
         },
         {
           "name": "nan",
           "amenity": "fire_station",
-          "depth_m": 4.8
+          "depth_m": 1.8
+        },
+        {
+          "name": "Senkadagala Veerodara Vidyalaya - Mawaweli Uyana",
+          "amenity": "school",
+          "depth_m": 1.47
+        },
+        {
+          "name": "Ranawana Janaraja Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.05
+        },
+        {
+          "name": "Wattarantenna Primary Substation",
+          "amenity": "nan",
+          "depth_m": 1.65
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 1.65
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Zahira College",
+          "amenity": "school",
+          "depth_m": 1.97
+        },
+        {
+          "name": "Katugastota",
+          "amenity": "police",
+          "depth_m": 2.45
+        },
+        {
+          "name": "Fire Brigade Kandy",
+          "amenity": "fire_station",
+          "depth_m": 2.47
+        },
+        {
+          "name": "Vidyaloka Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.26
+        },
+        {
+          "name": "Amaya Medical Consultations",
+          "amenity": "clinic",
+          "depth_m": 1.24
+        },
+        {
+          "name": "St. Anthony's Girls College",
+          "amenity": "school",
+          "depth_m": 4.13
+        },
+        {
+          "name": "Sri Rahula College",
+          "amenity": "school",
+          "depth_m": 2.2
+        },
+        {
+          "name": "Peradeniya Police Station",
+          "amenity": "police",
+          "depth_m": 2.11
+        },
+        {
+          "name": "Central College",
+          "amenity": "school",
+          "depth_m": 1.49
+        },
+        {
+          "name": "Sussex International School",
+          "amenity": "school",
+          "depth_m": 2.15
+        },
+        {
+          "name": "Colombo International School",
+          "amenity": "school",
+          "depth_m": 2.21
+        },
+        {
+          "name": "Sarasavi Uyana Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.53
+        },
+        {
+          "name": "St. Anthony's College",
+          "amenity": "school",
+          "depth_m": 2.24
+        },
+        {
+          "name": "nan",
+          "amenity": "fire_station",
+          "depth_m": 2.47
+        },
+        {
+          "name": "Senkadagala Veerodara Vidyalaya - Mawaweli Uyana",
+          "amenity": "school",
+          "depth_m": 2.15
+        },
+        {
+          "name": "Ranawana Janaraja Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.9
+        },
+        {
+          "name": "Wattarantenna Primary Substation",
+          "amenity": "nan",
+          "depth_m": 2.33
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 2.33
         }
       ]
     }
@@ -134,30 +360,30 @@
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0255,
-    "calibrated_threshold": 0.725,
-    "random_forest_roc_auc": 0.8561,
-    "gradient_boosting_roc_auc": 0.8297,
-    "ensemble_roc_auc": 0.8525,
-    "ensemble_pr_auc": 0.2482,
-    "ensemble_f1_score": 0.3348,
-    "ensemble_precision": 0.3726,
-    "ensemble_recall": 0.3039,
+    "positive_flood_fraction": 0.0379,
+    "calibrated_threshold": 0.65,
+    "random_forest_roc_auc": 0.8367,
+    "gradient_boosting_roc_auc": 0.8319,
+    "ensemble_roc_auc": 0.84,
+    "ensemble_pr_auc": 0.3429,
+    "ensemble_f1_score": 0.3851,
+    "ensemble_precision": 0.3818,
+    "ensemble_recall": 0.3884,
     "feature_importances": {
-      "slope_deg": 0.2103,
-      "dem_conditioned": 0.1578,
-      "hand_m": 0.1028,
-      "spi": 0.1016,
-      "s2_ndwi": 0.0766,
-      "twi": 0.0691,
-      "dist_to_river_m": 0.0626,
-      "s2_ndvi": 0.0577,
-      "drainage_density": 0.0404,
-      "flow_accum": 0.0359,
-      "worldcover_lulc": 0.0358,
-      "scs_cn": 0.0326,
-      "gpm_imerg_extreme_mm": 0.0168
+      "slope_deg": 0.1945,
+      "s2_ndwi": 0.1312,
+      "spi": 0.0947,
+      "s2_ndvi": 0.0902,
+      "hand_m": 0.088,
+      "twi": 0.0762,
+      "dem_conditioned": 0.0742,
+      "dist_to_river_m": 0.0537,
+      "worldcover_lulc": 0.0486,
+      "scs_cn": 0.0471,
+      "drainage_density": 0.0429,
+      "flow_accum": 0.04,
+      "gpm_imerg_extreme_mm": 0.0187
     }
   },
-  "exported_at_utc": "2026-12-29T16:50:41.464087+00:00"
+  "exported_at_utc": "2026-12-30T05:46:08.648477+00:00"
 }

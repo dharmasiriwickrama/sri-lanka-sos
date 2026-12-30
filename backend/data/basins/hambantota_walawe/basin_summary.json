@@ -1,0 +1,136 @@
+{
+  "basin_key": "hambantota_walawe",
+  "name": "Hambantota / Ambalantota (Lower Walawe Ganga), Sri Lanka",
+  "bbox_wgs84": [
+    80.95,
+    6.08,
+    81.1,
+    6.23
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Moraketiya (Walawe Ganga)",
+    "baseflow_m": 1.1,
+    "dmc_alert_m": 3.5,
+    "dmc_minor_m": 5.0,
+    "dmc_major_m": 7.0,
+    "scenarios_m": {
+      "minor_flood_2m": 1.5,
+      "major_flood_4m": 3.5,
+      "critical_flood_6m": 4.8
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 414,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.3797,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Hambantota / Ambalantota (Lower Walawe Ganga), Sri Lanka",
+    "river_gauge": "Moraketiya (Walawe Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 181.395,
+        "population_exposed": 67280
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 72.3231,
+        "population_exposed": 5255
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 22.3839,
+        "population_exposed": 1211
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.1224,
+        "population_exposed": 54
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.5,
+        "inundated_area_km2": 51.273,
+        "population_exposed": 3522,
+        "buildings_flooded": 46,
+        "estimated_damage_usd": 375437.16,
+        "estimated_damage_lkr": 112631147.0,
+        "roads_inundated_km": 88.222,
+        "critical_facilities_exposed": 0
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 3.5,
+        "inundated_area_km2": 74.2842,
+        "population_exposed": 7690,
+        "buildings_flooded": 132,
+        "estimated_damage_usd": 2087986.25,
+        "estimated_damage_lkr": 626395875.0,
+        "roads_inundated_km": 179.056,
+        "critical_facilities_exposed": 0
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 4.8,
+        "inundated_area_km2": 82.9008,
+        "population_exposed": 11189,
+        "buildings_flooded": 216,
+        "estimated_damage_usd": 3782252.75,
+        "estimated_damage_lkr": 1134675825.0,
+        "roads_inundated_km": 237.668,
+        "critical_facilities_exposed": 0
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [],
+      "major_flood_4m": [],
+      "critical_flood_6m": []
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.1956,
+    "calibrated_threshold": 0.625,
+    "random_forest_roc_auc": 0.9183,
+    "gradient_boosting_roc_auc": 0.9191,
+    "ensemble_roc_auc": 0.9199,
+    "ensemble_pr_auc": 0.6685,
+    "ensemble_f1_score": 0.7019,
+    "ensemble_precision": 0.649,
+    "ensemble_recall": 0.7641,
+    "feature_importances": {
+      "s2_ndwi": 0.2058,
+      "scs_cn": 0.1546,
+      "worldcover_lulc": 0.144,
+      "s2_ndvi": 0.1279,
+      "slope_deg": 0.1256,
+      "hand_m": 0.0715,
+      "twi": 0.0474,
+      "dem_conditioned": 0.0459,
+      "drainage_density": 0.0181,
+      "spi": 0.017,
+      "dist_to_river_m": 0.0169,
+      "flow_accum": 0.0149,
+      "gpm_imerg_extreme_mm": 0.0105
+    }
+  },
+  "exported_at_utc": "2026-12-30T05:33:52.899455+00:00"
+}

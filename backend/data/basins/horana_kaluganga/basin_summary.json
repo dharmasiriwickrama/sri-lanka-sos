@@ -10,12 +10,15 @@
   "target_crs": "EPSG:32644",
   "grid_resolution_m": 30,
   "river_gauge": {
-    "name": "Millakanda / Ellagawa (Kalu Ganga)",
-    "baseflow_m": 2.5,
+    "name": "Ellagawa / Millakanda (Kalu Ganga)",
+    "baseflow_m": 4.58,
+    "dmc_alert_m": 10.0,
+    "dmc_minor_m": 10.7,
+    "dmc_major_m": 12.2,
     "scenarios_m": {
-      "minor_flood_2m": 2.0,
-      "major_flood_4m": 4.0,
-      "critical_flood_6m": 6.0
+      "minor_flood_2m": 0.7,
+      "major_flood_4m": 2.2,
+      "critical_flood_6m": 3.4
     }
   },
   "available_stage_geojsons": {
@@ -23,67 +26,75 @@
     "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
     "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
   },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 28,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.1759,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+  },
   "exposure_risk_summary": {
     "study_area": "Horana / Kalu Ganga Lower-Middle Basin, Sri Lanka",
-    "river_gauge": "Millakanda / Ellagawa (Kalu Ganga)",
+    "river_gauge": "Ellagawa / Millakanda (Kalu Ganga)",
     "compound_hazard_exposure": [
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 174.5586,
-        "population_exposed": 142877
+        "area_km2": 180.9171,
+        "population_exposed": 175808
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 21.4542,
-        "population_exposed": 16420
+        "area_km2": 19.3518,
+        "population_exposed": 8601
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 8.208,
-        "population_exposed": 6587
+        "area_km2": 6.3243,
+        "population_exposed": 1948
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 2.3724,
-        "population_exposed": 1413
+        "area_km2": 0.0,
+        "population_exposed": 0
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
-        "stage_rise_m": 2.0,
-        "inundated_area_km2": 15.426,
-        "population_exposed": 12489,
-        "buildings_flooded": 1103,
-        "estimated_damage_usd": 10248769.0,
-        "estimated_damage_lkr": 3074630700.0,
-        "roads_inundated_km": 71.346,
+        "stage_rise_m": 0.7,
+        "inundated_area_km2": 10.6866,
+        "population_exposed": 3619,
+        "buildings_flooded": 576,
+        "estimated_damage_usd": 3214031.0,
+        "estimated_damage_lkr": 964209300.0,
+        "roads_inundated_km": 42.588,
         "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
-        "stage_rise_m": 4.0,
-        "inundated_area_km2": 26.9424,
-        "population_exposed": 23409,
-        "buildings_flooded": 2837,
-        "estimated_damage_usd": 58769352.0,
-        "estimated_damage_lkr": 17630805600.0,
-        "roads_inundated_km": 152.53,
+        "stage_rise_m": 2.2,
+        "inundated_area_km2": 23.8419,
+        "population_exposed": 10928,
+        "buildings_flooded": 2173,
+        "estimated_damage_usd": 27113336.0,
+        "estimated_damage_lkr": 8134000800.0,
+        "roads_inundated_km": 117.316,
         "critical_facilities_exposed": 0
       },
       {
         "scenario": "critical_flood_6m",
-        "stage_rise_m": 6.0,
-        "inundated_area_km2": 35.5302,
-        "population_exposed": 30669,
-        "buildings_flooded": 5022,
-        "estimated_damage_usd": 119267008.0,
-        "estimated_damage_lkr": 35780102400.0,
-        "roads_inundated_km": 233.12,
+        "stage_rise_m": 3.4,
+        "inundated_area_km2": 28.7721,
+        "population_exposed": 15189,
+        "buildings_flooded": 3371,
+        "estimated_damage_usd": 53123492.0,
+        "estimated_damage_lkr": 15937047600.0,
+        "roads_inundated_km": 158.262,
         "critical_facilities_exposed": 0
       }
     ],
@@ -96,30 +107,30 @@
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0357,
-    "calibrated_threshold": 0.65,
-    "random_forest_roc_auc": 0.9395,
-    "gradient_boosting_roc_auc": 0.9337,
-    "ensemble_roc_auc": 0.9405,
-    "ensemble_pr_auc": 0.4007,
-    "ensemble_f1_score": 0.4596,
-    "ensemble_precision": 0.366,
-    "ensemble_recall": 0.6176,
+    "positive_flood_fraction": 0.0548,
+    "calibrated_threshold": 0.7,
+    "random_forest_roc_auc": 0.9352,
+    "gradient_boosting_roc_auc": 0.9322,
+    "ensemble_roc_auc": 0.937,
+    "ensemble_pr_auc": 0.5299,
+    "ensemble_f1_score": 0.5591,
+    "ensemble_precision": 0.4871,
+    "ensemble_recall": 0.656,
     "feature_importances": {
-      "dem_conditioned": 0.261,
-      "hand_m": 0.1698,
-      "slope_deg": 0.1216,
-      "worldcover_lulc": 0.0822,
-      "scs_cn": 0.0688,
-      "s2_ndvi": 0.065,
-      "s2_ndwi": 0.0625,
-      "twi": 0.0576,
-      "gpm_imerg_extreme_mm": 0.0312,
-      "drainage_density": 0.0243,
-      "spi": 0.0215,
-      "dist_to_river_m": 0.0199,
-      "flow_accum": 0.0145
+      "dem_conditioned": 0.2242,
+      "hand_m": 0.1572,
+      "slope_deg": 0.1086,
+      "worldcover_lulc": 0.0987,
+      "scs_cn": 0.0792,
+      "s2_ndwi": 0.0691,
+      "twi": 0.0638,
+      "s2_ndvi": 0.0636,
+      "gpm_imerg_extreme_mm": 0.0398,
+      "spi": 0.0291,
+      "dist_to_river_m": 0.0248,
+      "drainage_density": 0.0231,
+      "flow_accum": 0.0189
     }
   },
-  "exported_at_utc": "2026-12-29T16:50:41.300626+00:00"
+  "exported_at_utc": "2026-12-30T05:35:28.347505+00:00"
 }
