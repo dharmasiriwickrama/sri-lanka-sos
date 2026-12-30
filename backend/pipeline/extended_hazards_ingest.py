@@ -12,7 +12,7 @@ from __future__ import annotations
 import json
 import logging
 import math
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -194,6 +194,112 @@ def _save_duckdb_table(table_name: str, parquet_name: str, rows: list[dict[str, 
         conn.execute(f"CREATE OR REPLACE TABLE {table_name} AS SELECT * FROM read_parquet('{p.as_posix()}')")
 
 
+def _fmt_hour_12h(iso_hr: str, today_date_str: str) -> str:
+    """Format 'YYYY-MM-DDTHH:00' into human-friendly Sri Lanka 12-hour time like '2 PM' or 'Tmrw 3 PM'."""
+    try:
+        date_part, time_part = iso_hr.split("T")
+        hr_i = int(time_part.split(":")[0])
+        suffix = "AM" if hr_i < 12 else "PM"
+        hr_12 = 12 if hr_i % 12 == 0 else hr_i % 12
+        prefix = "Tmrw " if date_part != today_date_str else ""
+        return f"{prefix}{hr_12} {suffix}"
+    except Exception:
+        return iso_hr
+
+
+def _score_hourly_cg_lightning(
+    cape: float,
+    cin: float,
+    li: float,
+    showers: float,
+    precip: float,
+    deep_cld: float,
+    gust: float,
+    dew_pt: float,
+    wcode: int,
+    pop: float,
+    oro_boost: float = 1.0,
+) -> tuple[int, str, float, bool, bool]:
+    """Coincident hourly Cloud-to-Ground (CG) lightning & thunderstorm core physics scorer.
+    Returns: (score_0_100, risk_level, est_cg_flashes_km2_hr, has_mod_core, has_strong_core).
+    """
+    storm_wmo = wcode in (95, 96, 99)
+    eff_conv = max(showers, precip * 0.70)
+    abs_cin = abs(cin)
+    cin_gate = math.exp(-max(0.0, abs_cin - 25.0) / 65.0)
+    moist_f = max(0.45, min(1.05, 0.65 + (dew_pt - 20.0) * 0.06))
+    ice_f = max(0.35, min(1.05, 0.35 + (deep_cld / 100.0) * 0.70))
+    pop_f = max(0.45, min(1.05, 0.45 + (pop / 100.0) * 0.60))
+    romps_flux = (cape / 1000.0) * eff_conv
+
+    has_strong = storm_wmo or (
+        eff_conv >= 2.5
+        and deep_cld >= 55.0
+        and cape >= 1400.0
+        and li <= -3.0
+        and abs_cin <= 45.0
+        and pop >= 45.0
+    )
+    has_mod = has_strong or (
+        eff_conv >= 1.0
+        and deep_cld >= 40.0
+        and cape >= 950.0
+        and abs_cin <= 65.0
+        and pop >= 35.0
+    )
+
+    est_cg = round(min(15.0, 0.22 * romps_flux * cin_gate * ice_f), 2) if (storm_wmo or has_mod) else 0.0
+    if storm_wmo:
+        est_cg = max(2.5, est_cg)
+
+    gust_b = min(15.0, max(0.0, (gust - 35.0) * 0.65))
+    raw = (
+        min(34.0, cape / 75.0)
+        + min(18.0, max(0.0, (-li) * 3.5))
+        + min(33.0, math.log1p(romps_flux * 1.2) * 11.0)
+        + gust_b
+    ) * cin_gate * moist_f * ice_f * pop_f * (oro_boost if has_mod else 1.0)
+
+    if not has_mod:
+        raw = min(32.0, raw * 0.42)
+    elif not has_strong:
+        raw = min(64.0, raw)
+    if storm_wmo:
+        raw = max(78.0, raw + 18.0)
+        if wcode in (96, 99) or gust >= 45.0 or eff_conv >= 5.0:
+            raw = max(86.0, raw)
+
+    score = int(max(0, min(100, round(raw))))
+    if score >= 85 or (storm_wmo and (wcode in (96, 99) or gust >= 45.0 or eff_conv >= 5.0)):
+        lvl = "Extreme"
+    elif score >= 68 or storm_wmo:
+        lvl = "High"
+    elif has_mod and score >= 40:
+        lvl = "Moderate"
+    else:
+        lvl = "Low"
+    return score, lvl, est_cg, has_mod, has_strong
+
+
+def _practical_lightning_advice(risk_level: str, peak_window: str, gust_kmh: float, rain_mm: float, imminent: bool) -> str:
+    """Plain-language Sri Lanka public safety guidance (no meteorological jargon)."""
+    if risk_level == "Extreme":
+        return (
+            "Severe lightning & squalls — move indoors NOW, unplug routers/TVs, avoid trees, paddy fields & beaches."
+            if imminent
+            else f"Severe storm expected ({peak_window}) — shelter indoors ahead of peak, unplug electronics, gusts ~{int(round(gust_kmh))} km/h."
+        )
+    if risk_level == "High":
+        return (
+            f"High lightning risk ({peak_window}) — move inside a solid building, pause farming/fishing/outdoor sports."
+            if imminent
+            else f"High thunderstorm risk ({peak_window}) — plan indoor shelter before peak; expect ~{rain_mm:.0f} mm/h bursts & {int(round(gust_kmh))} km/h gusts."
+        )
+    if risk_level == "Moderate":
+        return f"Isolated thundershowers possible ({peak_window}) — watch dark clouds; follow 30-30 rule (if thunder <30s after flash, go indoors)."
+    return "Low lightning risk — no deep storm core expected; safe for normal outdoor activities."
+
+
 def ingest_lightning_and_flash_flood() -> dict[str, Any]:
     """Physics-gated Lightning/Thunderstorm (CAPE + CIN + LI + convective showers + WMO 95/96/99)
     and Urban Flash Flood (Urban SCS-CN antecedent soil-moisture runoff + 1h/3h peak intensity + urban density)."""
@@ -217,11 +323,14 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 "latitude": lats,
                 "longitude": lons,
                 "current": "weather_code,precipitation,showers,cape,wind_gusts_10m,dew_point_2m",
-                "hourly": "cape,convective_inhibition,lifted_index,precipitation,showers,cloud_cover_mid,cloud_cover_high,wind_gusts_10m,dew_point_2m,freezing_level_height",
-                "forecast_days": 1,
+                "hourly": (
+                    "weather_code,precipitation_probability,cape,convective_inhibition,lifted_index,"
+                    "precipitation,showers,cloud_cover_mid,cloud_cover_high,wind_gusts_10m,dew_point_2m,freezing_level_height"
+                ),
+                "forecast_days": 2,
                 "timezone": "Asia/Colombo",
             },
-            timeout=20.0,
+            timeout=25.0,
         )
         r.raise_for_status()
         payload = r.json()
@@ -297,108 +406,162 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
         lightning_rows: list[dict[str, Any]] = []
         flash_rows: list[dict[str, Any]] = []
 
+        slst_tz = timezone(timedelta(hours=5, minutes=30))
+        now_slst = now.astimezone(slst_tz)
+        now_hr_prefix = now_slst.strftime("%Y-%m-%dT%H:")
+        today_date_str = now_slst.strftime("%Y-%m-%d")
+
         for d, rec in zip(SRI_LANKA_DISTRICTS, items_raw):
             dn = d["name"]
             cur = rec.get("current", {})
             hr = rec.get("hourly", {})
             obs_time = str(cur.get("time") or now.isoformat())
-            wcode = int(cur.get("weather_code") or 0)
+            wcode_now = int(cur.get("weather_code") or 0)
             cape_now = float(cur.get("cape") or 0.0)
-            capes = [float(v) for v in (hr.get("cape") or []) if v is not None]
-            cins = [float(v) for v in (hr.get("convective_inhibition") or []) if v is not None]
-            lis = [float(v) for v in (hr.get("lifted_index") or []) if v is not None]
-            precs = [float(v) for v in (hr.get("precipitation") or []) if v is not None]
-            showers = [float(v) for v in (hr.get("showers") or []) if v is not None]
-            mid_clouds = [float(v) for v in (hr.get("cloud_cover_mid") or []) if v is not None]
-            high_clouds = [float(v) for v in (hr.get("cloud_cover_high") or []) if v is not None]
-            gusts = [float(v) for v in (hr.get("wind_gusts_10m") or []) if v is not None]
-            dewpts = [float(v) for v in (hr.get("dew_point_2m") or []) if v is not None]
-            fzl = [float(v) for v in (hr.get("freezing_level_height") or []) if v is not None]
+            cur_showers = float(cur.get("showers") or 0.0)
+            cur_precip = float(cur.get("precipitation") or 0.0)
+            cur_gust = float(cur.get("wind_gusts_10m") or 0.0)
+            cur_dew = float(cur.get("dew_point_2m") or 22.0)
 
-            cape_peak_24h = round(max([cape_now] + capes), 0) if capes else round(cape_now, 0)
-            peak_idx = int(np.argmax(capes)) if capes else 0
-            cin_at_peak = round(abs(cins[peak_idx]), 1) if (cins and peak_idx < len(cins)) else (round(abs(min(cins)), 1) if cins else 0.0)
-            min_li = round(min(lis), 1) if lis else 0.0
-            conv_peak = round(max([float(cur.get("showers") or 0.0)] + showers), 1) if showers else 0.0
-            rain_1h_peak = round(max([float(cur.get("precipitation") or 0.0)] + precs), 1) if precs else 0.0
-            gust_peak = round(max([float(cur.get("wind_gusts_10m") or 0.0)] + gusts), 1) if gusts else 0.0
-            dew_pt = round(max([float(cur.get("dew_point_2m") or 22.0)] + dewpts), 1) if dewpts else 22.0
-            deep_cloud_pct = round(
-                max(
-                    [0.5 * (mid_clouds[i] + high_clouds[i]) for i in range(min(len(mid_clouds), len(high_clouds)))]
-                    or [0.0]
-                ),
-                0,
-            )
-            fzl_m = round(float(np.median(fzl)), 0) if fzl else 4900.0
-            storm_now = wcode in (95, 96, 99)
+            hr_times = list(hr.get("time") or [])
+            start_idx = 0
+            for idx_t, t_str in enumerate(hr_times):
+                if str(t_str).startswith(now_hr_prefix):
+                    start_idx = idx_t
+                    break
+            end_idx = min(len(hr_times), start_idx + 24) if hr_times else 24
 
-            # Strict Cloud-to-Ground (CG) Lightning Physics Model (Romps CAPE*P + Deep Mixed-Phase Ice Core + CIN + Td + Gusts):
-            # Filters out normal warm humid afternoons & light showers so ONLY genuine deep convective storm cores trigger High/Extreme.
-            cin_gate = math.exp(-max(0.0, cin_at_peak - 25.0) / 65.0)
-            moisture_factor = max(0.40, min(1.05, 0.65 + (dew_pt - 20.0) * 0.06))
-            ice_charge_factor = max(0.35, min(1.05, 0.35 + (deep_cloud_pct / 100.0) * 0.70))
-            eff_conv_rate = max(conv_peak, rain_1h_peak * 0.65)
-            romps_flux = (cape_peak_24h / 1000.0) * eff_conv_rate
-            est_cg_flashes = round(min(15.0, 0.22 * romps_flux * cin_gate * ice_charge_factor), 2) if (storm_now or (eff_conv_rate >= 1.2 and deep_cloud_pct >= 45.0)) else 0.0
-            if storm_now:
-                est_cg_flashes = max(2.5, est_cg_flashes)
+            def _slice_f(arr: list[Any] | None, default: float = 0.0) -> list[float]:
+                raw_a = list(arr or [])[start_idx:end_idx]
+                return [float(v) if v is not None else default for v in raw_a]
 
-            gust_bonus = min(15.0, max(0.0, (gust_peak - 38.0) * 0.65))
-            # Strict storm-core initiation gates:
-            has_strong_core = (
-                storm_now
-                or (
-                    eff_conv_rate >= 3.0
-                    and deep_cloud_pct >= 60.0
-                    and cape_peak_24h >= 1600.0
-                    and min_li <= -3.5
-                    and cin_at_peak <= 40.0
+            times_24 = [str(t) for t in hr_times[start_idx:end_idx]]
+            wcodes_24 = [int(v) if v is not None else 0 for v in list(hr.get("weather_code") or [])[start_idx:end_idx]]
+            pops_24 = _slice_f(hr.get("precipitation_probability"), 30.0)
+            capes_24 = _slice_f(hr.get("cape"), cape_now)
+            cins_24 = _slice_f(hr.get("convective_inhibition"), 0.0)
+            lis_24 = _slice_f(hr.get("lifted_index"), 0.0)
+            precs = _slice_f(hr.get("precipitation"), 0.0)
+            showers_24 = _slice_f(hr.get("showers"), 0.0)
+            mid_24 = _slice_f(hr.get("cloud_cover_mid"), 0.0)
+            high_24 = _slice_f(hr.get("cloud_cover_high"), 0.0)
+            gusts_24 = _slice_f(hr.get("wind_gusts_10m"), cur_gust)
+            dewpts_24 = _slice_f(hr.get("dew_point_2m"), cur_dew)
+            fzl_24 = _slice_f(hr.get("freezing_level_height"), 4900.0)
+
+            n_hrs = len(times_24)
+            hourly_evals: list[dict[str, Any]] = []
+            for h_i in range(n_hrs):
+                wc_h = wcode_now if (h_i == 0 and wcode_now in (95, 96, 99)) else (wcodes_24[h_i] if h_i < len(wcodes_24) else 0)
+                sh_h = max(cur_showers, showers_24[h_i]) if h_i == 0 else showers_24[h_i]
+                pr_h = max(cur_precip, precs[h_i]) if h_i == 0 else precs[h_i]
+                gu_h = max(cur_gust, gusts_24[h_i]) if h_i == 0 else gusts_24[h_i]
+                ca_h = max(cape_now, capes_24[h_i]) if h_i == 0 else capes_24[h_i]
+                ci_h = abs(cins_24[h_i])
+                li_h = lis_24[h_i]
+                dc_h = 0.5 * (mid_24[h_i] + high_24[h_i])
+                dw_h = dewpts_24[h_i]
+                pp_h = 95.0 if wc_h in (95, 96, 99) else pops_24[h_i]
+                sc_h, lv_h, cg_h, h_mod, h_str = _score_hourly_cg_lightning(
+                    ca_h, ci_h, li_h, sh_h, pr_h, dc_h, gu_h, dw_h, wc_h, pp_h
                 )
-            )
-            has_moderate_core = (
-                has_strong_core
-                or (
-                    eff_conv_rate >= 1.2
-                    and deep_cloud_pct >= 45.0
-                    and cape_peak_24h >= 1100.0
-                    and cin_at_peak <= 60.0
+                hourly_evals.append(
+                    {
+                        "idx": h_i,
+                        "time": times_24[h_i],
+                        "score": sc_h,
+                        "level": lv_h,
+                        "cg_flashes": cg_h,
+                        "has_mod": h_mod,
+                        "has_strong": h_str,
+                        "cape": round(ca_h, 0),
+                        "cin": round(ci_h, 1),
+                        "li": round(li_h, 1),
+                        "showers": round(max(sh_h, pr_h * 0.7), 1),
+                        "gust": round(gu_h, 1),
+                        "dew": round(dw_h, 1),
+                        "deep_cld": round(dc_h, 0),
+                        "pop": round(pp_h, 0),
+                        "wcode": wc_h,
+                    }
                 )
-            )
 
-            raw_cg = (
-                min(34.0, (cape_peak_24h / 75.0))
-                + min(18.0, max(0.0, (-min_li) * 3.5))
-                + min(33.0, math.log1p(romps_flux * 1.2) * 11.0)
-                + gust_bonus
-            ) * cin_gate * moisture_factor * ice_charge_factor
+            if not hourly_evals:
+                sc0, lv0, cg0, hm0, hs0 = _score_hourly_cg_lightning(cape_now, 0.0, 0.0, cur_showers, cur_precip, 50.0, cur_gust, cur_dew, wcode_now, 50.0)
+                hourly_evals.append(
+                    {
+                        "idx": 0, "time": now_slst.strftime("%Y-%m-%dT%H:00"), "score": sc0, "level": lv0,
+                        "cg_flashes": cg0, "has_mod": hm0, "has_strong": hs0, "cape": round(cape_now, 0),
+                        "cin": 0.0, "li": 0.0, "showers": round(cur_showers, 1), "gust": round(cur_gust, 1),
+                        "dew": round(cur_dew, 1), "deep_cld": 50.0, "pop": 50.0, "wcode": wcode_now,
+                    }
+                )
 
-            if not has_moderate_core:
-                # Suppress light drizzle, shallow clouds (<45%), or capped layers (|CIN|>60) strictly to Low (<=35)
-                raw_cg = min(35.0, raw_cg * 0.42)
-            elif not has_strong_core:
-                # Moderate convective instability without a strong deep core is capped below High (<=65)
-                raw_cg = min(65.0, raw_cg)
-            if storm_now:
-                raw_cg = max(84.0, raw_cg + 20.0)
-            l_score = int(max(0, min(100, round(raw_cg))))
+            # Pick the TRUE COINCIDENT peak storm hour (next 24h) + immediate Next-3-Hour status
+            peak_ev = max(hourly_evals, key=lambda x: (x["score"], x["showers"], x["cape"]))
+            next3_ev = max(hourly_evals[:3], key=lambda x: (x["score"], x["showers"]))
+            now_3h_score = int(next3_ev["score"])
+            now_3h_level = str(next3_ev["level"])
+            l_score = int(peak_ev["score"])
+            l_level = str(peak_ev["level"])
+            storm_now = (wcode_now in (95, 96, 99)) or (hourly_evals[0]["wcode"] in (95, 96, 99))
+            storm_hours = [ev for ev in hourly_evals if ev["score"] >= 40]
+            storm_hours_count = len(storm_hours)
 
-            if storm_now and (cape_peak_24h >= 1500 or gust_peak >= 45.0 or conv_peak >= 4.0):
-                l_level = "Extreme"
-                storm_type = "Active Cloud-to-Ground Thunderstorm Cell"
-                trigger_txt = f"Active CG Storm (WMO {wcode} • Gust {gust_peak}km/h • Td {dew_pt}°C)"
-            elif storm_now or (has_strong_core and l_score >= 72):
-                l_level = "High"
-                storm_type = "Severe Squall & CG Lightning Core" if gust_peak >= 42.0 else "Deep Convective CG Lightning Risk"
-                trigger_txt = f"CG Flux {est_cg_flashes}/km²h • Rain {eff_conv_rate:.1f}mm/h • Cloud {int(deep_cloud_pct)}%"
-            elif has_moderate_core and l_score >= 42:
-                l_level = "Moderate"
-                storm_type = "Isolated Convective CG Watch"
-                trigger_txt = f"Showers {eff_conv_rate:.1f}mm/h • CAPE {int(cape_peak_24h)} • Cloud {int(deep_cloud_pct)}%"
+            # Compute contiguous SLST peak timing window containing peak_ev
+            if l_score >= 40:
+                p_i = int(peak_ev["idx"])
+                w_start = p_i
+                while w_start > 0 and hourly_evals[w_start - 1]["score"] >= 38:
+                    w_start -= 1
+                w_end = p_i
+                while w_end + 1 < len(hourly_evals) and hourly_evals[w_end + 1]["score"] >= 38:
+                    w_end += 1
+                end_dt_str = hourly_evals[min(w_end + 1, len(hourly_evals) - 1)]["time"]
+                if w_start <= 1:
+                    peak_window_slst = f"Active Now – {_fmt_hour_12h(end_dt_str, today_date_str)}"
+                else:
+                    peak_window_slst = f"{_fmt_hour_12h(hourly_evals[w_start]['time'], today_date_str)} – {_fmt_hour_12h(end_dt_str, today_date_str)}"
             else:
-                l_level = "Low"
-                storm_type = "No Deep Storm Core"
-                trigger_txt = f"No Storm Core (Showers {eff_conv_rate:.1f}mm/h, CIN {cin_at_peak})"
+                peak_window_slst = "Clear (Next 24h)"
+
+            imminent = now_3h_level in ("Extreme", "High") or storm_now
+            if storm_now or now_3h_level in ("Extreme", "High"):
+                timing_status = "Active / Imminent (<3h)"
+            elif now_3h_level == "Moderate":
+                timing_status = "Building (<3h)"
+            elif l_level in ("Extreme", "High"):
+                timing_status = "Peak Later Today"
+            elif l_level == "Moderate":
+                timing_status = "Isolated Watch"
+            else:
+                timing_status = "Safe / Clear"
+
+            cape_peak_24h = peak_ev["cape"]
+            cin_at_peak = peak_ev["cin"]
+            min_li = peak_ev["li"]
+            conv_peak = peak_ev["showers"]
+            gust_peak = peak_ev["gust"]
+            dew_pt = peak_ev["dew"]
+            deep_cloud_pct = peak_ev["deep_cld"]
+            pop_at_peak = peak_ev["pop"]
+            est_cg_flashes = peak_ev["cg_flashes"]
+            fzl_m = round(float(np.median(fzl_24)), 0) if fzl_24 else 4900.0
+            rain_1h_peak = round(max([cur_precip] + precs), 1) if precs else round(cur_precip, 1)
+
+            practical_advice = _practical_lightning_advice(l_level, peak_window_slst, gust_peak, conv_peak, imminent)
+            if l_level == "Extreme":
+                storm_type = "Severe Thunderstorm & Active Lightning"
+                trigger_txt = f"{peak_window_slst} • Rain {conv_peak:.0f}mm/h • Gusts {gust_peak:.0f} km/h"
+            elif l_level == "High":
+                storm_type = "High Lightning & Squall Risk" if gust_peak >= 40.0 else "High Afternoon Lightning Risk"
+                trigger_txt = f"{peak_window_slst} • Rain {conv_peak:.0f}mm/h • Gusts {gust_peak:.0f} km/h"
+            elif l_level == "Moderate":
+                storm_type = "Isolated Thundershowers"
+                trigger_txt = f"{peak_window_slst} • {int(pop_at_peak)}% rain chance • {conv_peak:.1f}mm/h"
+            else:
+                storm_type = "Safe / No Storm Core"
+                trigger_txt = "Clear / no deep thunderstorm core expected in next 24h"
 
             lightning_rows.append(
                 {
@@ -415,11 +578,18 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     "dew_point_c": dew_pt,
                     "wind_gusts_kmh": gust_peak,
                     "deep_cloud_pct": deep_cloud_pct,
+                    "precip_prob_pct": pop_at_peak,
                     "freezing_level_m": fzl_m,
                     "est_cg_flashes_km2_hr": est_cg_flashes,
                     "cg_strike_probability_pct": l_score,
+                    "now_3h_score": now_3h_score,
+                    "now_3h_risk_level": now_3h_level,
+                    "peak_window_slst": peak_window_slst,
+                    "storm_timing_status": timing_status,
+                    "storm_hours_count": storm_hours_count,
+                    "practical_advice": practical_advice,
                     "storm_hazard_type": storm_type,
-                    "weather_code": wcode,
+                    "weather_code": peak_ev["wcode"],
                     "thunderstorm_active_now": storm_now,
                     "trigger_summary": trigger_txt,
                     "lightning_risk_score": l_score,
@@ -548,7 +718,9 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             l_dew = np.asarray([r["dew_point_c"] for r in lightning_rows], dtype=float)
             l_gust = np.asarray([r["wind_gusts_kmh"] for r in lightning_rows], dtype=float)
             l_cld = np.asarray([r["deep_cloud_pct"] for r in lightning_rows], dtype=float)
-            l_storm = {r["district"]: bool(r["thunderstorm_active_now"]) for r in lightning_rows}
+            l_pop = np.asarray([r["precip_prob_pct"] for r in lightning_rows], dtype=float)
+            l_now3 = np.asarray([r["now_3h_score"] for r in lightning_rows], dtype=float)
+            l_by_dist = {r["district"]: r for r in lightning_rows}
             l_obs = lightning_rows[0]["last_detected_at"]
 
             ltree = cKDTree(l_pts)
@@ -564,10 +736,13 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             dew_ds = (l_dew[lidxs] * lw).sum(axis=1)
             gust_ds = (l_gust[lidxs] * lw).sum(axis=1)
             cld_ds = (l_cld[lidxs] * lw).sum(axis=1)
+            pop_ds = (l_pop[lidxs] * lw).sum(axis=1)
+            now3_ds = (l_now3[lidxs] * lw).sum(axis=1)
 
             ds_lt_rows: list[dict[str, Any]] = []
             for i, row in enumerate(ds_grp.itertuples(index=False)):
                 dn = str(row.district)
+                d_ref = l_by_dist.get(dn) or lightning_rows[int(lidxs[i][0])]
                 elev = float(row.mean_elev_m) if pd.notna(row.mean_elev_m) else 50.0
                 mslp_deg = float(row.max_slope_deg) if pd.notna(row.max_slope_deg) else 3.0
                 c_val = round(float(cape_ds[i]), 0)
@@ -577,51 +752,39 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 dew_val = round(float(dew_ds[i]) - max(0.0, (elev - 100.0) / 100.0) * 0.25, 1)
                 gust_val = round(float(gust_ds[i]), 1)
                 cld_val = round(float(cld_ds[i]), 0)
-                storm_flag = l_storm.get(dn, False)
+                pop_val = round(float(pop_ds[i]), 0)
+                storm_flag = bool(d_ref.get("thunderstorm_active_now", False))
+                wc_val = int(d_ref.get("weather_code", 0)) if storm_flag else 0
 
-                cin_gate = math.exp(-max(0.0, cin_val - 25.0) / 65.0)
-                moist_f = max(0.40, min(1.05, 0.65 + (dew_val - 20.0) * 0.06))
-                ice_f = max(0.35, min(1.05, 0.35 + (cld_val / 100.0) * 0.70))
-                romps_f = (c_val / 1000.0) * shw_val
-                cg_flashes = round(min(15.0, 0.22 * romps_f * cin_gate * ice_f), 2) if (storm_flag or (shw_val >= 1.2 and cld_val >= 45.0)) else 0.0
-                if storm_flag:
-                    cg_flashes = max(2.5, cg_flashes)
-
-                has_strong = (
-                    storm_flag
-                    or (shw_val >= 3.0 and cld_val >= 60.0 and c_val >= 1600.0 and li_val <= -3.5 and cin_val <= 40.0)
-                )
-                has_mod = (
-                    has_strong
-                    or (shw_val >= 1.2 and cld_val >= 45.0 and c_val >= 1100.0 and cin_val <= 60.0)
-                )
                 oro_boost = 1.0 + 0.14 * max(0.0, min(1.0, (elev - 150.0) / 1000.0)) * max(0.35, min(1.0, mslp_deg / 18.0))
-                gust_b = min(15.0, max(0.0, (gust_val - 38.0) * 0.65))
-                raw_inst = (
-                    min(34.0, (c_val / 75.0))
-                    + min(18.0, max(0.0, (-li_val) * 3.5))
-                    + min(33.0, math.log1p(romps_f * 1.2) * 11.0)
-                    + gust_b
-                ) * cin_gate * moist_f * ice_f * (oro_boost if has_mod else 1.0)
-                if not has_mod:
-                    raw_inst = min(35.0, raw_inst * 0.42)
-                elif not has_strong:
-                    raw_inst = min(65.0, raw_inst)
+                sc, lvl, cg_flashes, has_mod, _ = _score_hourly_cg_lightning(
+                    c_val, cin_val, li_val, shw_val, shw_val, cld_val, gust_val, dew_val, wc_val, pop_val, oro_boost=oro_boost
+                )
+                n3_sc = int(max(0, min(100, round(float(now3_ds[i]) * (oro_boost if now3_ds[i] >= 40 else 1.0)))))
                 if storm_flag:
-                    raw_inst = max(84.0, raw_inst + 20.0)
-                sc = int(max(0, min(100, round(raw_inst))))
+                    n3_sc = max(n3_sc, 80)
+                n3_lvl = "Extreme" if n3_sc >= 85 else "High" if n3_sc >= 68 else "Moderate" if n3_sc >= 40 else "Low"
 
-                if storm_flag and (c_val >= 1500 or gust_val >= 45.0 or shw_val >= 4.0):
-                    lvl, trig = "Extreme", f"Active CG Storm (Gust {gust_val}km/h • Td {dew_val}°C)"
-                elif storm_flag or (has_strong and sc >= 72):
-                    lvl = "High"
-                    trig = f"CG Flux {cg_flashes}/km²h • Showers {shw_val}mm/h • Cloud {int(cld_val)}%"
-                elif has_mod and sc >= 42:
-                    lvl = "Moderate"
-                    trig = f"Showers {shw_val}mm/h • CAPE {int(c_val)} • Cloud {int(cld_val)}%"
+                peak_win = str(d_ref.get("peak_window_slst") or "Clear (Next 24h)") if sc >= 40 else "Clear (Next 24h)"
+                imminent_ds = n3_lvl in ("Extreme", "High") or storm_flag
+                if imminent_ds:
+                    t_stat = "Active / Imminent (<3h)"
+                elif n3_lvl == "Moderate":
+                    t_stat = "Building (<3h)"
+                elif lvl in ("Extreme", "High"):
+                    t_stat = "Peak Later Today"
+                elif lvl == "Moderate":
+                    t_stat = "Isolated Watch"
                 else:
-                    lvl = "Low"
-                    trig = f"No Storm Core (Showers {shw_val}mm/h, CIN {cin_val})"
+                    t_stat = "Safe / Clear"
+
+                advice_ds = _practical_lightning_advice(lvl, peak_win, gust_val, shw_val, imminent_ds)
+                if lvl in ("Extreme", "High"):
+                    trig = f"{peak_win} • Rain {shw_val:.0f}mm/h • Gusts {gust_val:.0f} km/h"
+                elif lvl == "Moderate":
+                    trig = f"{peak_win} • {int(pop_val)}% chance • {shw_val:.1f}mm/h"
+                else:
+                    trig = "Clear / no storm core expected"
 
                 ds_lt_rows.append(
                     {
@@ -638,8 +801,14 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                         "dew_point_c": dew_val,
                         "wind_gusts_kmh": gust_val,
                         "deep_cloud_pct": cld_val,
+                        "precip_prob_pct": pop_val,
                         "est_cg_flashes_km2_hr": cg_flashes,
                         "cg_strike_probability_pct": sc,
+                        "now_3h_score": n3_sc,
+                        "now_3h_risk_level": n3_lvl,
+                        "peak_window_slst": peak_win,
+                        "storm_timing_status": t_stat,
+                        "practical_advice": advice_ds,
                         "thunderstorm_active_now": storm_flag,
                         "trigger_summary": trig,
                         "lightning_risk_score": sc,

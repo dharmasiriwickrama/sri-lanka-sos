@@ -44,6 +44,7 @@ export default function LankaWeatherLiveDashboard() {
   const [flashGnFilter, setFlashGnFilter] = useState<string>("");
   const [flashGnItems, setFlashGnItems] = useState<any[] | null>(null);
   const [lightningDsFilter, setLightningDsFilter] = useState<string>("");
+  const [lightningTimeMode, setLightningTimeMode] = useState<"now3h" | "today24h">("today24h");
   const [alertFilter, setAlertFilter] = useState<"ALL" | "CRITICAL" | "HIGH" | "ADVISORY">("ALL");
   const [alertsExpanded, setAlertsExpanded] = useState<boolean>(true);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>("");
@@ -141,7 +142,7 @@ export default function LankaWeatherLiveDashboard() {
             name: String(l.ds_division ?? l.district),
             district: String(l.district ?? "—"),
             level: String(l.risk_level ?? "High"),
-            metric: `Score ${l.lightning_risk_score}/100 • CAPE ${l.cape_24h_peak_jkg} J/kg • CIN ${l.cin_jkg ?? 0} • Showers ${l.convective_rain_peak_mm ?? 0}mm/h`,
+            metric: `${l.peak_window_slst || "Next 24h"} • Rain ${l.convective_rain_peak_mm ?? 0} mm/h • Gusts ${Math.round(Number(l.wind_gusts_kmh ?? 0))} km/h • ${l.practical_advice || ""}`,
           }));
       } else if (hazardKey === "dengue") {
         dsList = (extendedHazards?.dengue?.items || [])
@@ -300,18 +301,30 @@ export default function LankaWeatherLiveDashboard() {
     });
   }
 
+  const highLightningDistricts = (extendedHazards?.lightning?.items || []).filter(
+    (l: any) => l.risk_level === "Extreme" || l.risk_level === "High"
+  );
   const highLightningDs = (extendedHazards?.lightning?.ds_items || []).filter(
     (l: any) => l.risk_level === "Extreme" || l.risk_level === "High"
   );
-  if (highLightningDs.length > 0) {
+  if (highLightningDistricts.length > 0 || highLightningDs.length > 0) {
+    const imminentStorm = highLightningDistricts.some(
+      (l: any) => l.thunderstorm_active_now || l.now_3h_risk_level === "Extreme" || l.now_3h_risk_level === "High"
+    );
+    const listSrc = highLightningDistricts.length > 0 ? highLightningDistricts : highLightningDs;
     activeAlerts.push({
       id: "lightning",
-      severity: highLightningDs.some((l: any) => l.risk_level === "Extreme") ? "HIGH" : "ADVISORY",
+      severity: imminentStorm ? "HIGH" : highLightningDistricts.some((l: any) => l.risk_level === "Extreme") ? "HIGH" : "ADVISORY",
       hazardKey: "lightning",
-      title: `Lightning & Severe Thunderstorms (${highLightningDs.length} DS Divisions)`,
-      detail: highLightningDs
+      title: `Lightning & Thunderstorms (${highLightningDistricts.length || highLightningDs.length} ${highLightningDistricts.length > 0 ? "Districts" : "DS Divisions"}${imminentStorm ? " • Active/Next 3h" : ""})`,
+      detail: listSrc
         .slice(0, 4)
-        .map((l: any) => `${l.ds_division} DS (${l.district} • CAPE ${l.cape_24h_peak_jkg})`)
+        .map((l: any) => {
+          const place = highLightningDistricts.length > 0 ? l.district : `${l.ds_division} DS`;
+          const win = l.peak_window_slst || "Next 24h";
+          const gust = l.wind_gusts_kmh ? ` • Gusts ${Math.round(Number(l.wind_gusts_kmh))}km/h` : "";
+          return `${place} (${win}${gust})`;
+        })
         .join(" • "),
       detectedAt: formatDetectedTime(extendedHazards?.lightning?.last_detected_at),
     });
@@ -1309,41 +1322,74 @@ export default function LankaWeatherLiveDashboard() {
                 </div>
                 <div>
                   <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                    Lightning & Thunderstorms ({extendedHazards?.lightning?.ds_count ?? 339} DS Divisions)
+                    Lightning &amp; Thunderstorms ({extendedHazards?.lightning?.ds_count ?? 339} DS Divisions)
                     <span className="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 inline-flex items-center gap-1 group-hover:bg-sky-500/20">
                       <MapPin className="w-3 h-3" /> Map
                     </span>
                   </h2>
-                  <p className="text-[11px] text-slate-400">CIN-Gated CAPE + Orographic Uplift (~9 km ECMWF downscaled to DS)</p>
+                  <p className="text-[11px] text-slate-400">Hour-by-Hour Storm Timing (SLST) • Lightning, Squall Gusts &amp; Safety Actions</p>
                 </div>
               </div>
               <div className="text-right">
                 <div className="text-lg font-bold font-mono text-yellow-300">
-                  {extendedHazards?.lightning?.ds_high_count ?? extendedHazards?.lightning?.elevated_count ?? 0} High DS
+                  {lightningTimeMode === "now3h"
+                    ? `${extendedHazards?.lightning?.ds_active_now_3h_count ?? 0} Active (<3h)`
+                    : `${extendedHazards?.lightning?.ds_high_count ?? extendedHazards?.lightning?.elevated_count ?? 0} High Today`}
                 </div>
-                <div className="text-[10px] text-slate-400">{extendedHazards?.lightning?.ds_elevated_count ?? 0} / {extendedHazards?.lightning?.ds_count ?? 339} Elevated</div>
+                <div className="text-[10px] text-slate-400">
+                  {extendedHazards?.lightning?.ds_elevated_count ?? 0} / {extendedHazards?.lightning?.ds_count ?? 339} Watch+ (24h)
+                </div>
               </div>
             </div>
-            <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
+            <div className="flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
+              <div className="inline-flex rounded-lg bg-slate-950 p-0.5 border border-slate-800 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => setLightningTimeMode("now3h")}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold transition ${
+                    lightningTimeMode === "now3h"
+                      ? "bg-amber-500/25 text-amber-200 border border-amber-400/40"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  Now (Next 3h)
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setLightningTimeMode("today24h")}
+                  className={`px-2 py-1 rounded-md text-[11px] font-semibold transition ${
+                    lightningTimeMode === "today24h"
+                      ? "bg-yellow-500/25 text-yellow-200 border border-yellow-400/40"
+                      : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  Today Peak (24h)
+                </button>
+              </div>
               <input
                 value={lightningDsFilter}
                 onChange={(e) => setLightningDsFilter(e.target.value)}
                 placeholder="Search any of 339 DS divisions or district..."
-                className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-yellow-400"
+                className="flex-1 min-w-[160px] rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-yellow-400"
               />
             </div>
-            <div className="max-h-52 overflow-y-auto overflow-x-auto">
+            <div className="max-h-56 overflow-y-auto overflow-x-auto">
               <table className="w-full text-xs text-left">
                 <thead className="text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
                   <tr>
-                    <th className="py-1.5 pr-2">DS Division (District)</th>
-                    <th className="py-1.5 pr-2">CAPE / CIN</th>
-                    <th className="py-1.5 pr-2">Showers</th>
-                    <th className="py-1.5">Risk</th>
+                    <th className="py-1.5 pr-2">DS Division &amp; Action Advice</th>
+                    <th className="py-1.5 pr-2">When (SLST)</th>
+                    <th className="py-1.5 pr-2">Rain / Gusts</th>
+                    <th className="py-1.5">Threat</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/70">
-                  {(extendedHazards?.lightning?.ds_items || extendedHazards?.lightning?.items || [])
+                  {[...(extendedHazards?.lightning?.ds_items || extendedHazards?.lightning?.items || [])]
+                    .sort((a: any, b: any) =>
+                      lightningTimeMode === "now3h"
+                        ? Number(b.now_3h_score ?? 0) - Number(a.now_3h_score ?? 0)
+                        : Number(b.lightning_risk_score ?? 0) - Number(a.lightning_risk_score ?? 0)
+                    )
                     .filter((it: any) => {
                       const q = lightningDsFilter.trim().toLowerCase();
                       if (!q) return true;
@@ -1353,23 +1399,68 @@ export default function LankaWeatherLiveDashboard() {
                       );
                     })
                     .slice(0, 15)
-                    .map((it: any, idx: number) => (
-                      <tr key={`${it.district}-${it.ds_division || idx}`}>
-                        <td className="py-1.5 pr-2">
-                          <div className="font-medium text-white">{it.ds_division ?? it.district}</div>
-                          <div className="text-[10px] text-slate-400">{it.district} • {it.trigger_summary ?? ""}</div>
-                        </td>
-                        <td className="py-1.5 pr-2 font-mono text-yellow-300">{it.cape_24h_peak_jkg} / {it.cin_jkg ?? 0}</td>
-                        <td className="py-1.5 pr-2 font-mono text-sky-300">{it.convective_rain_peak_mm ?? 0} mm/h</td>
-                        <td className="py-1.5 font-mono">
-                          <span className={it.risk_level === "Extreme" || it.risk_level === "High" ? "text-rose-400 font-semibold" : it.risk_level === "Moderate" ? "text-amber-300" : "text-emerald-400"}>
-                            {it.risk_level} ({it.lightning_risk_score})
-                          </span>
-                        </td>
-                      </tr>
-                    ))}
+                    .map((it: any, idx: number) => {
+                      const effLevel =
+                        lightningTimeMode === "now3h"
+                          ? it.now_3h_risk_level ?? "Low"
+                          : it.risk_level ?? "Low";
+                      const effScore =
+                        lightningTimeMode === "now3h"
+                          ? it.now_3h_score ?? 0
+                          : it.lightning_risk_score ?? 0;
+                      const friendlyLabel =
+                        effLevel === "Extreme"
+                          ? "Severe Storm"
+                          : effLevel === "High"
+                          ? "High Risk"
+                          : effLevel === "Moderate"
+                          ? "Watch"
+                          : "Safe";
+                      return (
+                        <tr
+                          key={`${it.district}-${it.ds_division || idx}`}
+                          title={`Technical: CAPE ${it.cape_24h_peak_jkg} J/kg • CIN ${it.cin_jkg ?? 0} • LI ${it.min_lifted_index ?? 0} • Deep Cloud ${it.deep_cloud_pct ?? 0}%`}
+                        >
+                          <td className="py-1.5 pr-2">
+                            <div className="font-medium text-white">
+                              {it.ds_division ?? it.district}{" "}
+                              <span className="text-[10px] text-slate-400 font-normal">({it.district})</span>
+                            </div>
+                            <div className="text-[10px] text-slate-400 leading-snug">
+                              {it.practical_advice ?? it.trigger_summary ?? ""}
+                            </div>
+                          </td>
+                          <td className="py-1.5 pr-2 font-mono text-[11px] text-yellow-200 whitespace-nowrap">
+                            {lightningTimeMode === "now3h"
+                              ? effLevel === "Low"
+                                ? "Clear (<3h)"
+                                : it.storm_timing_status || "Next 3h"
+                              : it.peak_window_slst || "Clear (Next 24h)"}
+                          </td>
+                          <td className="py-1.5 pr-2 font-mono text-[11px] text-sky-300 whitespace-nowrap">
+                            {it.convective_rain_peak_mm ?? 0} mm/h • {Math.round(Number(it.wind_gusts_kmh ?? 0))} km/h
+                          </td>
+                          <td className="py-1.5 font-mono whitespace-nowrap">
+                            <span
+                              className={
+                                effLevel === "Extreme" || effLevel === "High"
+                                  ? "text-rose-400 font-semibold"
+                                  : effLevel === "Moderate"
+                                  ? "text-amber-300 font-medium"
+                                  : "text-emerald-400"
+                              }
+                            >
+                              {friendlyLabel} ({effScore})
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
                 </tbody>
               </table>
+            </div>
+            <div className="rounded-lg bg-yellow-950/25 border border-yellow-700/30 px-2.5 py-1.5 text-[10px] text-yellow-200/90">
+              <b>Safety (30-30 Rule):</b> If thunder follows lightning within 30s, move inside a solid building immediately • Unplug routers/TVs • Stay away from trees, paddy fields &amp; beaches • Emergency: <b>117</b>
             </div>
             <p className="text-[10px] font-mono text-slate-400 border-t border-slate-800/80 pt-2">
               Last detected: <span className="text-slate-200">{formatDetectedTime(extendedHazards?.lightning?.last_detected_at)}</span>

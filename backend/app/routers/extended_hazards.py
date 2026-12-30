@@ -63,13 +63,19 @@ def lightning_risk() -> dict[str, Any]:
         "last_detected_at": rows[0]["last_detected_at"] if rows else st["last_updated_at"],
         "last_updated_at": st["last_updated_at"],
         "elevated_count": sum(1 for r in rows if r.get("risk_level") in ("Moderate", "High", "Extreme")),
+        "high_district_count": sum(1 for r in rows if r.get("risk_level") in ("High", "Extreme")),
+        "active_now_3h_districts": sum(1 for r in rows if r.get("now_3h_risk_level") in ("High", "Extreme")),
         "count": len(rows),
         "items": rows,
         "ds_count": len(ds_rows),
         "ds_elevated_count": sum(1 for r in ds_rows if r.get("risk_level") in ("Moderate", "High", "Extreme")),
         "ds_high_count": sum(1 for r in ds_rows if r.get("risk_level") in ("High", "Extreme")),
+        "ds_active_now_3h_count": sum(1 for r in ds_rows if r.get("now_3h_risk_level") in ("High", "Extreme")),
         "ds_items": ds_rows,
-        "disclaimer": "DS-level CIN-gated convective CAPE, Lifted Index & orographic uplift screening (~9 km ECMWF/GFS downscaled to 339 DS divisions). Not direct lightning strike telemetry; follow Dept. of Meteorology Sri Lanka advisories.",
+        "disclaimer": (
+            "Coincident hour-by-hour Cloud-to-Ground lightning & squall screening (~9 km ECMWF/GFS downscaled to 339 DS divisions) "
+            "with Sri Lanka peak time windows & Next-3h nowcast. Follow Dept. of Meteorology Sri Lanka & DMC (117) advisories."
+        ),
     }
 
 
