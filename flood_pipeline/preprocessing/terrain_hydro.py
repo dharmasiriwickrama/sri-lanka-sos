@@ -17,8 +17,30 @@ import rasterio
 from rasterio.features import rasterize
 from rasterio.warp import Resampling, reproject
 from scipy.ndimage import convolve, distance_transform_edt
+from shapely.geometry import LineString
 
 logger = logging.getLogger("flood_pipeline.preprocessing.terrain_hydro")
+
+# Curated major Sri Lanka Irrigation Dept engineered flood protection bunds (WGS84 lon, lat)
+# Narrow 5-10m concrete/earth floodwalls invisible in 30m DEMs — burned as hydraulic barriers
+_SRI_LANKA_ENGINEERED_BUNDS: list[tuple[str, list[tuple[float, float]]]] = [
+    (
+        "Kelani South Flood Protection Bund (Colombo)",
+        [(79.8745, 6.9565), (79.8835, 6.9540), (79.8935, 6.9490), (79.9055, 6.9465), (79.9210, 6.9435), (79.9410, 6.9395), (79.9565, 6.9365)],
+    ),
+    (
+        "Kelani North Flood Protection Bund (Peliyagoda-Kelaniya)",
+        [(79.8760, 6.9635), (79.8890, 6.9605), (79.9035, 6.9555), (79.9180, 6.9525), (79.9365, 6.9490), (79.9540, 6.9455)],
+    ),
+    (
+        "Nilwala Ganga Flood Protection Bund (Matara)",
+        [(80.5415, 5.9510), (80.5465, 5.9635), (80.5515, 5.9780), (80.5565, 5.9945), (80.5595, 6.0120)],
+    ),
+    (
+        "Gin Ganga Flood Protection Bund (Wakwella-Baddegama)",
+        [(80.1755, 6.0460), (80.1815, 6.0680), (80.1865, 6.0950), (80.1910, 6.1280), (80.1945, 6.1560)],
+    ),
+]
 
 # 8-direction D8 neighbor offsets (dr, dc) and step distances (in cell units)
 _D8_OFFSETS = [
@@ -255,6 +277,7 @@ def run_terrain_hydrology(cfg: dict[str, Any]) -> dict[str, Path]:
         ("soil_silt_pct.tif", False),
         ("worldpop_100m.tif", False),
         ("s1_historical_flood_mask.tif", True),
+        ("jrc_max_water_extent.tif", True),
     ]
     outputs: dict[str, Path] = {"dem_conditioned": dem_cond_path}
     for fname, is_cat in raster_specs:
@@ -337,6 +360,47 @@ def run_terrain_hydrology(cfg: dict[str, Any]) -> dict[str, Path]:
     # 7. Height Above Nearest Drainage (HAND) relative to MAIN RIVER CHANNELS
     hand_m = compute_hand(dem, flow_dir, major_river_mask)
 
+    # 8. Flood Protection Bund / Levee Mask (OSM dykes/embankments + curated Sri Lanka floodwalls)
+    levee_geoms = []
+    osm_levee_path = raw_dir / "osm_levees.gpkg"
+    if osm_levee_path.exists():
+        try:
+            lev_gdf = gpd.read_file(osm_levee_path).to_crs(ref_profile["crs"])
+            levee_geoms.extend([g for g in lev_gdf.geometry if g is not None and not g.is_empty])
+        except Exception:
+            pass
+    curated_gdf = gpd.GeoDataFrame(
+        {"name": [n for n, _ in _SRI_LANKA_ENGINEERED_BUNDS]},
+        geometry=[LineString(coords) for _, coords in _SRI_LANKA_ENGINEERED_BUNDS],
+        crs="EPSG:4326",
+    ).to_crs(ref_profile["crs"])
+    levee_geoms.extend([g for g in curated_gdf.geometry if g is not None and not g.is_empty])
+
+    if levee_geoms:
+        levee_mask = rasterize(
+            [(g, 1) for g in levee_geoms],
+            out_shape=dem.shape,
+            transform=ref_profile["transform"],
+            fill=0,
+            all_touched=True,
+            dtype=np.uint8,
+        )
+        # Never block the river channel cells themselves
+        levee_mask[major_river_mask] = 0
+    else:
+        levee_mask = np.zeros(dem.shape, dtype=np.uint8)
+
+    # 9. Leopold-Maddock Tributary Hydraulic Geometry Scaling Factor (0.45..1.00)
+    # Scales overbank depth by (A_local_river / A_main_trunk)^0.35 so minor side streams never rise as high as main river
+    river_scale_factor = np.ones(dem.shape, dtype=np.float32)
+    if np.any(major_river_mask):
+        max_river_acc = float(np.percentile(flow_acc[major_river_mask], 95))
+        if max_river_acc > 10.0:
+            _, nearest_idx = distance_transform_edt(~major_river_mask, return_indices=True)
+            nearest_acc = flow_acc[nearest_idx[0], nearest_idx[1]]
+            ratio = np.clip(nearest_acc / max_river_acc, 0.05, 1.0)
+            river_scale_factor = np.clip(np.power(ratio, 0.35), 0.45, 1.0).astype(np.float32)
+
     # Save all derived hydrological rasters
     derived = {
         "slope_deg": slope_deg,
@@ -348,6 +412,8 @@ def run_terrain_hydrology(cfg: dict[str, Any]) -> dict[str, Path]:
         "hand_m": hand_m,
         "stream_mask": stream_mask.astype(np.uint8),
         "major_river_mask": major_river_mask.astype(np.uint8),
+        "levee_mask": levee_mask.astype(np.uint8),
+        "river_scale_factor": river_scale_factor,
     }
     for name, arr in derived.items():
         nodata = 255 if arr.dtype == np.uint8 else -9999.0

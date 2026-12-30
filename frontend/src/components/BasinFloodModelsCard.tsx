@@ -78,14 +78,75 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
             id: "hand-flood-fill",
             type: "fill",
             source: "hand-flood",
-            paint: { "fill-color": styleCfg.fill, "fill-opacity": 0.48 },
+            paint: {
+              "fill-color": [
+                "match",
+                ["get", "depth_band"],
+                "ankle_knee",
+                "#38bdf8",
+                "waist_chest",
+                "#2563eb",
+                "severe",
+                "#9333ea",
+                styleCfg.fill,
+              ],
+              "fill-opacity": [
+                "match",
+                ["get", "depth_band"],
+                "ankle_knee",
+                0.42,
+                "waist_chest",
+                0.56,
+                "severe",
+                0.68,
+                0.48,
+              ],
+            },
           });
           map.addLayer({
             id: "hand-flood-line",
             type: "line",
             source: "hand-flood",
-            paint: { "line-color": styleCfg.stroke, "line-width": 1.5 },
+            paint: {
+              "line-color": [
+                "match",
+                ["get", "depth_band"],
+                "severe",
+                "#dc2626",
+                "waist_chest",
+                "#1d4ed8",
+                styleCfg.stroke,
+              ],
+              "line-width": 1.3,
+            },
           });
+
+          // Interactive click popup showing human-relatable depth guidance & SAR/JRC confidence
+          map.on("click", "hand-flood-fill", (e: any) => {
+            const props = e.features?.[0]?.properties || {};
+            const rangeTxt = props.depth_range_m || STAGE_LABELS[mapStage].short;
+            const guidance =
+              props.safety_guidance || "Potential flood inundation zone. Follow official DMC (117) guidance.";
+            const conf = props.confidence_tier || "30m Bare-Earth FABDEM HAND";
+            const areaTxt = props.area_km2 != null ? `${Number(props.area_km2).toFixed(2)} km²` : "";
+            new maplibregl.Popup({ maxWidth: "280px" })
+              .setLngLat(e.lngLat)
+              .setHTML(
+                `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;line-height:1.4">
+                  <div style="font-weight:700;margin-bottom:3px">Flood Depth: ${rangeTxt}</div>
+                  <div style="margin-bottom:4px">${guidance}</div>
+                  <div style="font-size:11px;color:#475569">Confidence: <b>${conf}</b>${areaTxt ? ` • Band area: ${areaTxt}` : ""}</div>
+                </div>`
+              )
+              .addTo(map);
+          });
+          map.on("mouseenter", "hand-flood-fill", () => {
+            map.getCanvas().style.cursor = "pointer";
+          });
+          map.on("mouseleave", "hand-flood-fill", () => {
+            map.getCanvas().style.cursor = "";
+          });
+
           map.fitBounds(
             [
               [west, south],
@@ -284,6 +345,11 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                           </span>
                         )}
                       </div>
+                      {b.routing_eta_summary && (
+                        <div className="text-[10px] font-mono text-amber-300 mt-0.5">
+                          ⚡ {b.routing_eta_summary}
+                        </div>
+                      )}
                     </td>
                     <td className="py-2 pr-3 font-mono">
                       {roc != null ? (
@@ -424,11 +490,32 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
               )}
             </div>
 
+            <div className="px-4 py-2 border-t border-slate-800 bg-slate-900/95 text-[11px] flex flex-wrap items-center justify-between gap-2">
+              <div className="flex flex-wrap items-center gap-3 text-slate-200">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-sm bg-sky-400 inline-block" />
+                  <b>0.25–0.5m</b> Ankle–Knee (Roads risky)
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-sm bg-blue-600 inline-block" />
+                  <b>0.5–1.5m</b> Waist–Chest (Move upstairs)
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-sm bg-purple-600 border border-rose-500 inline-block" />
+                  <b>&gt;1.5m</b> Severe (Evacuate)
+                </span>
+              </div>
+              <span className="font-mono text-[10px] text-rose-300">
+                Emergency DMC Hotline: <b>117</b> • Click shaded zone for confidence &amp; guidance
+              </span>
+            </div>
+
             {(() => {
               const sc = getScenarioByKey(selectedBasin, mapStage);
               const facs: any[] = (selectedBasin.critical_facilities_by_scenario?.[mapStage] || []).filter(
                 (f: any) => f.name && f.name !== "nan"
               );
+              const cal = selectedBasin.fluvial_calibration || {};
               return (
                 <div className="px-4 py-3 border-t border-slate-800 bg-slate-950/60 text-xs flex flex-wrap items-center justify-between gap-3">
                   <div className="flex flex-wrap gap-4 font-mono">
@@ -438,6 +525,11 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                     <span className="text-rose-300">
                       Est. Damage: {sc ? `$${(Number(sc.estimated_damage_usd) / 1_000_000).toFixed(2)}M USD` : "—"}
                     </span>
+                    {cal.hand_vs_sar_jrc_csi != null && (
+                      <span className="text-emerald-300">
+                        SAR/JRC CSI: {(Number(cal.hand_vs_sar_jrc_csi) * 100).toFixed(1)}% (att {cal.calibrated_attenuation_m_per_km}m/km)
+                      </span>
+                    )}
                   </div>
                   {facs.length > 0 && (
                     <div className="text-[11px] text-slate-300">

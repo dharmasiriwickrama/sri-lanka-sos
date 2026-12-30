@@ -1,11 +1,17 @@
-"""Fluvial River Water-Level Inundation Model (HAND + Gauge Thresholds).
+"""Expert Fluvial River Water-Level Inundation Model (FABDEM HAND + Levees + Auto-Calibration).
 
-Computes inundation depth rasters (Depth = max(0, River_Stage_Rise - HAND))
-for configurable river flood stages (+2m, +4m, +6m above baseflow) and exports
-dissolved flood extent polygons as GeoPackage (projected) and GeoJSON (WGS84).
+Implements 5 physical accuracy upgrades for public flood forecasting:
+1. Engineered flood-bund / levee barrier burning (+3.2m crest blocking Minor/Major spills behind bunds).
+2. Leopold-Maddock tributary hydraulic scaling (side streams rise proportionally less than main trunk rivers).
+3. Coastal / estuarine tidal taper near sea level (<= 2.2m bare-earth elevation).
+4. Per-basin auto-calibration of lateral hydraulic attenuation against 10-year Sentinel-1 SAR + JRC water archive
+   (maximizing Critical Success Index / CSI).
+5. Actionable 3-band public depth polygons (Ankle-Knee 0.25-0.5m, Waist-Chest 0.5-1.5m, Severe >1.5m)
+   with historical SAR/JRC confidence scores.
 """
 from __future__ import annotations
 
+import json
 import logging
 from pathlib import Path
 from typing import Any
@@ -14,7 +20,7 @@ import geopandas as gpd
 import numpy as np
 import rasterio
 from rasterio.features import shapes
-from scipy.ndimage import distance_transform_edt, label
+from scipy.ndimage import binary_dilation, distance_transform_edt, label
 from shapely.geometry import shape
 from shapely.ops import unary_union
 
@@ -22,10 +28,113 @@ from preprocessing.terrain_hydro import write_geotiff
 
 logger = logging.getLogger("flood_pipeline.modeling.fluvial_hand")
 
+# Public safety depth bands (meters)
+_DEPTH_BANDS = [
+    ("ankle_knee", 0.25, 0.50, "Ankle-Knee (0.25-0.5m): Roads hazardous for vehicles & motorbikes"),
+    ("waist_chest", 0.50, 1.50, "Waist-Chest (0.5-1.5m): Ground floors flooded - move upstairs"),
+    ("severe", 1.50, 99.0, "Severe (>1.5m): Life-threatening - evacuate immediately (Call DMC 117)"),
+]
+
+
+def _compute_stage_depth(
+    hand_eff: np.ndarray,
+    dem: np.ndarray,
+    slope_deg: np.ndarray,
+    river_seed: np.ndarray,
+    river_scale: np.ndarray,
+    dist_major_km: np.ndarray,
+    stage: float,
+    bankfull_freeboard_m: float,
+    attenuation_m_per_km: float,
+    min_depth_m: float,
+    max_slope_deg: float,
+    coastal_taper_elev_m: float,
+) -> np.ndarray:
+    """Compute levee-blocked, hydraulically-scaled, coastal-tapered, connected flood depth raster."""
+    eff_bankfull = min(bankfull_freeboard_m, 0.60 * stage)
+    net_stage = max(0.25, stage - eff_bankfull)
+
+    # 1. Leopold-Maddock hydraulic scaling across main river vs smaller tributaries
+    scaled_stage = net_stage * river_scale
+
+    # 2. Coastal / estuarine taper near sea-level mouths (prevents unrealistic 4-6m ocean-edge depths)
+    coastal_cap = 0.85 + 0.45 * np.maximum(0.0, dem)
+    scaled_stage = np.where(dem <= coastal_taper_elev_m, np.minimum(scaled_stage, coastal_cap), scaled_stage)
+
+    # 3. Distance-attenuated overbank water surface elevation
+    overbank_head = np.maximum(0.0, scaled_stage - attenuation_m_per_km * dist_major_km)
+
+    raw_depth = np.where(
+        (hand_eff >= 0.0) & (hand_eff < overbank_head) & (slope_deg <= max_slope_deg),
+        overbank_head - hand_eff,
+        0.0,
+    ).astype(np.float32)
+
+    # 4. Hydrological connectivity filter (only water connected to the trunk river channel)
+    wet_binary = (raw_depth >= min_depth_m) | river_seed
+    labeled, num_features = label(wet_binary, structure=np.ones((3, 3), dtype=int))
+    if num_features > 0 and np.any(river_seed):
+        connected_labels = np.unique(labeled[river_seed])
+        connected_labels = connected_labels[connected_labels > 0]
+        connected_mask = np.isin(labeled, connected_labels) & (raw_depth >= min_depth_m)
+        return np.where(connected_mask, raw_depth, 0.0).astype(np.float32)
+    return np.where(raw_depth >= min_depth_m, raw_depth, 0.0).astype(np.float32)
+
+
+def _auto_calibrate_attenuation(
+    hand_eff: np.ndarray,
+    dem: np.ndarray,
+    slope_deg: np.ndarray,
+    river_seed: np.ndarray,
+    river_scale: np.ndarray,
+    dist_major_km: np.ndarray,
+    obs_flood_mask: np.ndarray,
+    ref_stage: float,
+    bankfull_freeboard_m: float,
+    search_grid: list[float],
+    default_att: float,
+    min_depth_m: float,
+    max_slope_deg: float,
+    coastal_taper_elev_m: float,
+) -> tuple[float, float | None]:
+    """Optimize lateral hydraulic attenuation (m/km) to maximize Critical Success Index (CSI) vs S1+JRC."""
+    obs_pos = int(np.sum(obs_flood_mask))
+    if obs_pos < 80:
+        return default_att, None
+
+    best_att = default_att
+    best_csi = -1.0
+    for att in search_grid:
+        depth = _compute_stage_depth(
+            hand_eff,
+            dem,
+            slope_deg,
+            river_seed,
+            river_scale,
+            dist_major_km,
+            ref_stage,
+            bankfull_freeboard_m,
+            float(att),
+            min_depth_m,
+            max_slope_deg,
+            coastal_taper_elev_m,
+        )
+        pred = depth >= min_depth_m
+        tp = int(np.sum(pred & obs_flood_mask))
+        fp = int(np.sum(pred & ~obs_flood_mask))
+        fn = int(np.sum(~pred & obs_flood_mask))
+        csi = tp / max(1, tp + fp + fn)
+        if csi > best_csi:
+            best_csi = csi
+            best_att = float(att)
+
+    return best_att, round(float(best_csi), 4)
+
 
 def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
-    """Generate hydrologically connected, distance-attenuated depth rasters & flood polygons."""
+    """Generate auto-calibrated, levee-aware, 3-band public depth polygons & rasters for each river stage."""
     proc_dir: Path = cfg["processed_dir"]
+    out_dir: Path = cfg["outputs_dir"]
     hand_path = proc_dir / "hand_m.tif"
     if not hand_path.exists():
         raise FileNotFoundError(f"Missing HAND raster: {hand_path}. Run preprocessing first.")
@@ -38,7 +147,13 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
         cell_size_m = float(abs(transform.a))
         cell_area_km2 = float(abs(transform.a * transform.e)) / 1e6
 
-    # Load main river channel mask & slope for realistic floodplain filtering
+    dem_path = proc_dir / "dem_conditioned.tif"
+    if dem_path.exists():
+        with rasterio.open(dem_path) as src:
+            dem = src.read(1).astype(np.float32)
+    else:
+        dem = hand + 10.0
+
     major_river_path = proc_dir / "major_river_mask.tif"
     if major_river_path.exists():
         with rasterio.open(major_river_path) as src:
@@ -53,40 +168,106 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
     else:
         slope_deg = np.zeros_like(hand)
 
-    # Lateral distance (km) from the main trunk river channel for hydraulic friction attenuation
+    # Load flood protection bund / levee barrier mask (+3.2m barrier)
+    hydro_cfg = cfg["hydrology"]
+    levee_burn_m = float(hydro_cfg.get("levee_crest_burn_m", 3.2))
+    levee_path = proc_dir / "levee_mask.tif"
+    if levee_path.exists():
+        with rasterio.open(levee_path) as src:
+            levee_mask = src.read(1) == 1
+    else:
+        levee_mask = np.zeros(hand.shape, dtype=bool)
+    hand_eff = np.where(levee_mask, hand + levee_burn_m, hand).astype(np.float32)
+
+    # Load Leopold-Maddock tributary hydraulic scaling factor
+    scale_path = proc_dir / "river_scale_factor.tif"
+    if scale_path.exists():
+        with rasterio.open(scale_path) as src:
+            river_scale = np.clip(src.read(1).astype(np.float32), 0.45, 1.0)
+    else:
+        river_scale = np.ones_like(hand, dtype=np.float32)
+
+    # Load 10-year historical flood benchmark (Sentinel-1 SAR + JRC Global Surface Water)
+    obs_flood = np.zeros(hand.shape, dtype=bool)
+    s1_path = proc_dir / "s1_historical_flood_mask.tif"
+    if s1_path.exists():
+        with rasterio.open(s1_path) as src:
+            arr_s1 = src.read(1)
+            if arr_s1.shape == hand.shape:
+                obs_flood |= arr_s1 == 1
+    jrc_path = proc_dir / "jrc_max_water_extent.tif"
+    if jrc_path.exists():
+        with rasterio.open(jrc_path) as src:
+            arr_jrc = src.read(1)
+            if arr_jrc.shape == hand.shape:
+                obs_flood |= arr_jrc == 1
+    # 5-pixel (~150m) buffered historical flood envelope for High vs Secondary confidence tagging
+    obs_flood_buf = binary_dilation(obs_flood, iterations=5) if np.any(obs_flood) else np.zeros_like(obs_flood)
+
     dist_major_km = (distance_transform_edt(~river_seed) * cell_size_m / 1000.0).astype(np.float32)
 
-    hydro_cfg = cfg["hydrology"]
-    bankfull_freeboard_m = float(hydro_cfg.get("bankfull_freeboard_m", 1.2))
-    attenuation_m_per_km = float(hydro_cfg.get("lateral_attenuation_m_per_km", 0.75))
+    bankfull_freeboard_m = float(hydro_cfg.get("bankfull_freeboard_m", 0.0))
+    default_att = float(hydro_cfg.get("lateral_attenuation_m_per_km", 0.65))
+    search_grid = [float(x) for x in hydro_cfg.get("attenuation_search_grid", [0.35, 0.55, 0.75, 1.0, 1.35])]
     min_depth_m = float(hydro_cfg.get("min_inundation_depth_m", 0.25))
     max_slope_deg = float(hydro_cfg.get("max_floodplain_slope_deg", 6.0))
+    coastal_taper_elev_m = float(hydro_cfg.get("coastal_taper_elev_m", 2.2))
 
     scenarios: dict[str, float] = cfg["area"]["river_gauge"]["scenarios_m"]
-    results: dict[str, Any] = {}
+    ref_stage = float(scenarios.get("major_flood_4m", list(scenarios.values())[min(1, len(scenarios) - 1)]))
 
+    # Auto-calibrate lateral hydraulic attenuation per basin against observed Sentinel-1 + JRC flood extent
+    calibrated_att, calibrated_csi = _auto_calibrate_attenuation(
+        hand_eff=hand_eff,
+        dem=dem,
+        slope_deg=slope_deg,
+        river_seed=river_seed,
+        river_scale=river_scale,
+        dist_major_km=dist_major_km,
+        obs_flood_mask=obs_flood,
+        ref_stage=ref_stage,
+        bankfull_freeboard_m=bankfull_freeboard_m,
+        search_grid=search_grid,
+        default_att=default_att,
+        min_depth_m=min_depth_m,
+        max_slope_deg=max_slope_deg,
+        coastal_taper_elev_m=coastal_taper_elev_m,
+    )
+    logger.info(
+        "Fluvial HAND auto-calibrated: attenuation=%.2f m/km (CSI vs S1+JRC=%s, levees=%d px).",
+        calibrated_att,
+        calibrated_csi,
+        int(np.sum(levee_mask)),
+    )
+
+    calibration_info = {
+        "dem_source": cfg["datasets"]["dem_source"],
+        "levee_cells_burned": int(np.sum(levee_mask)),
+        "levee_crest_burn_m": levee_burn_m,
+        "calibrated_attenuation_m_per_km": calibrated_att,
+        "hand_vs_sar_jrc_csi": calibrated_csi,
+        "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper",
+    }
+    with open(out_dir / "fluvial_calibration.json", "w", encoding="utf-8") as fh:
+        json.dump(calibration_info, fh, indent=2)
+
+    results: dict[str, Any] = {}
     for scenario_name, stage_rise_m in scenarios.items():
         stage = float(stage_rise_m)
-        # Distance-attenuated overbank water surface elevation above trunk river:
-        # Cap bankfull subtraction at 60% of stage so low-stage basins (e.g. Jaffna +1m) remain active
-        eff_bankfull = min(bankfull_freeboard_m, 0.60 * stage)
-        overbank_head = np.maximum(0.0, (stage - eff_bankfull) - attenuation_m_per_km * dist_major_km)
-        raw_depth = np.where(
-            (hand >= 0.0) & (hand < overbank_head) & (slope_deg <= max_slope_deg),
-            overbank_head - hand,
-            0.0,
-        ).astype(np.float32)
-
-        # Keep ONLY flood pixels >= min_depth_m that are hydrologically connected to the trunk river
-        wet_binary = (raw_depth >= min_depth_m) | river_seed
-        labeled, num_features = label(wet_binary, structure=np.ones((3, 3), dtype=int))
-        if num_features > 0 and np.any(river_seed):
-            connected_labels = np.unique(labeled[river_seed])
-            connected_labels = connected_labels[connected_labels > 0]
-            connected_mask = np.isin(labeled, connected_labels) & (raw_depth >= min_depth_m)
-            depth = np.where(connected_mask, raw_depth, 0.0).astype(np.float32)
-        else:
-            depth = np.where(raw_depth >= min_depth_m, raw_depth, 0.0).astype(np.float32)
+        depth = _compute_stage_depth(
+            hand_eff=hand_eff,
+            dem=dem,
+            slope_deg=slope_deg,
+            river_seed=river_seed,
+            river_scale=river_scale,
+            dist_major_km=dist_major_km,
+            stage=stage,
+            bankfull_freeboard_m=bankfull_freeboard_m,
+            attenuation_m_per_km=calibrated_att,
+            min_depth_m=min_depth_m,
+            max_slope_deg=max_slope_deg,
+            coastal_taper_elev_m=coastal_taper_elev_m,
+        )
         depth_path = write_geotiff(
             proc_dir / f"fluvial_depth_{scenario_name}.tif",
             depth,
@@ -95,27 +276,51 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
             dtype="float32",
         )
 
-        # Vectorize inundated footprint (depth >= 0.05 m)
-        flood_mask = (depth >= 0.05).astype(np.uint8)
-        geoms = [
-            shape(geom)
-            for geom, val in shapes(flood_mask, mask=(flood_mask == 1), transform=transform)
-            if int(val) == 1
-        ]
-        if geoms:
+        # Vectorize into 3 public actionable depth bands (Ankle-Knee, Waist-Chest, Severe)
+        band_records = []
+        for band_key, d_lo, d_hi, guidance in _DEPTH_BANDS:
+            b_mask = ((depth >= d_lo) & (depth < d_hi)).astype(np.uint8)
+            if not np.any(b_mask):
+                continue
+            geoms = [
+                shape(geom)
+                for geom, val in shapes(b_mask, mask=(b_mask == 1), transform=transform)
+                if int(val) == 1
+            ]
+            if not geoms:
+                continue
             dissolved = unary_union(geoms)
-            gdf = gpd.GeoDataFrame(
+            n_band = int(np.sum(b_mask == 1))
+            n_conf = int(np.sum((b_mask == 1) & obs_flood_buf))
+            conf_pct = round(100.0 * n_conf / max(1, n_band), 1)
+            band_records.append(
                 {
-                    "scenario": [scenario_name],
-                    "stage_rise_m": [stage],
-                    "area_km2": [round(float(dissolved.area) / 1e6, 4)],
-                },
-                geometry=[dissolved],
-                crs=crs,
+                    "scenario": scenario_name,
+                    "stage_rise_m": stage,
+                    "depth_band": band_key,
+                    "depth_range_m": f"{d_lo:.2f}-{d_hi:.2f}m" if d_hi < 50 else f">{d_lo:.2f}m",
+                    "safety_guidance": guidance,
+                    "confidence_tier": "High (SAR/JRC Confirmed)" if conf_pct >= 35.0 else "Secondary (Terrain Envelope)",
+                    "sar_confirmed_pct": conf_pct,
+                    "area_km2": round(float(dissolved.area) / 1e6, 4),
+                    "geometry": dissolved,
+                }
             )
+
+        if band_records:
+            gdf = gpd.GeoDataFrame(band_records, crs=crs)
         else:
             gdf = gpd.GeoDataFrame(
-                {"scenario": [], "stage_rise_m": [], "area_km2": []},
+                {
+                    "scenario": [],
+                    "stage_rise_m": [],
+                    "depth_band": [],
+                    "depth_range_m": [],
+                    "safety_guidance": [],
+                    "confidence_tier": [],
+                    "sar_confirmed_pct": [],
+                    "area_km2": [],
+                },
                 geometry=[],
                 crs=crs,
             )
@@ -125,22 +330,30 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
         gdf.to_file(gpkg_path, driver="GPKG")
         gdf.to_crs("EPSG:4326").to_file(geojson_path, driver="GeoJSON")
 
-        wet = depth[depth >= 0.05]
+        wet = depth[depth >= min_depth_m]
         inundated_km2 = float(wet.size) * cell_area_km2
+        high_conf_km2 = float(np.sum((depth >= min_depth_m) & obs_flood_buf)) * cell_area_km2
         results[scenario_name] = {
             "stage_rise_m": stage,
             "depth_raster": str(depth_path),
             "extent_gpkg": str(gpkg_path),
             "extent_geojson": str(geojson_path),
             "inundated_area_km2": round(inundated_km2, 4),
+            "high_confidence_area_km2": round(high_conf_km2, 4),
             "mean_depth_m": round(float(np.mean(wet)), 3) if wet.size else 0.0,
             "max_depth_m": round(float(np.max(wet)), 3) if wet.size else 0.0,
+            "depth_bands_count": len(band_records),
+            "calibrated_attenuation_m_per_km": calibrated_att,
+            "hand_vs_sar_jrc_csi": calibrated_csi,
         }
         logger.info(
-            "Fluvial HAND [%s | +%.1fm]: %.3f km2 inundated (mean=%.2fm, max=%.2fm)",
+            "Fluvial HAND [%s | +%.2fm | att=%.2f]: %.3f km2 (%.3f km2 SAR/JRC-confirmed, %d depth bands, mean=%.2fm, max=%.2fm)",
             scenario_name,
             stage,
+            calibrated_att,
             inundated_km2,
+            high_conf_km2,
+            len(band_records),
             results[scenario_name]["mean_depth_m"],
             results[scenario_name]["max_depth_m"],
         )

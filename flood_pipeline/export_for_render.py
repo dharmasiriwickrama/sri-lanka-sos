@@ -63,6 +63,8 @@ def export_all_completed_basins() -> dict[str, Any]:
             summary = json.load(fh)
         with open(metrics_path, "r", encoding="utf-8") as fh:
             metrics = json.load(fh)
+        cal_path = out_dir / "fluvial_calibration.json"
+        calibration = json.load(open(cal_path, "r", encoding="utf-8")) if cal_path.exists() else {}
 
         # Export simplified WGS84 HAND flood polygons for each river stage scenario
         available_stages: dict[str, str] = {}
@@ -81,6 +83,7 @@ def export_all_completed_basins() -> dict[str, Any]:
             "grid_resolution_m": area_cfg["grid_resolution_m"],
             "river_gauge": area_cfg["river_gauge"],
             "available_stage_geojsons": available_stages,
+            "fluvial_calibration": calibration,
             "exposure_risk_summary": summary,
             "ml_validation_metrics": metrics,
             "exported_at_utc": datetime.now(timezone.utc).isoformat(),

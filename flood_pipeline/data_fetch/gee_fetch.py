@@ -73,8 +73,21 @@ def fetch_gee_rasters(cfg: dict[str, Any], project_id: str | None = None) -> dic
         outputs[filename] = out_path
         return out_path
 
-    # 1. Copernicus GLO-30 DEM
-    dem = ee.ImageCollection(cfg["datasets"]["dem_source"]).select("DEM").mosaic()
+    # 1. FABDEM v1.2 (30m Bare-Earth DTM: forest & buildings removed) gap-filled with Copernicus GLO-30
+    dem_fallback_src = cfg["datasets"].get("dem_fallback_source", "COPERNICUS/DEM/GLO30_2024_1")
+    try:
+        dem_glo30 = ee.ImageCollection(dem_fallback_src).select("DEM").mosaic()
+    except Exception:
+        dem_glo30 = ee.ImageCollection("COPERNICUS/DEM/GLO30").select("DEM").mosaic()
+
+    try:
+        dem_fabdem = ee.ImageCollection(cfg["datasets"]["dem_source"]).mosaic().rename("DEM")
+        # Unmask coastal/edge pixels with GLO-30 so there are zero NoData holes
+        dem = dem_fabdem.unmask(dem_glo30).toFloat()
+        logger.info("Using FABDEM v1.2 bare-earth 30m DTM (gap-filled with %s).", dem_fallback_src)
+    except Exception as exc:
+        logger.warning("FABDEM unavailable (%s); falling back to Copernicus GLO-30.", exc)
+        dem = dem_glo30.toFloat()
     _export(dem, "dem_glo30.tif")
 
     # 2. ESA WorldCover v200 (10m -> aligned 30m)
@@ -120,16 +133,37 @@ def fetch_gee_rasters(cfg: dict[str, Any], project_id: str | None = None) -> dic
 
     # 6. WorldPop 100m Population Count (Sri Lanka) — scale by pixel-area ratio so 30m sums conserve population
     area_scale_factor = (float(scale) / 100.0) ** 2
-    worldpop = (
-        ee.ImageCollection(cfg["datasets"]["worldpop_source"])
-        .filterBounds(roi)
-        .filter(ee.Filter.eq("country", "LKA"))
-        .sort("year", False)
-        .first()
-        .select("population")
-        .multiply(area_scale_factor)
-    )
+    try:
+        wp_col = (
+            ee.ImageCollection(cfg["datasets"]["worldpop_source"])
+            .filterBounds(roi)
+            .filter(ee.Filter.eq("country", "LKA"))
+            .sort("year", False)
+        )
+        if wp_col.size().getInfo() == 0:
+            raise RuntimeError("Empty R2025A WorldPop collection")
+        worldpop = wp_col.first().select("population").multiply(area_scale_factor)
+    except Exception:
+        fb_wp = cfg["datasets"].get("worldpop_fallback_source", "WorldPop/GP/100m/pop")
+        worldpop = (
+            ee.ImageCollection(fb_wp)
+            .filterBounds(roi)
+            .filter(ee.Filter.eq("country", "LKA"))
+            .sort("year", False)
+            .first()
+            .select("population")
+            .multiply(area_scale_factor)
+        )
     _export(worldpop, "worldpop_100m.tif")
+
+    # 6b. JRC Global Surface Water v1.4 (1984-2021 max historical water extent for HAND auto-calibration)
+    try:
+        jrc_src = cfg["datasets"].get("jrc_water_source", "JRC/GSW1_4/GlobalSurfaceWater")
+        jrc = ee.Image(jrc_src)
+        jrc_max = jrc.select("max_extent").eq(1).Or(jrc.select("occurrence").gte(15)).unmask(0).uint8().rename("jrc_water")
+        _export(jrc_max, "jrc_max_water_extent.tif")
+    except Exception as exc:
+        logger.warning("JRC Global Surface Water export skipped: %s", exc)
 
     # 7. Sentinel-1 SAR Historical Flood Extent Masks (VV log-ratio drop < -3.0 dB & VV_post < -16 dB)
     flood_masks = []

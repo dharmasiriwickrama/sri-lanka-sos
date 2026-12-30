@@ -52,7 +52,25 @@ def fetch_osm_vectors(cfg: dict[str, Any]) -> dict[str, Path]:
     crit.to_file(crit_path, driver="GPKG")
     outputs["critical_facilities"] = crit_path
 
-    # 4. Building footprints (OSM fallback; Google Open Buildings v3 preferred via GEE export)
+    # 4. Flood protection bunds / levees / embankments / retaining walls (burned into DEM for realistic flood barriers)
+    levee_path = raw_dir / "osm_levees.gpkg"
+    try:
+        logger.info("Fetching OSM flood bunds, levees & embankments...")
+        levee_tags = {
+            "man_made": ["dyke", "embankment", "levee"],
+            "barrier": ["retaining_wall"],
+            "waterway": ["dam", "weir"],
+        }
+        lev = ox.features_from_bbox(bbox=bbox, tags=levee_tags)
+        lev = lev[lev.geometry.type.isin(["LineString", "MultiLineString", "Polygon", "MultiPolygon"])].to_crs(crs)
+        if not lev.empty:
+            keep_l = [c for c in ("man_made", "barrier", "waterway", "name", "geometry") if c in lev.columns]
+            lev[keep_l].reset_index(drop=True).to_file(levee_path, driver="GPKG")
+            outputs["levees"] = levee_path
+    except Exception as exc:
+        logger.info("No OSM levees/dykes found in %s (%s).", cfg["area"]["name"], exc)
+
+    # 5. Building footprints (OSM fallback; Google Open Buildings v3 preferred via GEE export)
     bldg_path = raw_dir / "buildings.gpkg"
     if not bldg_path.exists():
         logger.info("Fetching OSM building footprints (or place Google Open Buildings export at %s)...", bldg_path)

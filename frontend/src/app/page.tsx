@@ -881,6 +881,11 @@ export default function LankaWeatherLiveDashboard() {
                             +{rv.spillway_stage_rise_m}m spillway ({rv.upstream_spilling_reservoirs || "Upstream"})
                           </div>
                         )}
+                        {rv.routing_eta_summary && (
+                          <div className="text-[10px] text-cyan-300">
+                            🌊 {rv.routing_eta_summary}
+                          </div>
+                        )}
                       </td>
                     </tr>
                   ))}

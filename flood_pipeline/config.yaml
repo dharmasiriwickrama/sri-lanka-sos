@@ -439,15 +439,30 @@ study_areas:
         critical_flood_6m: 2.80
 
 datasets:
-  dem_source: "COPERNICUS/DEM/GLO30"
+  # FABDEM v1.2 (30m bare-earth DTM: forests & buildings removed) with Copernicus GLO-30 coastal gap-fill
+  dem_source: "projects/sat-io/open-datasets/FABDEM"
+  dem_fallback_source: "COPERNICUS/DEM/GLO30_2024_1"
   worldcover_source: "ESA/WorldCover/v200"
   sentinel2_source: "COPERNICUS/S2_SR_HARMONIZED"
   sentinel1_source: "COPERNICUS/S1_GRD"
+  jrc_water_source: "JRC/GSW1_4/GlobalSurfaceWater"
   rainfall_source: "NASA/GPM_L3/IMERG_V07"
   soilgrids_source: "projects/soilgrids-isric"
-  worldpop_source: "WorldPop/GP/100m/pop"
+  worldpop_source: "WorldPop/GP/100m/R2025A/v1/pop"
+  worldpop_fallback_source: "WorldPop/GP/100m/pop"
   google_open_buildings: "GOOGLE/Research/open-buildings/v3/polygons"
+  # 10-year multi-monsoon Sentinel-1 SAR historical flood archive across SW & NE monsoons (2017-2026)
   historical_flood_events:
+    - name: "May_2017_SW_Monsoon"
+      pre_start: "2017-03-15"
+      pre_end: "2017-05-15"
+      post_start: "2017-05-25"
+      post_end: "2017-06-12"
+    - name: "May_2018_SW_Monsoon"
+      pre_start: "2018-03-15"
+      pre_end: "2018-05-10"
+      post_start: "2018-05-18"
+      post_end: "2018-06-05"
     - name: "May_2024_SW_Monsoon"
       pre_start: "2024-04-01"
       pre_end: "2024-05-15"
@@ -468,9 +483,12 @@ hydrology:
   stream_initiation_cells: 150       # Fine drainage threshold (~0.135 km2 at 30m) for pluvial TWI/drainage density
   major_river_cells: 8000            # Trunk river threshold (~7.2 km2 upstream) for Fluvial HAND inundation
   bankfull_freeboard_m: 0.0          # Already subtracted via exact DMC Alert (bankfull) thresholds per basin!
-  lateral_attenuation_m_per_km: 0.65 # Hydraulic friction head loss (m/km) moving laterally away from trunk river
-  min_inundation_depth_m: 0.20       # Minimum water depth (m) to filter out DEM noise & shallow puddles
+  levee_crest_burn_m: 3.2            # Crest height (m) burned along OSM dykes & Sri Lanka flood protection bunds
+  lateral_attenuation_m_per_km: 0.65 # Default hydraulic friction head loss (auto-calibrated per basin vs S1+JRC)
+  attenuation_search_grid: [0.35, 0.55, 0.75, 1.00, 1.35]
+  min_inundation_depth_m: 0.25       # Minimum water depth (m) to filter out DEM noise & shallow puddles
   max_floodplain_slope_deg: 6.0      # Exclude steep embankments/hillslopes (>6 deg) from river floodplain
+  coastal_taper_elev_m: 2.2          # Taper river head near sea-level estuaries toward estuarine surge limit
   drainage_density_radius_m: 500
   ant_moisture_condition: "AMC_II"   # AMC_I (dry), AMC_II (normal), AMC_III (wet/saturated)
 

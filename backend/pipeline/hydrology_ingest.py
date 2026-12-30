@@ -79,10 +79,164 @@ def _load_osm_rivers_for_snapping() -> tuple[gpd.GeoDataFrame | None, gpd.GeoDat
     return None, None
 
 
+# Complete Upstream -> Downstream Sri Lanka River Flood-Wave Routing Network (All 8 Multi-Gauge Basins)
+# Maps downstream_station_key -> list of (upstream_station_key, lag_hr_min, lag_hr_max, gain, branch_id)
+# Same branch_id = serial gauges along one stem (take strongest arriving wave, never double-count);
+# different branch_id = independent tributaries meeting at a confluence (dominant + 35% tributary).
+_RIVER_ROUTING_LINKS: dict[str, list[tuple[str, int, int, float, str]]] = {
+    # 1. Mahaweli Ganga (Nawalapitiya -> Peradeniya -> Weraganthota <- Thaldena [Badulu Oya] -> Manampitiya)
+    "peradeniya": [("nawalapitiya", 5, 8, 0.72, "mahaweli_main")],
+    "weragantota": [
+        ("peradeniya", 10, 15, 0.65, "mahaweli_main"),
+        ("nawalapitiya", 16, 23, 0.50, "mahaweli_main"),
+        ("taldena", 4, 7, 0.55, "badulu_oya"),
+    ],
+    "manampitiya": [
+        ("weragantota", 12, 18, 0.68, "mahaweli_main"),
+        ("peradeniya", 22, 32, 0.48, "mahaweli_main"),
+        ("nawalapitiya", 28, 38, 0.36, "mahaweli_main"),
+        ("taldena", 16, 24, 0.42, "badulu_oya"),
+    ],
+    # 2. Kelani Ganga (Norwood -> Kithulgala -> Glencourse <- Deraniyagala [Sitawaka] & Holombuwa [Gurugoda] -> Hanwella -> Nagalagam St)
+    "kitulgala": [("norwood", 4, 6, 0.68, "kelani_main")],
+    "glencourse": [
+        ("kitulgala", 6, 8, 0.72, "kelani_main"),
+        ("norwood", 10, 14, 0.50, "kelani_main"),
+        ("deraniyagala", 4, 6, 0.58, "sitawaka_oya"),
+        ("holombuwa", 4, 6, 0.55, "gurugoda_oya"),
+    ],
+    "hanwella": [
+        ("glencourse", 5, 8, 0.75, "kelani_main"),
+        ("kitulgala", 11, 16, 0.58, "kelani_main"),
+        ("norwood", 15, 22, 0.42, "kelani_main"),
+        ("deraniyagala", 9, 14, 0.48, "sitawaka_oya"),
+        ("holombuwa", 9, 14, 0.45, "gurugoda_oya"),
+    ],
+    "nagalagamstreet": [
+        ("hanwella", 9, 14, 0.48, "kelani_main"),
+        ("glencourse", 14, 22, 0.38, "kelani_main"),
+        ("kitulgala", 20, 28, 0.30, "kelani_main"),
+        ("norwood", 24, 34, 0.24, "kelani_main"),
+        ("deraniyagala", 18, 28, 0.28, "sitawaka_oya"),
+        ("holombuwa", 18, 28, 0.26, "gurugoda_oya"),
+    ],
+    # 3. Kalu Ganga (Rathnapura -> Ellagawa -> Putupaula <- Kalawellawa [Kuda Ganga] <- Magura)
+    "ellagawa": [("ratnapura", 6, 10, 0.78, "kalu_main")],
+    "kalawellawa": [("magura", 5, 8, 0.72, "kuda_ganga")],
+    "putupaula": [
+        ("ellagawa", 10, 14, 0.58, "kalu_main"),
+        ("ratnapura", 16, 24, 0.46, "kalu_main"),
+        ("kalawellawa", 4, 7, 0.62, "kuda_ganga"),
+        ("magura", 9, 15, 0.44, "kuda_ganga"),
+    ],
+    # 4. Nilwala Ganga (Urawa -> Pitabeddara -> Panadugama -> Thalgahagoda)
+    "pitabeddara": [("urawa", 2, 3, 0.80, "nilwala_main")],
+    "panadugama": [
+        ("pitabeddara", 4, 7, 0.75, "nilwala_main"),
+        ("urawa", 6, 9, 0.68, "nilwala_main"),
+    ],
+    "talgahagoda": [
+        ("panadugama", 5, 8, 0.75, "nilwala_main"),
+        ("pitabeddara", 9, 15, 0.58, "nilwala_main"),
+        ("urawa", 11, 18, 0.48, "nilwala_main"),
+    ],
+    # 5. Kirindi Oya (Wellawaya -> Kuda Oya -> Thanamalwila)
+    "kudaoya": [("wellawaya", 5, 8, 0.72, "kirindi_main")],
+    "tanamalwila": [
+        ("kudaoya", 3, 5, 0.75, "kirindi_main"),
+        ("wellawaya", 8, 13, 0.65, "kirindi_main"),
+    ],
+    # 6. Gin Ganga (Thawalama -> Baddegama)
+    "baddegama": [("tawalama", 9, 14, 0.72, "gin_main")],
+    # 7. Maha Oya (Giriulla -> Badalgama)
+    "badalgama": [("giriulla", 6, 9, 0.72, "maha_oya_main")],
+    # 8. Deduru Oya (RidibendiElla -> Moragaswewa)
+    "moragaswewa": [("ridibendiella", 7, 11, 0.68, "deduru_main")],
+}
+
+
+def _apply_upstream_wave_routing(latest_by_gauge: dict[str, dict[str, Any]]) -> None:
+    """Propagate upstream river surges across all Sri Lankan multi-gauge basins with travel-time ETAs."""
+    for g_rec in latest_by_gauge.values():
+        g_rec["upstream_routed_rise_m"] = 0.0
+        g_rec["routing_eta_summary"] = ""
+
+    # Collect active upstream wave contributions per independent branch (prevents serial double-counting)
+    for ds_key, links in _RIVER_ROUTING_LINKS.items():
+        ds = latest_by_gauge.get(ds_key)
+        if not ds:
+            continue
+        best_by_branch_24h: dict[str, tuple[float, str]] = {}
+        best_by_branch_72h: dict[str, tuple[float, str]] = {}
+        for up_key, lag_min, lag_max, gain, branch_id in links:
+            up = latest_by_gauge.get(up_key)
+            if not up:
+                continue
+            up_delta = float(up.get("delta_24h_m") or 0.0)
+            up_lvl = up.get("water_level_m")
+            up_alert = up.get("alert_level_m")
+            up_stage = str(up.get("current_stage") or "Normal")
+            excess = max(0.0, float(up_lvl) - float(up_alert)) if (up_lvl is not None and up_alert) else 0.0
+
+            if up_delta >= 0.20 or up_stage in ("Alert", "Minor Flood", "Major Flood"):
+                routed = round(min(2.5, max(0.0, up_delta) * gain + excess * 0.40 * gain), 2)
+                if routed > 0.0:
+                    trigger_desc = f"+{up_delta:.2f}m rise" if up_delta >= 0.20 else f"{up_stage} ({up_lvl}m)"
+                    msg = f"{up['gauge']} ({trigger_desc}, ~{lag_min}-{lag_max}h)"
+                    # Always track peak arriving wave in the 72h forecast window
+                    prev72 = best_by_branch_72h.get(branch_id)
+                    if prev72 is None or routed > prev72[0]:
+                        best_by_branch_72h[branch_id] = (routed, msg)
+                    # Only apply to 24h projection if the wave front arrives within 24 hours
+                    if lag_min <= 24:
+                        prev24 = best_by_branch_24h.get(branch_id)
+                        if prev24 is None or routed > prev24[0]:
+                            best_by_branch_24h[branch_id] = (routed, msg)
+
+        if best_by_branch_72h:
+            # Combine independent tributary branches at confluence: dominant + 35% secondary branches (cap 2.8m)
+            branches_72 = sorted(best_by_branch_72h.values(), key=lambda x: -x[0])
+            routed_72 = round(min(2.8, branches_72[0][0] + sum(w[0] * 0.35 for w in branches_72[1:])), 2)
+
+            if best_by_branch_24h:
+                branches_24 = sorted(best_by_branch_24h.values(), key=lambda x: -x[0])
+                routed_24 = round(min(2.8, branches_24[0][0] + sum(w[0] * 0.35 for w in branches_24[1:])), 2)
+                top_msgs = " + ".join(w[1] for w in branches_24[:2])
+                display_rise = routed_24
+            else:
+                routed_24 = 0.0
+                top_msgs = " + ".join(w[1] for w in branches_72[:2])
+                display_rise = routed_72
+
+            ds["upstream_routed_rise_m"] = display_rise
+            ds["routing_eta_summary"] = f"Upstream {top_msgs} -> +{display_rise:.2f}m wave at {ds['gauge']}"
+            if routed_24 > 0.0 and ds.get("projected_level_24h_m") is not None:
+                new_proj_24 = round(float(ds["projected_level_24h_m"]) + routed_24, 2)
+                ds["projected_level_24h_m"] = new_proj_24
+                ds["projected_stage_24h"] = _classify_river_stage(
+                    new_proj_24, ds.get("alert_level_m"), ds.get("minor_flood_m"), ds.get("major_flood_m")
+                )
+            if routed_72 > 0.0 and ds.get("projected_level_72h_m") is not None:
+                new_proj_72 = round(float(ds["projected_level_72h_m"]) + routed_72, 2)
+                ds["projected_level_72h_m"] = new_proj_72
+                ds["projected_stage_72h"] = _classify_river_stage(
+                    new_proj_72, ds.get("alert_level_m"), ds.get("minor_flood_m"), ds.get("major_flood_m")
+                )
+
+
 def _station_dedup_key(name: str) -> str:
-    """Canonical station key so spelling variants (Thawalama/Tawalama, Yaka Wewa/Yakawewa, etc.) merge cleanly."""
-    s = re.sub(r"[^a-z0-9]", "", str(name or "").lower())
-    return s.replace("th", "t").replace("ph", "p").replace("dh", "d").replace("nstreet", "nagalagamstreet")
+    """Canonical station key so spelling variants merge cleanly across ArcGIS, Navy & DMC."""
+    s = re.sub(r"\(.*?\)", "", str(name or ""))
+    s = re.sub(r"[^a-z0-9]", "", s.lower())
+    s = s.replace("th", "t").replace("ph", "p").replace("dh", "d")
+    aliases = {
+        "nstreet": "nagalagamstreet",
+        "tanamalvila": "tanamalwila",
+        "horowpatana": "horowpotana",
+        "kithulgala": "kitulgala",
+        "millakanda": "kalawellawa",
+    }
+    return aliases.get(s, s)
 
 
 def _snap_gauge_to_river(
@@ -653,9 +807,31 @@ def ingest_river_gauges() -> dict[str, Any]:
                 "minor": _to_float(a.get("minorpull")),
                 "major": _to_float(a.get("majorpull")),
                 "observed_at": obs_iso,
+                "ts_ms": ts_ms,
                 "source": "Sri Lanka Irrigation Dept (ArcGIS) + Navy FloodMS Trends",
             }
         )
+
+    # Compute recent Irrigation Dept ArcGIS water-level deltas (dual-source fallback if Navy lags ArcGIS)
+    arcgis_series: dict[str, list[tuple[float, float]]] = {}
+    for rec in raw_station_records:
+        lvl_v = rec.get("water_level_m")
+        ts_v = rec.get("ts_ms")
+        if lvl_v is not None and ts_v is not None:
+            arcgis_series.setdefault(_station_dedup_key(rec["gauge"]), []).append((float(ts_v), float(lvl_v)))
+    arcgis_delta_map: dict[str, tuple[float, float]] = {}
+    for st_k, pts in arcgis_series.items():
+        if len(pts) >= 2:
+            latest_ts, latest_lvl = pts[0]
+            # Find oldest reading within ~30 hours of latest reading
+            ref_ts, ref_lvl = pts[-1]
+            for cand_ts, cand_lvl in pts[1:]:
+                if (latest_ts - cand_ts) <= 30.0 * 3600.0 * 1000.0:
+                    ref_ts, ref_lvl = cand_ts, cand_lvl
+            dt_hrs = max(0.5, (latest_ts - ref_ts) / 3_600_000.0)
+            if latest_ts > ref_ts:
+                d_m = round(latest_lvl - ref_lvl, 3)
+                arcgis_delta_map[st_k] = (d_m, round(d_m / dt_hrs, 4))
 
     # Failover or supplement with Navy FloodMS stations when ArcGIS is empty or missing stations
     seen_keys = {_station_dedup_key(r["gauge"]) for r in raw_station_records}
@@ -699,11 +875,24 @@ def ingest_river_gauges() -> dict[str, Any]:
         dist = nearest_district(lat, lon)["name"] if lat is not None and lon is not None else "Colombo"
         r24_fc, r72_fc = fc_rain.get(dist, (0.0, 0.0))
 
-        # Merge Navy FloodMS 7-day hydrograph momentum (rate of rise) & fresh open spill gates
+        # Merge Navy FloodMS 7-day hydrograph momentum (rate of rise) + Irrigation Dept ArcGIS recent delta fallback
         tr = navy_trends_map.get(g_key, {})
         hydrograph_trend = str(tr.get("hydrograph_trend") or "Steady")
         delta_24h_m = float(tr.get("delta_24h_m") or 0.0)
         rate_hr = float(tr.get("rate_of_rise_m_per_hr") or 0.0)
+        if g_key in arcgis_delta_map:
+            arc_delta, arc_rate = arcgis_delta_map[g_key]
+            if abs(delta_24h_m) < 0.05 and abs(arc_delta) >= 0.05:
+                delta_24h_m = arc_delta
+                rate_hr = arc_rate
+            elif arc_delta > delta_24h_m + 0.10:
+                # ArcGIS captured a fresher surge not yet reflected in Navy's 7-day chart
+                delta_24h_m = arc_delta
+                rate_hr = max(rate_hr, arc_rate)
+            if delta_24h_m >= 0.15 and hydrograph_trend == "Steady":
+                hydrograph_trend = "Rising"
+            elif delta_24h_m <= -0.15 and hydrograph_trend == "Steady":
+                hydrograph_trend = "Falling"
         peak_7d_m = _to_float(tr.get("peak_7d_m"))
         open_gates_dist = int(navy_open_gates_by_dist.get(dist, 0))
         if rain is None and tr.get("station_rain_mm") is not None:
@@ -770,6 +959,7 @@ def ingest_river_gauges() -> dict[str, Any]:
             "source": rec["source"],
         }
 
+    _apply_upstream_wave_routing(latest_by_gauge)
     rows = sorted(latest_by_gauge.values(), key=lambda x: x["pct_of_minor_flood"] or 0.0, reverse=True)
     p_out = settings.analytics_dir / "river_gauges_live.parquet"
     pd.DataFrame(rows).to_parquet(p_out, index=False)
