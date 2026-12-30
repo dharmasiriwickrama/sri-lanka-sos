@@ -19,7 +19,7 @@ from typing import Any
 import geopandas as gpd
 import numpy as np
 import rasterio
-from rasterio.features import shapes
+from rasterio.features import rasterize, shapes
 from scipy.ndimage import binary_dilation, distance_transform_edt, label
 from shapely.geometry import shape
 from shapely.ops import unary_union
@@ -28,12 +28,77 @@ from preprocessing.terrain_hydro import write_geotiff
 
 logger = logging.getLogger("flood_pipeline.modeling.fluvial_hand")
 
+_LAND_MASK_GEOJSON = Path(__file__).resolve().parents[2] / "data" / "static" / "sri_lanka_land_mask.geojson"
+
 # Public safety depth bands (meters)
 _DEPTH_BANDS = [
     ("ankle_knee", 0.25, 0.50, "Ankle-Knee (0.25-0.5m): Roads hazardous for vehicles & motorbikes"),
     ("waist_chest", 0.50, 1.50, "Waist-Chest (0.5-1.5m): Ground floors flooded - move upstairs"),
     ("severe", 1.50, 99.0, "Severe (>1.5m): Life-threatening - evacuate immediately (Call DMC 117)"),
 ]
+
+
+def _build_ocean_and_permanent_water_mask(
+    proc_dir: Path,
+    dem: np.ndarray,
+    transform,
+    crs,
+) -> np.ndarray:
+    """Identify Indian Ocean, coastal sea, and large permanent water bodies (lagoons/tanks) to exclude from flooded land."""
+    rows, cols = dem.shape
+    exclude = np.zeros((rows, cols), dtype=bool)
+
+    # 1. Official Sri Lanka national land boundary (GADM 4.1) — masks open ocean & outer bays cleanly
+    if _LAND_MASK_GEOJSON.exists():
+        try:
+            land_gdf = gpd.read_file(_LAND_MASK_GEOJSON).to_crs(crs)
+            land_geoms = [(g, 1) for g in land_gdf.geometry if g is not None and not g.is_empty]
+            if land_geoms:
+                land_rast = rasterize(
+                    land_geoms,
+                    out_shape=(rows, cols),
+                    transform=transform,
+                    fill=0,
+                    all_touched=True,
+                    dtype=np.uint8,
+                )
+                # Only apply if this grid actually overlaps Sri Lanka (preserves synthetic unit test grids)
+                if np.any(land_rast == 1):
+                    exclude |= land_rast == 0
+        except Exception as exc:
+            logger.warning("Could not rasterize Sri Lanka land mask (%s).", exc)
+
+    # 2. Edge-connected sea-level water (dem <= 0.15m touching raster border catches 30m ocean strips finer than vector)
+    sea_cand = dem <= 0.15
+    if np.any(sea_cand):
+        lbl, n_sea = label(sea_cand, structure=np.ones((3, 3), dtype=int))
+        if n_sea > 0:
+            border_labels = np.unique(
+                np.concatenate([lbl[0, :], lbl[-1, :], lbl[:, 0], lbl[:, -1]])
+            )
+            border_labels = border_labels[border_labels > 0]
+            if border_labels.size > 0:
+                exclude |= np.isin(lbl, border_labels)
+
+    # 3. Large permanent open-water bodies from ESA WorldCover (class 80: ocean, lagoons, permanent reservoirs >= 25 px / ~2.25 ha)
+    wc_path = proc_dir / "worldcover_lulc.tif"
+    if wc_path.exists():
+        try:
+            with rasterio.open(wc_path) as src:
+                wc = src.read(1)
+            if wc.shape == (rows, cols):
+                perm_w = wc == 80
+                if np.any(perm_w):
+                    w_lbl, n_w = label(perm_w, structure=np.ones((3, 3), dtype=int))
+                    if n_w > 0:
+                        counts = np.bincount(w_lbl.ravel())
+                        large_ids = np.where(counts[1:] >= 25)[0] + 1
+                        if large_ids.size > 0:
+                            exclude |= np.isin(w_lbl, large_ids)
+        except Exception as exc:
+            logger.warning("WorldCover permanent-water masking skipped (%s).", exc)
+
+    return exclude
 
 
 def _compute_stage_depth(
@@ -49,8 +114,9 @@ def _compute_stage_depth(
     min_depth_m: float,
     max_slope_deg: float,
     coastal_taper_elev_m: float,
+    ocean_water_mask: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Compute levee-blocked, hydraulically-scaled, coastal-tapered, connected flood depth raster."""
+    """Compute levee-blocked, hydraulically-scaled, coastal-tapered, connected flood depth raster (land-only)."""
     eff_bankfull = min(bankfull_freeboard_m, 0.60 * stage)
     net_stage = max(0.25, stage - eff_bankfull)
 
@@ -77,8 +143,14 @@ def _compute_stage_depth(
         connected_labels = np.unique(labeled[river_seed])
         connected_labels = connected_labels[connected_labels > 0]
         connected_mask = np.isin(labeled, connected_labels) & (raw_depth >= min_depth_m)
-        return np.where(connected_mask, raw_depth, 0.0).astype(np.float32)
-    return np.where(raw_depth >= min_depth_m, raw_depth, 0.0).astype(np.float32)
+        depth_out = np.where(connected_mask, raw_depth, 0.0).astype(np.float32)
+    else:
+        depth_out = np.where(raw_depth >= min_depth_m, raw_depth, 0.0).astype(np.float32)
+
+    # 5. Strip ocean, sea, and large permanent water bodies so ONLY flooded terrestrial land is reported
+    if ocean_water_mask is not None and np.any(ocean_water_mask):
+        depth_out = np.where(ocean_water_mask, 0.0, depth_out).astype(np.float32)
+    return depth_out
 
 
 def _auto_calibrate_attenuation(
@@ -96,6 +168,7 @@ def _auto_calibrate_attenuation(
     min_depth_m: float,
     max_slope_deg: float,
     coastal_taper_elev_m: float,
+    ocean_water_mask: np.ndarray | None = None,
 ) -> tuple[float, float | None]:
     """Optimize lateral hydraulic attenuation (m/km) to maximize Critical Success Index (CSI) vs S1+JRC."""
     obs_pos = int(np.sum(obs_flood_mask))
@@ -118,6 +191,7 @@ def _auto_calibrate_attenuation(
             min_depth_m,
             max_slope_deg,
             coastal_taper_elev_m,
+            ocean_water_mask=ocean_water_mask,
         )
         pred = depth >= min_depth_m
         tp = int(np.sum(pred & obs_flood_mask))
@@ -201,6 +275,12 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
             arr_jrc = src.read(1)
             if arr_jrc.shape == hand.shape:
                 obs_flood |= arr_jrc == 1
+    # Build Ocean + Large Permanent Water Body mask so ONLY flooded terrestrial land is modeled
+    ocean_water_mask = _build_ocean_and_permanent_water_mask(proc_dir, dem, transform, crs)
+    if np.any(ocean_water_mask):
+        obs_flood = obs_flood & (~ocean_water_mask)
+        logger.info("Ocean & permanent-water mask excludes %d non-land pixels (%.2f km2).", int(np.sum(ocean_water_mask)), float(np.sum(ocean_water_mask)) * cell_area_km2)
+
     # 5-pixel (~150m) buffered historical flood envelope for High vs Secondary confidence tagging
     obs_flood_buf = binary_dilation(obs_flood, iterations=5) if np.any(obs_flood) else np.zeros_like(obs_flood)
 
@@ -232,6 +312,7 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
         min_depth_m=min_depth_m,
         max_slope_deg=max_slope_deg,
         coastal_taper_elev_m=coastal_taper_elev_m,
+        ocean_water_mask=ocean_water_mask,
     )
     logger.info(
         "Fluvial HAND auto-calibrated: attenuation=%.2f m/km (CSI vs S1+JRC=%s, levees=%d px).",
@@ -244,9 +325,10 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
         "dem_source": cfg["datasets"]["dem_source"],
         "levee_cells_burned": int(np.sum(levee_mask)),
         "levee_crest_burn_m": levee_burn_m,
+        "ocean_water_masked_km2": round(float(np.sum(ocean_water_mask)) * cell_area_km2, 3),
         "calibrated_attenuation_m_per_km": calibrated_att,
         "hand_vs_sar_jrc_csi": calibrated_csi,
-        "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper",
+        "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask",
     }
     with open(out_dir / "fluvial_calibration.json", "w", encoding="utf-8") as fh:
         json.dump(calibration_info, fh, indent=2)
@@ -267,6 +349,7 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
             min_depth_m=min_depth_m,
             max_slope_deg=max_slope_deg,
             coastal_taper_elev_m=coastal_taper_elev_m,
+            ocean_water_mask=ocean_water_mask,
         )
         depth_path = write_geotiff(
             proc_dir / f"fluvial_depth_{scenario_name}.tif",

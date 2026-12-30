@@ -11,17 +11,28 @@
   "grid_resolution_m": 30,
   "river_gauge": {
     "name": "Ratnapura / Muwagama (Kalu Ganga)",
-    "baseflow_m": 3.0,
+    "baseflow_m": 1.11,
+    "dmc_alert_m": 5.2,
+    "dmc_minor_m": 7.5,
+    "dmc_major_m": 9.5,
     "scenarios_m": {
-      "minor_flood_2m": 2.0,
-      "major_flood_4m": 4.0,
-      "critical_flood_6m": 6.0
+      "minor_flood_2m": 2.3,
+      "major_flood_4m": 4.3,
+      "critical_flood_6m": 5.8
     }
   },
   "available_stage_geojsons": {
     "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
     "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
     "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 0,
+    "levee_crest_burn_m": 3.2,
+    "calibrated_attenuation_m_per_km": 1.35,
+    "hand_vs_sar_jrc_csi": 0.1184,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
   },
   "exposure_risk_summary": {
     "study_area": "Ratnapura / Upper Kalu Ganga Basin, Sri Lanka",
@@ -30,138 +41,108 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 142.821,
-        "population_exposed": 100358
+        "area_km2": 137.0268,
+        "population_exposed": 133922
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 14.6367,
-        "population_exposed": 12274
+        "area_km2": 17.4843,
+        "population_exposed": 13345
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 3.2796,
-        "population_exposed": 2925
+        "area_km2": 6.2451,
+        "population_exposed": 4773
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 1.8999,
-        "population_exposed": 1365
+        "area_km2": 1.881,
+        "population_exposed": 1541
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
-        "stage_rise_m": 2.0,
-        "inundated_area_km2": 9.3429,
-        "population_exposed": 7859,
-        "buildings_flooded": 1119,
-        "estimated_damage_usd": 13239246.0,
-        "estimated_damage_lkr": 3971773800.0,
-        "roads_inundated_km": 65.292,
+        "stage_rise_m": 2.3,
+        "inundated_area_km2": 20.9727,
+        "population_exposed": 21275,
+        "buildings_flooded": 4025,
+        "estimated_damage_usd": 54232352.0,
+        "estimated_damage_lkr": 16269705600.0,
+        "roads_inundated_km": 187.929,
         "critical_facilities_exposed": 1
       },
       {
         "scenario": "major_flood_4m",
-        "stage_rise_m": 4.0,
-        "inundated_area_km2": 14.9274,
-        "population_exposed": 15050,
-        "buildings_flooded": 2501,
-        "estimated_damage_usd": 71110640.0,
-        "estimated_damage_lkr": 21333192000.0,
-        "roads_inundated_km": 120.812,
-        "critical_facilities_exposed": 6
+        "stage_rise_m": 4.3,
+        "inundated_area_km2": 28.2357,
+        "population_exposed": 32626,
+        "buildings_flooded": 6406,
+        "estimated_damage_usd": 129328864.0,
+        "estimated_damage_lkr": 38798659200.0,
+        "roads_inundated_km": 277.398,
+        "critical_facilities_exposed": 3
       },
       {
         "scenario": "critical_flood_6m",
-        "stage_rise_m": 6.0,
-        "inundated_area_km2": 18.1215,
-        "population_exposed": 18446,
-        "buildings_flooded": 3422,
-        "estimated_damage_usd": 113078200.0,
-        "estimated_damage_lkr": 33923460000.0,
-        "roads_inundated_km": 163.331,
-        "critical_facilities_exposed": 7
+        "stage_rise_m": 5.8,
+        "inundated_area_km2": 31.4406,
+        "population_exposed": 39097,
+        "buildings_flooded": 7783,
+        "estimated_damage_usd": 183775200.0,
+        "estimated_damage_lkr": 55132560000.0,
+        "roads_inundated_km": 323.256,
+        "critical_facilities_exposed": 4
       }
     ],
     "critical_facilities_by_scenario": {
       "minor_flood_2m": [
         {
-          "name": "Sri Sumana Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 0.78
+          "name": "Singhe Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.35
         }
       ],
       "major_flood_4m": [
         {
-          "name": "St.Aloysius College",
+          "name": "Singhe Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.25
+        },
+        {
+          "name": "Sri Rathnakaa Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 2.1
+          "depth_m": 0.98
         },
         {
           "name": "Sri Sumana Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 2.78
-        },
-        {
-          "name": "Corporative Channel Centre",
-          "amenity": "hospital",
-          "depth_m": 1.9
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 0.61
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 1.73
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 1.07
+          "depth_m": 0.45
         }
       ],
       "critical_flood_6m": [
         {
-          "name": "St.Aloysius College",
+          "name": "Al Makiya Muslim Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 4.1
+          "depth_m": 1.28
         },
         {
-          "name": "Aloka Hospital",
+          "name": "Singhe Hospital",
           "amenity": "hospital",
-          "depth_m": 0.57
+          "depth_m": 1.92
+        },
+        {
+          "name": "Sri Rathnakaa Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.65
         },
         {
           "name": "Sri Sumana Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 4.78
-        },
-        {
-          "name": "Corporative Channel Centre",
-          "amenity": "hospital",
-          "depth_m": 3.9
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 2.61
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 3.73
-        },
-        {
-          "name": "nan",
-          "amenity": "school",
-          "depth_m": 3.07
+          "depth_m": 1.13
         }
       ]
     }
@@ -169,30 +150,30 @@
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0301,
-    "calibrated_threshold": 0.725,
-    "random_forest_roc_auc": 0.8899,
-    "gradient_boosting_roc_auc": 0.8666,
-    "ensemble_roc_auc": 0.8863,
-    "ensemble_pr_auc": 0.3755,
-    "ensemble_f1_score": 0.4274,
-    "ensemble_precision": 0.402,
-    "ensemble_recall": 0.4561,
+    "positive_flood_fraction": 0.0476,
+    "calibrated_threshold": 0.575,
+    "random_forest_roc_auc": 0.8606,
+    "gradient_boosting_roc_auc": 0.8536,
+    "ensemble_roc_auc": 0.8626,
+    "ensemble_pr_auc": 0.3459,
+    "ensemble_f1_score": 0.4222,
+    "ensemble_precision": 0.3928,
+    "ensemble_recall": 0.4564,
     "feature_importances": {
-      "dem_conditioned": 0.2271,
-      "slope_deg": 0.1994,
-      "hand_m": 0.1266,
-      "twi": 0.1001,
-      "s2_ndwi": 0.0929,
-      "s2_ndvi": 0.0671,
-      "spi": 0.0585,
-      "dist_to_river_m": 0.0283,
-      "drainage_density": 0.0268,
-      "flow_accum": 0.0267,
-      "gpm_imerg_extreme_mm": 0.0189,
-      "worldcover_lulc": 0.0166,
-      "scs_cn": 0.011
+      "slope_deg": 0.2215,
+      "dem_conditioned": 0.1796,
+      "hand_m": 0.1312,
+      "twi": 0.0839,
+      "s2_ndwi": 0.0827,
+      "spi": 0.0742,
+      "s2_ndvi": 0.0597,
+      "gpm_imerg_extreme_mm": 0.0384,
+      "drainage_density": 0.037,
+      "dist_to_river_m": 0.0308,
+      "flow_accum": 0.0287,
+      "worldcover_lulc": 0.019,
+      "scs_cn": 0.0133
     }
   },
-  "exported_at_utc": "2026-12-29T16:50:41.536049+00:00"
+  "exported_at_utc": "2026-12-30T17:22:43.004443+00:00"
 }

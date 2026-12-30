@@ -1,0 +1,185 @@
+{
+  "basin_key": "matale_amban_ganga",
+  "name": "Matale / Dambulla (Amban Ganga & Sudu Ganga), Sri Lanka",
+  "bbox_wgs84": [
+    80.56,
+    7.42,
+    80.7,
+    7.56
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Amban Ganga / Bowatenna Catchment",
+    "baseflow_m": 1.5,
+    "dmc_alert_m": 3.5,
+    "dmc_minor_m": 4.5,
+    "dmc_major_m": 5.8,
+    "scenarios_m": {
+      "minor_flood_2m": 1.0,
+      "major_flood_4m": 2.3,
+      "critical_flood_6m": 3.5
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 0,
+    "levee_crest_burn_m": 3.2,
+    "ocean_water_masked_km2": 0.031,
+    "calibrated_attenuation_m_per_km": 1.35,
+    "hand_vs_sar_jrc_csi": 0.0161,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Matale / Dambulla (Amban Ganga & Sudu Ganga), Sri Lanka",
+    "river_gauge": "Amban Ganga / Bowatenna Catchment",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 211.4406,
+        "population_exposed": 148673
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 29.0331,
+        "population_exposed": 5034
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 0.0855,
+        "population_exposed": 12
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.0,
+        "population_exposed": 0
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.0,
+        "inundated_area_km2": 13.068,
+        "population_exposed": 8456,
+        "buildings_flooded": 224,
+        "estimated_damage_usd": 1740465.0,
+        "estimated_damage_lkr": 522139500.0,
+        "roads_inundated_km": 79.567,
+        "critical_facilities_exposed": 3
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 2.3,
+        "inundated_area_km2": 19.4454,
+        "population_exposed": 13883,
+        "buildings_flooded": 460,
+        "estimated_damage_usd": 6064800.0,
+        "estimated_damage_lkr": 1819440000.0,
+        "roads_inundated_km": 124.954,
+        "critical_facilities_exposed": 3
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 3.5,
+        "inundated_area_km2": 21.4524,
+        "population_exposed": 15964,
+        "buildings_flooded": 539,
+        "estimated_damage_usd": 9520984.0,
+        "estimated_damage_lkr": 2856295200.0,
+        "roads_inundated_km": 143.67,
+        "critical_facilities_exposed": 3
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "Matale Police Station",
+          "amenity": "police",
+          "depth_m": 0.4
+        },
+        {
+          "name": "Ankumbura Ayurweda Dispensary",
+          "amenity": "hospital",
+          "depth_m": 0.3
+        },
+        {
+          "name": "Sirimavo Bandaranayake Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.38
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Matale Police Station",
+          "amenity": "police",
+          "depth_m": 1.08
+        },
+        {
+          "name": "Ankumbura Ayurweda Dispensary",
+          "amenity": "hospital",
+          "depth_m": 0.89
+        },
+        {
+          "name": "Sirimavo Bandaranayake Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.14
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Matale Police Station",
+          "amenity": "police",
+          "depth_m": 1.71
+        },
+        {
+          "name": "Ankumbura Ayurweda Dispensary",
+          "amenity": "hospital",
+          "depth_m": 1.43
+        },
+        {
+          "name": "Sirimavo Bandaranayake Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.84
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0481,
+    "calibrated_threshold": 0.625,
+    "random_forest_roc_auc": 0.8242,
+    "gradient_boosting_roc_auc": 0.8242,
+    "ensemble_roc_auc": 0.8286,
+    "ensemble_pr_auc": 0.2758,
+    "ensemble_f1_score": 0.3698,
+    "ensemble_precision": 0.3056,
+    "ensemble_recall": 0.4683,
+    "feature_importances": {
+      "slope_deg": 0.2914,
+      "spi": 0.1241,
+      "hand_m": 0.0925,
+      "dem_conditioned": 0.0837,
+      "twi": 0.0732,
+      "s2_ndwi": 0.0679,
+      "s2_ndvi": 0.0603,
+      "drainage_density": 0.0584,
+      "gpm_imerg_extreme_mm": 0.0522,
+      "dist_to_river_m": 0.0475,
+      "flow_accum": 0.0341,
+      "scs_cn": 0.0076,
+      "worldcover_lulc": 0.0071
+    }
+  },
+  "exported_at_utc": "2026-12-30T17:22:45.336954+00:00"
+}

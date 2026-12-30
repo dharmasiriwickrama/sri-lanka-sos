@@ -19,13 +19,14 @@ _OVERPASS_MIRRORS = [
 _ACTIVE_MIRROR_IDX = 0
 
 
-def _run_overpass_with_retries(fn, label: str, max_attempts: int = 4):
+def _run_overpass_with_retries(fn, label: str, max_attempts: int = 3):
     """Run an osmnx Overpass query with custom User-Agent & sticky mirror failover (no 403/timeout stalls)."""
     global _ACTIVE_MIRROR_IDX
     import osmnx as ox
 
-    ox.settings.requests_timeout = 45
+    ox.settings.requests_timeout = 25
     ox.settings.overpass_rate_limit = False
+    ox.settings.use_cache = False
     ox.settings.http_user_agent = "SriLankaSOS-FloodPipeline/1.0 (+https://github.com/dharmasiriwickrama/sri-lanka-sos)"
     last_exc: Exception | None = None
     n_mirrors = len(_OVERPASS_MIRRORS)
@@ -80,67 +81,69 @@ def fetch_osm_vectors(cfg: dict[str, Any]) -> dict[str, Path]:
     outputs: dict[str, Path] = {}
 
     # 1. Road network (driveable + residential streets)
-    logger.info("Fetching OSM roads for %s...", cfg["area"]["name"])
     roads_path = raw_dir / "osm_roads.gpkg"
-    G = _run_overpass_with_retries(lambda: ox.graph_from_bbox(bbox=bbox, network_type="all", simplify=True), "roads")
-    if G is not None:
-        _, edges = ox.graph_to_gdfs(G)
-        roads = _ensure_cols(edges.to_crs(crs), ["highway", "name", "length", "geometry"])
-        roads.to_file(roads_path, driver="GPKG")
-        outputs["roads"] = roads_path
-    else:
-        gpd.GeoDataFrame({"highway": [], "name": [], "length": []}, geometry=[], crs=crs).to_file(roads_path, driver="GPKG")
-        outputs["roads"] = roads_path
+    if not roads_path.exists():
+        logger.info("Fetching OSM roads for %s...", cfg["area"]["name"])
+        G = _run_overpass_with_retries(lambda: ox.graph_from_bbox(bbox=bbox, network_type="all", simplify=True), "roads")
+        if G is not None:
+            _, edges = ox.graph_to_gdfs(G)
+            roads = _ensure_cols(edges.to_crs(crs), ["highway", "name", "length", "geometry"])
+            roads.to_file(roads_path, driver="GPKG")
+        else:
+            gpd.GeoDataFrame({"highway": [], "name": [], "length": []}, geometry=[], crs=crs).to_file(roads_path, driver="GPKG")
+    outputs["roads"] = roads_path
 
     # 2. Waterways (rivers, streams, canals, drains)
-    logger.info("Fetching OSM waterways...")
     ww_path = raw_dir / "osm_waterways.gpkg"
-    ww = _run_overpass_with_retries(
-        lambda: ox.features_from_bbox(bbox=bbox, tags={"waterway": ["river", "stream", "canal", "drain"]}),
-        "waterways",
-    )
-    if ww is not None and not ww.empty:
-        ww = ww[ww.geometry.type.isin(["LineString", "MultiLineString"])].to_crs(crs)
-        if not ww.empty:
-            ww = _ensure_cols(ww, ["waterway", "name", "geometry"])
-            ww.to_file(ww_path, driver="GPKG")
-            outputs["waterways"] = ww_path
-    if "waterways" not in outputs:
-        gpd.GeoDataFrame({"waterway": [], "name": []}, geometry=[], crs=crs).to_file(ww_path, driver="GPKG")
-        outputs["waterways"] = ww_path
+    if not ww_path.exists():
+        logger.info("Fetching OSM waterways...")
+        ww = _run_overpass_with_retries(
+            lambda: ox.features_from_bbox(bbox=bbox, tags={"waterway": ["river", "stream", "canal", "drain"]}),
+            "waterways",
+        )
+        if ww is not None and not ww.empty:
+            ww = ww[ww.geometry.type.isin(["LineString", "MultiLineString"])].to_crs(crs)
+            if not ww.empty:
+                ww = _ensure_cols(ww, ["waterway", "name", "geometry"])
+                ww.to_file(ww_path, driver="GPKG")
+        if not ww_path.exists():
+            gpd.GeoDataFrame({"waterway": [], "name": []}, geometry=[], crs=crs).to_file(ww_path, driver="GPKG")
+    outputs["waterways"] = ww_path
 
     # 3. Critical facilities (hospitals, clinics, schools, fire/police, power substations)
-    logger.info("Fetching OSM critical facilities...")
     crit_path = raw_dir / "osm_critical_facilities.gpkg"
-    crit_tags = {
-        "amenity": ["hospital", "clinic", "school", "fire_station", "police"],
-        "power": ["substation"],
-    }
-    crit = _run_overpass_with_retries(lambda: ox.features_from_bbox(bbox=bbox, tags=crit_tags), "critical_facilities")
-    if crit is not None and not crit.empty:
-        crit = crit.to_crs(crs)
-        crit["geometry"] = crit.geometry.centroid
-        crit = _ensure_cols(crit, ["amenity", "power", "name", "geometry"])
-        crit.to_file(crit_path, driver="GPKG")
-        outputs["critical_facilities"] = crit_path
-    else:
-        gpd.GeoDataFrame({"amenity": [], "power": [], "name": []}, geometry=[], crs=crs).to_file(crit_path, driver="GPKG")
-        outputs["critical_facilities"] = crit_path
+    if not crit_path.exists():
+        logger.info("Fetching OSM critical facilities...")
+        crit_tags = {
+            "amenity": ["hospital", "clinic", "school", "fire_station", "police"],
+            "power": ["substation"],
+        }
+        crit = _run_overpass_with_retries(lambda: ox.features_from_bbox(bbox=bbox, tags=crit_tags), "critical_facilities")
+        if crit is not None and not crit.empty:
+            crit = crit.to_crs(crs)
+            crit["geometry"] = crit.geometry.centroid
+            crit = _ensure_cols(crit, ["amenity", "power", "name", "geometry"])
+            crit.to_file(crit_path, driver="GPKG")
+        else:
+            gpd.GeoDataFrame({"amenity": [], "power": [], "name": []}, geometry=[], crs=crs).to_file(crit_path, driver="GPKG")
+    outputs["critical_facilities"] = crit_path
 
     # 4. Flood protection bunds / levees / embankments / retaining walls (burned into DEM for realistic flood barriers)
     levee_path = raw_dir / "osm_levees.gpkg"
-    levee_tags = {
-        "man_made": ["dyke", "embankment", "levee"],
-        "barrier": ["retaining_wall"],
-        "waterway": ["dam", "weir"],
-    }
-    lev = _run_overpass_with_retries(lambda: ox.features_from_bbox(bbox=bbox, tags=levee_tags), "levees")
-    if lev is not None and not lev.empty:
-        lev = lev[lev.geometry.type.isin(["LineString", "MultiLineString", "Polygon", "MultiPolygon"])].to_crs(crs)
-        if not lev.empty:
-            lev = _ensure_cols(lev, ["man_made", "barrier", "waterway", "name", "geometry"])
-            lev.to_file(levee_path, driver="GPKG")
-            outputs["levees"] = levee_path
+    if not levee_path.exists():
+        levee_tags = {
+            "man_made": ["dyke", "embankment", "levee"],
+            "barrier": ["retaining_wall"],
+            "waterway": ["dam", "weir"],
+        }
+        lev = _run_overpass_with_retries(lambda: ox.features_from_bbox(bbox=bbox, tags=levee_tags), "levees")
+        if lev is not None and not lev.empty:
+            lev = lev[lev.geometry.type.isin(["LineString", "MultiLineString", "Polygon", "MultiPolygon"])].to_crs(crs)
+            if not lev.empty:
+                lev = _ensure_cols(lev, ["man_made", "barrier", "waterway", "name", "geometry"])
+                lev.to_file(levee_path, driver="GPKG")
+    if levee_path.exists():
+        outputs["levees"] = levee_path
 
     # 5. Building footprints (OSM fallback; Google Open Buildings v3 preferred via GEE export)
     bldg_path = raw_dir / "buildings.gpkg"

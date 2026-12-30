@@ -1,6 +1,6 @@
 {
-  "updated_at_utc": "2026-12-30T05:59:38.049588+00:00",
-  "total_basins": 23,
+  "updated_at_utc": "2026-12-30T17:22:59.777131+00:00",
+  "total_basins": 27,
   "basins": [
     {
       "basin_key": "ampara_gal_oya",
@@ -219,6 +219,24 @@
       "exported_at_utc": "2026-12-30T05:46:08.648477+00:00"
     },
     {
+      "basin_key": "kegalle_kelani_maha",
+      "name": "Kegalle / Holombuwa (Kelani Tributary & Maha Oya), Sri Lanka",
+      "bbox_wgs84": [
+        80.26,
+        7.16,
+        80.41,
+        7.3
+      ],
+      "river_gauge_name": "Holombuwa / Kitulgala (Kelani Ganga)",
+      "ensemble_roc_auc": 0.741,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-30T17:22:44.313347+00:00"
+    },
+    {
       "basin_key": "kilinochchi_kanagarayan",
       "name": "Kilinochchi / Iranamadu (Kanagarayan Aru Basin), Sri Lanka",
       "bbox_wgs84": [
@@ -273,6 +291,24 @@
       "exported_at_utc": "2026-12-30T05:35:44.653802+00:00"
     },
     {
+      "basin_key": "matale_amban_ganga",
+      "name": "Matale / Dambulla (Amban Ganga & Sudu Ganga), Sri Lanka",
+      "bbox_wgs84": [
+        80.56,
+        7.42,
+        80.7,
+        7.56
+      ],
+      "river_gauge_name": "Amban Ganga / Bowatenna Catchment",
+      "ensemble_roc_auc": 0.8286,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-30T17:22:45.336954+00:00"
+    },
+    {
       "basin_key": "matara_nilwala",
       "name": "Matara / Akuressa (Nilwala Ganga Lower Basin), Sri Lanka",
       "bbox_wgs84": [
@@ -289,6 +325,24 @@
         "critical_flood_6m"
       ],
       "exported_at_utc": "2026-12-30T05:33:52.694582+00:00"
+    },
+    {
+      "basin_key": "monaragala_kirindi_kumbukkan",
+      "name": "Monaragala / Wellawaya (Kirindi Oya & Kumbukkan Oya), Sri Lanka",
+      "bbox_wgs84": [
+        81.06,
+        6.68,
+        81.22,
+        6.84
+      ],
+      "river_gauge_name": "Wellawaya / Nakkala (Kirindi & Kumbukkan Oya)",
+      "ensemble_roc_auc": 0.8974,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-30T17:22:48.095800+00:00"
     },
     {
       "basin_key": "mullaitivu_per_aru",
@@ -390,13 +444,31 @@
         6.74
       ],
       "river_gauge_name": "Ratnapura / Muwagama (Kalu Ganga)",
-      "ensemble_roc_auc": 0.8863,
+      "ensemble_roc_auc": 0.8626,
       "stages": [
         "minor_flood_2m",
         "major_flood_4m",
         "critical_flood_6m"
       ],
-      "exported_at_utc": "2026-12-29T16:50:41.536049+00:00"
+      "exported_at_utc": "2026-12-30T17:22:43.004443+00:00"
+    },
+    {
+      "basin_key": "trincomalee_yan_mahaweli",
+      "name": "Trincomalee / Kantale (Mahaweli Delta & Yan Oya), Sri Lanka",
+      "bbox_wgs84": [
+        81.1,
+        8.48,
+        81.26,
+        8.64
+      ],
+      "river_gauge_name": "Horowpothana / Kantale (Yan Oya & Mahaweli)",
+      "ensemble_roc_auc": 0.8918,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-30T17:22:49.176580+00:00"
     },
     {
       "basin_key": "vavuniya_malwathu_upper",

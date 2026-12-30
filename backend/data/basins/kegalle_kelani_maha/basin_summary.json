@@ -1,0 +1,245 @@
+{
+  "basin_key": "kegalle_kelani_maha",
+  "name": "Kegalle / Holombuwa (Kelani Tributary & Maha Oya), Sri Lanka",
+  "bbox_wgs84": [
+    80.26,
+    7.16,
+    80.41,
+    7.3
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Holombuwa / Kitulgala (Kelani Ganga)",
+    "baseflow_m": 1.0,
+    "dmc_alert_m": 3.0,
+    "dmc_minor_m": 4.0,
+    "dmc_major_m": 5.0,
+    "scenarios_m": {
+      "minor_flood_2m": 1.0,
+      "major_flood_4m": 2.0,
+      "critical_flood_6m": 3.2
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 0,
+    "levee_crest_burn_m": 3.2,
+    "ocean_water_masked_km2": 0.0,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.0295,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Kegalle / Holombuwa (Kelani Tributary & Maha Oya), Sri Lanka",
+    "river_gauge": "Holombuwa / Kitulgala (Kelani Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 237.3606,
+        "population_exposed": 132210
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 20.0619,
+        "population_exposed": 8189
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 0.3861,
+        "population_exposed": 123
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.0,
+        "population_exposed": 0
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.0,
+        "inundated_area_km2": 14.094,
+        "population_exposed": 10534,
+        "buildings_flooded": 344,
+        "estimated_damage_usd": 2612333.5,
+        "estimated_damage_lkr": 783700050.0,
+        "roads_inundated_km": 122.246,
+        "critical_facilities_exposed": 4
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 2.0,
+        "inundated_area_km2": 20.4462,
+        "population_exposed": 15193,
+        "buildings_flooded": 444,
+        "estimated_damage_usd": 6239667.0,
+        "estimated_damage_lkr": 1871900100.0,
+        "roads_inundated_km": 177.214,
+        "critical_facilities_exposed": 8
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 3.2,
+        "inundated_area_km2": 21.645,
+        "population_exposed": 16410,
+        "buildings_flooded": 499,
+        "estimated_damage_usd": 9671764.0,
+        "estimated_damage_lkr": 2901529200.0,
+        "roads_inundated_km": 190.288,
+        "critical_facilities_exposed": 9
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "Hiriwadunna Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.41
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.42
+        },
+        {
+          "name": "Walagama maha vidyala-Dewalegama",
+          "amenity": "school",
+          "depth_m": 0.27
+        },
+        {
+          "name": "Walagama Roman Catholic Primary School",
+          "amenity": "school",
+          "depth_m": 0.3
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Perakumba Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.66
+        },
+        {
+          "name": "Hiriwadunna Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.86
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.87
+        },
+        {
+          "name": "Walagama maha vidyala-Dewalegama",
+          "amenity": "school",
+          "depth_m": 0.83
+        },
+        {
+          "name": "Walagama maha vidyala-Dewalegama",
+          "amenity": "school",
+          "depth_m": 0.79
+        },
+        {
+          "name": "Bamunugama Maliyadewa Kanista Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.7
+        },
+        {
+          "name": "Walagama Roman Catholic Primary School",
+          "amenity": "school",
+          "depth_m": 0.8
+        },
+        {
+          "name": "Beligala Divisional Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.76
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Perakumba Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.31
+        },
+        {
+          "name": "Hiriwadunna Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.4
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.41
+        },
+        {
+          "name": "Walagama maha vidyala-Dewalegama",
+          "amenity": "school",
+          "depth_m": 1.51
+        },
+        {
+          "name": "Walagama maha vidyala-Dewalegama",
+          "amenity": "school",
+          "depth_m": 1.45
+        },
+        {
+          "name": "Bamunugama Maliyadewa Kanista Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.3
+        },
+        {
+          "name": "Walagama Roman Catholic Primary School",
+          "amenity": "school",
+          "depth_m": 1.4
+        },
+        {
+          "name": "Beligala Divisional Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.77
+        },
+        {
+          "name": "Dunukewela Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.79
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.034,
+    "calibrated_threshold": 0.575,
+    "random_forest_roc_auc": 0.7432,
+    "gradient_boosting_roc_auc": 0.7268,
+    "ensemble_roc_auc": 0.741,
+    "ensemble_pr_auc": 0.111,
+    "ensemble_f1_score": 0.2017,
+    "ensemble_precision": 0.1818,
+    "ensemble_recall": 0.2265,
+    "feature_importances": {
+      "slope_deg": 0.1825,
+      "spi": 0.1358,
+      "twi": 0.0945,
+      "s2_ndvi": 0.0808,
+      "s2_ndwi": 0.0778,
+      "hand_m": 0.0721,
+      "dem_conditioned": 0.0685,
+      "drainage_density": 0.0626,
+      "dist_to_river_m": 0.0597,
+      "gpm_imerg_extreme_mm": 0.0591,
+      "flow_accum": 0.0515,
+      "worldcover_lulc": 0.0284,
+      "scs_cn": 0.0268
+    }
+  },
+  "exported_at_utc": "2026-12-30T17:22:44.313347+00:00"
+}

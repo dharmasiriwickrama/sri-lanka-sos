@@ -30,7 +30,7 @@ jobs:
   build-basin-batch:
     if: ${{ inputs.publish_run_id == '' && inputs.custom_basins == '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
@@ -108,7 +108,7 @@ jobs:
   build-custom-basins:
     if: ${{ inputs.publish_run_id == '' && inputs.custom_basins != '' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 45
+    timeout-minutes: 90
 
     steps:
       - name: Checkout repository
