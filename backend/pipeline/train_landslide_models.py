@@ -219,15 +219,22 @@ def train_and_register_models() -> dict[str, Any]:
             n_jobs=4,
         )
 
+        dem_is_fabdem = (
+            "dem_source" in df_static.columns
+            and df_static["dem_source"].astype(str).str.contains("FABDEM", case=False, na=False).any()
+        )
+        dem_label = "FABDEM v1.2 (30m Bare-Earth DTM, GLO-30 coastal gap-fill)" if dem_is_fabdem else "SRTM 30m + ALOS AW3D30 (30m DSM)"
+
         metrics = {
             "trained_at": datetime.now(timezone.utc).isoformat(),
+            "dem_model": dem_label,
             "dataset_rows": int(len(df_dyn)),
             "static_dataset_rows": int(len(df_static)),
             "dynamic_dataset_rows": int(len(df_dyn)),
             "positive_rate": round(float(y_dyn.mean()), 4),
             "n_spatial_blocks": int(len(np.unique(groups_dyn))),
             "training_sources": (
-                "30m Cyclone Ditwah Landslide Inventory (SRTM 30m, Sentinel-2 NDVI, SoilGrids 250m, IMERG, SMAP) "
+                f"30m Cyclone Ditwah Landslide Inventory ({dem_label}, Sentinel-2 NDVI, SoilGrids 250m, IMERG, SMAP) "
                 "+ ECMWF ERA5-Land (~9 km) 2024 Multi-Regime Highland Controls (dry, moderate, monsoon)"
             ),
             "monotonic_constraints_applied": [

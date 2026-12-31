@@ -1,0 +1,80 @@
+name: Upgrade Landslide Model & 14,043 GNs to 30m FABDEM v1.2
+
+on:
+  workflow_dispatch:
+    inputs:
+      chunk_size:
+        description: "Points per Google Earth Engine reduceRegions batch (default: 400)"
+        required: false
+        default: "400"
+      skip_retrain:
+        description: "Skip RF/XGBoost retraining (only refresh FABDEM Parquets)"
+        type: boolean
+        required: false
+        default: false
+
+permissions:
+  contents: write
+
+concurrency:
+  group: upgrade-landslide-fabdem
+  cancel-in-progress: false
+
+jobs:
+  upgrade-fabdem-and-retrain:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 35
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install system GDAL & Python dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq gdal-bin libgdal-dev
+          python -m pip install --upgrade pip
+          pip install -r backend/requirements.txt earthengine-api
+
+      - name: Run 30m FABDEM v1.2 GEE enrichment & RF+XGBoost landslide retraining
+        working-directory: backend
+        env:
+          GEE_SERVICE_ACCOUNT_JSON: ${{ secrets.GEE_SERVICE_ACCOUNT_JSON }}
+          GEE_PROJECT_ID: ${{ secrets.GEE_PROJECT_ID }}
+          PYTHONUNBUFFERED: "1"
+        run: |
+          SKIP_FLAG=""
+          if [ "${{ inputs.skip_retrain }}" = "true" ]; then
+            SKIP_FLAG="--skip-retrain"
+          fi
+          python -m pipeline.upgrade_landslide_fabdem \
+            --ee-project "${GEE_PROJECT_ID}" \
+            --chunk-size "${{ inputs.chunk_size || '400' }}" \
+            ${SKIP_FLAG}
+
+      - name: Commit & push FABDEM Parquets + retrained ML landslide ensemble to main
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add \
+            data/analytics/ditwah_landslides_clean.parquet \
+            data/analytics/landslide_spatiotemporal_training.parquet \
+            data/analytics/sri_lanka_gn_master.parquet \
+            data/processed/models/landslide_models.joblib \
+            data/processed/models/model_metrics.json \
+            data/processed/sri_lanka_landslide_susceptibility_cog.tif
+          if git diff --staged --quiet; then
+            echo "No FABDEM model changes to commit."
+          else
+            git commit -m "feat(landslides): upgrade training & 14,043 GNs to 30m FABDEM v1.2 DTM + retrained RF/XGBoost"
+            git fetch origin main
+            git rebase origin/main
+            git push origin main
+          fi

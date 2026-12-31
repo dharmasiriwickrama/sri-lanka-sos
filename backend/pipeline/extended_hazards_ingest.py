@@ -1413,10 +1413,12 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
         gn_flash_count = 0
         gn_high_count = 0
         if gn_parquet.exists() and flash_rows:
-            df_all_gn = pd.read_parquet(
-                gn_parquet,
-                columns=["gn_code", "name", "ds_division", "district", "province", "lat", "lon", "elev_m", "slope_deg", "ndvi", "population", "area_km2"],
-            )
+            import pyarrow.parquet as pq
+
+            avail_gn_cols = set(pq.read_schema(gn_parquet).names)
+            req_cols = ["gn_code", "name", "ds_division", "district", "province", "lat", "lon", "elev_m", "slope_deg", "ndvi", "population", "area_km2"]
+            opt_cols = [c for c in ("hand_30m_m", "sink_depth_30m_m", "esa_builtup_pct") if c in avail_gn_cols]
+            df_all_gn = pd.read_parquet(gn_parquet, columns=req_cols + opt_cols)
             d_pts = np.asarray([[r["lat"], r["lon"]] for r in flash_rows], dtype=float)
             d_r1 = np.asarray([r["rain_1h_peak_mm"] for r in flash_rows], dtype=float)
             d_r3 = np.asarray([r["rain_3h_peak_mm"] for r in flash_rows], dtype=float)
@@ -1519,7 +1521,18 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             elev_arr = pd.to_numeric(df_all_gn["elev_m"], errors="coerce").fillna(40.0).to_numpy(dtype=float)
             slope_arr = pd.to_numeric(df_all_gn["slope_deg"], errors="coerce").fillna(3.0).to_numpy(dtype=float)
             valley_elev = np.percentile(elev_arr[nb_idxs], 12, axis=1)
-            hand_arr = np.clip(elev_arr - valley_elev, 0.0, 500.0)
+            hand_centroid = np.clip(elev_arr - valley_elev, 0.0, 500.0)
+            # Prefer true 30m FABDEM bare-earth local HAND when present in sri_lanka_gn_master.parquet
+            if "hand_30m_m" in df_all_gn.columns:
+                h30 = pd.to_numeric(df_all_gn["hand_30m_m"], errors="coerce").to_numpy(dtype=float)
+                hand_arr = np.where(np.isfinite(h30), np.clip(h30, 0.0, 500.0), hand_centroid)
+            else:
+                hand_arr = hand_centroid
+            sink_arr = (
+                np.clip(pd.to_numeric(df_all_gn["sink_depth_30m_m"], errors="coerce").fillna(0.0).to_numpy(dtype=float), 0.0, 20.0)
+                if "sink_depth_30m_m" in df_all_gn.columns
+                else np.zeros(len(df_all_gn), dtype=float)
+            )
             local_relief_arr = np.clip(np.max(elev_arr[nb_idxs], axis=1) - elev_arr, 0.0, 1500.0)
             surr_slope_arr = np.percentile(slope_arr[nb_idxs], 90, axis=1)
 
@@ -1548,7 +1561,14 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             )
 
             # 3) Multi-day saturation (72h + 7d trailing rain) boosts Urban SCS-CN
-            imperv_arr = np.clip((1.0 - ndvi_arr) * 0.50 + np.clip(np.log1p(dens_arr) / 10.0, 0.0, 1.0) * 0.50, 0.05, 0.95)
+            # Prefer true 10m ESA WorldCover built-up fraction when available in sri_lanka_gn_master.parquet
+            imperv_proxy = (1.0 - ndvi_arr) * 0.50 + np.clip(np.log1p(dens_arr) / 10.0, 0.0, 1.0) * 0.50
+            if "esa_builtup_pct" in df_all_gn.columns:
+                wc_bu = pd.to_numeric(df_all_gn["esa_builtup_pct"], errors="coerce").to_numpy(dtype=float)
+                imperv_wc = wc_bu * 0.55 + (1.0 - ndvi_arr) * 0.25 + np.clip(np.log1p(dens_arr) / 10.0, 0.0, 1.0) * 0.20
+                imperv_arr = np.clip(np.where(np.isfinite(wc_bu), imperv_wc, imperv_proxy), 0.05, 0.95)
+            else:
+                imperv_arr = np.clip(imperv_proxy, 0.05, 0.95)
             multiday_cn_boost = np.clip((obs72_gn / 80.0) * 4.0 + (obs7d_gn / 180.0) * 3.0, 0.0, 7.0)
             cn_gn = np.clip(68.0 + imperv_arr * 22.0 + np.maximum(0.0, (sm_gn - 0.25) * 18.0) + multiday_cn_boost, 68.0, 96.5)
             s_gn = (25400.0 / cn_gn) - 254.0
@@ -1583,10 +1603,11 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 idists, _ = itree.query(gn_xy, k=1)
                 confirmed_on_ground = idists <= 0.018
 
-            # Ponding bottleneck: flat lowland GNs (low slope & low HAND) pool water; foothill valleys funnel it
+            # Ponding bottleneck: flat lowland GNs (low slope, low 30m HAND, or 30m closed-depression sink) pool water
             slope_pond = 1.0 / (1.0 + np.exp((slope_arr - 4.8) / 1.6))
             hand_pond = 1.0 / (1.0 + np.exp((hand_arr - 7.0) / 2.8))
-            pond_factor = 0.38 + 0.62 * slope_pond * hand_pond
+            sink_bonus = np.clip((sink_arr - 0.25) * 0.12, 0.0, 0.18)
+            pond_factor = np.clip(0.38 + 0.62 * slope_pond * hand_pond + sink_bonus, 0.38, 1.0)
 
             sat_term = np.where(
                 (r3_gn >= 6.0) | (obs24_gn >= 30.0),
