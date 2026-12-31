@@ -847,11 +847,19 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 if gg.get("rain_3h_mm") is not None:
                     b["r3"].append(float(gg["rain_3h_mm"]))
             for dk, b in by_d_tmp.items():
+                r1_vals = sorted(b["r1"])
+                r3_vals = sorted(b["r3"])
+                # Use p90 / 2nd-highest for district-wide 1h/3h intensity so one isolated foothill shower
+                # doesn't escalate an entire dry district (localized GNs near that gauge still get point IDW!).
+                r1_p90 = float(np.percentile(r1_vals, 90)) if len(r1_vals) >= 3 else (float(r1_vals[-1]) if r1_vals else 0.0)
+                r3_p90 = float(np.percentile(r3_vals, 90)) if len(r3_vals) >= 3 else (float(r3_vals[-1]) if r3_vals else 0.0)
                 ground_rain_by_dist[dk] = {
                     "count": float(max(len(b["r24"]), len(b["r1"]), 1)),
                     "r24_p90": float(np.percentile(b["r24"], 90)) if b["r24"] else 0.0,
                     "r24_max": float(max(b["r24"])) if b["r24"] else 0.0,
+                    "r1_p90": r1_p90,
                     "r1_max": float(max(b["r1"])) if b["r1"] else 0.0,
+                    "r3_p90": r3_p90,
                     "r3_max": float(max(b["r3"])) if b["r3"] else 0.0,
                 }
         except Exception:
@@ -1250,16 +1258,20 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             navy_gates = int(navy_gates_by_dist.get(dn, 0))
             navy_incidents = int(navy_incidents_by_dist.get(dn, 0))
 
-            # Calibrate with unified ~400-gauge Sri Lanka ground rainfall mesh (NBRO + Met Dept ARG/3h + Navy/Irrig)
+            # Calibrate district summary with spatially representative p90 ground rainfall (not a single isolated foothill outlier!)
+            # Individual GNs near a localized cloudburst gauge still receive exact point-level IDW below.
             gr_d = ground_rain_by_dist.get(dn, {})
             ground_r24_p90 = round(float(gr_d.get("r24_p90") or 0.0), 1)
             ground_r24_max = round(float(gr_d.get("r24_max") or 0.0), 1)
+            ground_r1_p90 = round(float(gr_d.get("r1_p90") or 0.0), 1)
             ground_r1_max = round(float(gr_d.get("r1_max") or 0.0), 1)
-            ground_r3_max = round(float(gr_d.get("r3_max") or 0.0), 1)
+            ground_r3_p90 = round(float(gr_d.get("r3_p90") or 0.0), 1)
             ground_cnt_d = int(gr_d.get("count") or 0)
 
-            eff_rain_1h_peak = round(max(rain_1h_peak, ground_r1_max), 1)
-            eff_rain_3h_peak = round(max(rain_3h_peak, ground_r3_max), 1)
+            nwp_rain_1h_peak = round(rain_1h_peak, 1)
+            nwp_rain_3h_peak = round(rain_3h_peak, 1)
+            eff_rain_1h_peak = round(max(nwp_rain_1h_peak, ground_r1_p90), 1)
+            eff_rain_3h_peak = round(max(nwp_rain_3h_peak, ground_r3_p90), 1)
             obs_r24 = max(rain24_obs_map.get(dn, 0.0), navy_rain_mm, ground_r24_p90)
             sm = soil_map.get(dn, 0.30)
             dens = pop_density.get(dn, 350.0)
@@ -1275,20 +1287,20 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
 
             # Canal backwater / rising river / fresh open spill gate coupling (bounded +0..14 pts)
             backwater_boost = 0.0
-            if eff_rain_3h_peak >= 5.0 or obs_r24 >= 20.0:
+            if eff_rain_3h_peak >= 8.0 or obs_r24 >= 25.0:
                 if navy_rise_m >= 0.15:
                     backwater_boost += min(8.0, navy_rise_m * 10.0)
                 if navy_gates > 0:
                     backwater_boost += min(6.0, navy_gates * 1.5)
 
-            # Drainage bottleneck score (0-100)
+            # Drainage bottleneck score (0-100) calibrated to physical Sri Lanka urban drainage thresholds
             f_score = int(
                 min(
                     100,
                     round(
-                        eff_rain_1h_peak * 1.9
-                        + runoff_3h_mm * 1.45
-                        + (min(12.0, obs_r24 * 0.15) if eff_rain_3h_peak >= 8.0 or ground_r24_p90 >= 40.0 else 0.0)
+                        eff_rain_1h_peak * 1.35
+                        + runoff_3h_mm * 1.15
+                        + (min(12.0, obs_r24 * 0.12) if eff_rain_3h_peak >= 10.0 or ground_r24_p90 >= 40.0 else 0.0)
                         + backwater_boost
                     ),
                 )
@@ -1297,11 +1309,21 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             if navy_incidents > 0:
                 f_score = max(f_score, 70)
 
-            if eff_rain_1h_peak >= 45.0 or eff_rain_3h_peak >= 75.0 or runoff_3h_mm >= 55.0 or f_score >= 85:
+            if (
+                eff_rain_1h_peak >= 45.0
+                or eff_rain_3h_peak >= 75.0
+                or runoff_3h_mm >= 50.0
+                or (f_score >= 85 and (eff_rain_1h_peak >= 30.0 or eff_rain_3h_peak >= 50.0))
+            ):
                 f_level = "Extreme"
-            elif eff_rain_1h_peak >= 25.0 or eff_rain_3h_peak >= 45.0 or runoff_3h_mm >= 35.0 or f_score >= 65:
+            elif (
+                eff_rain_1h_peak >= 25.0
+                or eff_rain_3h_peak >= 45.0
+                or runoff_3h_mm >= 30.0
+                or (f_score >= 65 and (eff_rain_1h_peak >= 18.0 or eff_rain_3h_peak >= 30.0))
+            ):
                 f_level = "High"
-            elif eff_rain_1h_peak >= 12.0 or eff_rain_3h_peak >= 22.0 or runoff_3h_mm >= 15.0 or f_score >= 35:
+            elif eff_rain_1h_peak >= 12.0 or eff_rain_3h_peak >= 22.0 or runoff_3h_mm >= 12.0 or f_score >= 35:
                 f_level = "Moderate"
             else:
                 f_level = "Low"
@@ -1315,6 +1337,8 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     "lon": float(d["lon"]),
                     "rain_1h_peak_mm": eff_rain_1h_peak,
                     "rain_3h_peak_mm": eff_rain_3h_peak,
+                    "nwp_rain_1h_peak_mm": nwp_rain_1h_peak,
+                    "nwp_rain_3h_peak_mm": nwp_rain_3h_peak,
                     "rain_now_3h_mm": rain_now_3h,
                     "peak_window_slst": flash_peak_window,
                     "urban_runoff_3h_mm": runoff_3h_mm,
@@ -1561,9 +1585,11 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             sm_gn = (d_sm[didxs] * dw).sum(axis=1)
 
             # High-Resolution 75-Point Hourly Urban/Foothill Rain Forecast Grid (25 Districts + 50 Urban/Watershed points)
+            # IMPORTANT: Use pure NWP forecast values here (nwp_rain_1h_peak_mm / nwp_rain_3h_peak_mm) so a single
+            # foothill rain gauge 35 km away NEVER teleports onto the district capital's coordinate!
             fc_pts_list = [[r["lat"], r["lon"]] for r in flash_rows] + [[p["lat"], p["lon"]] for p in urban_extra_pts]
-            fc_r1_list = [r["rain_1h_peak_mm"] for r in flash_rows] + [p["r1"] for p in urban_extra_pts]
-            fc_r3_list = [r["rain_3h_peak_mm"] for r in flash_rows] + [p["r3"] for p in urban_extra_pts]
+            fc_r1_list = [r.get("nwp_rain_1h_peak_mm", r["rain_1h_peak_mm"]) for r in flash_rows] + [p["r1"] for p in urban_extra_pts]
+            fc_r3_list = [r.get("nwp_rain_3h_peak_mm", r["rain_3h_peak_mm"]) for r in flash_rows] + [p["r3"] for p in urban_extra_pts]
             fc_win_list = [str(r.get("peak_window_slst") or "Dry / Light") for r in flash_rows] + [p["peak_window"] for p in urban_extra_pts]
             fc_tree = cKDTree(np.asarray(fc_pts_list, dtype=float))
             fc_dists, fc_idxs = fc_tree.query(gn_xy, k=4)
@@ -1579,8 +1605,25 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             if active_ground_gauges:
                 gg_pts = np.asarray([[float(g["lat"]), float(g["lon"])] for g in active_ground_gauges], dtype=float)
                 gg_r24 = np.asarray([float(g["rain_24h_mm"]) if g.get("rain_24h_mm") is not None else np.nan for g in active_ground_gauges], dtype=float)
-                gg_r1 = np.asarray([float(g["rain_1h_mm"]) if g.get("rain_1h_mm") is not None else np.nan for g in active_ground_gauges], dtype=float)
-                gg_r3 = np.asarray([float(g["rain_3h_mm"]) if g.get("rain_3h_mm") is not None else np.nan for g in active_ground_gauges], dtype=float)
+                # Treat active gauges with <= 0.5mm 24h rain as confirmed 0.0mm for 1h/3h so dry stations properly damp nearby convective outliers
+                gg_r1 = np.asarray(
+                    [
+                        min(float(g["rain_1h_mm"]), float(g["rain_24h_mm"]))
+                        if (g.get("rain_1h_mm") is not None and g.get("rain_24h_mm") is not None)
+                        else (float(g["rain_1h_mm"]) if g.get("rain_1h_mm") is not None else (0.0 if (g.get("rain_24h_mm") is not None and float(g["rain_24h_mm"]) <= 0.5) else np.nan))
+                        for g in active_ground_gauges
+                    ],
+                    dtype=float,
+                )
+                gg_r3 = np.asarray(
+                    [
+                        min(float(g["rain_3h_mm"]), float(g["rain_24h_mm"]))
+                        if (g.get("rain_3h_mm") is not None and g.get("rain_24h_mm") is not None)
+                        else (float(g["rain_3h_mm"]) if g.get("rain_3h_mm") is not None else (0.0 if (g.get("rain_24h_mm") is not None and float(g["rain_24h_mm"]) <= 0.5) else np.nan))
+                        for g in active_ground_gauges
+                    ],
+                    dtype=float,
+                )
                 gg_r72 = np.asarray([float(g["rain_72h_mm"]) if g.get("rain_72h_mm") is not None else np.nan for g in active_ground_gauges], dtype=float)
 
                 v24 = np.isfinite(gg_r24)
@@ -1591,14 +1634,15 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     gw24 = gw24 / gw24.sum(axis=1, keepdims=True)
                     g24_idw = (gg_r24[v24][gi24] * gw24).sum(axis=1)
                     near24 = gd24[:, 0]
-                    w_blend = np.clip(1.0 - (near24 / 0.18), 0.0, 0.85)
-                    ground_r24_gn = np.where(near24 <= 0.18, g24_idw, 0.0)
-                    blended_24 = np.where(near24 <= 0.18, (1.0 - w_blend) * obs24_gn + w_blend * g24_idw, obs24_gn)
-                    obs24_gn = np.where(near24 <= 0.12, np.maximum(blended_24, g24_idw), blended_24)
+                    w_blend = np.clip(1.0 - (near24 / 0.14), 0.0, 0.85)
+                    ground_r24_gn = np.where(near24 <= 0.14, g24_idw, 0.0)
+                    blended_24 = np.where(near24 <= 0.14, (1.0 - w_blend) * obs24_gn + w_blend * g24_idw, obs24_gn)
+                    obs24_gn = np.where(near24 <= 0.09, np.maximum(blended_24, g24_idw), blended_24)
                     v72_vals = np.where(np.isfinite(gg_r72[v24]), gg_r72[v24], gg_r24[v24])
                     g72_idw = (v72_vals[gi24] * gw24).sum(axis=1)
-                    obs72_gn = np.where(near24 <= 0.15, np.maximum(obs72_gn, g72_idw), obs72_gn)
+                    obs72_gn = np.where(near24 <= 0.12, np.maximum(obs72_gn, g72_idw), obs72_gn)
 
+                # Local convective burst assimilation (~8.5 km radius = 0.078 deg) with inverse-square decay
                 v1 = np.isfinite(gg_r1)
                 if v1.sum() >= 2:
                     k1 = min(4, int(v1.sum()))
@@ -1606,14 +1650,13 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     gd1, gi1 = t1.query(gn_xy, k=k1)
                     if k1 == 1:
                         gd1, gi1 = gd1[:, None], gi1[:, None]
-                    gw1 = 1.0 / (gd1 + 0.012) ** 1.7
+                    gw1 = 1.0 / (gd1 + 0.008) ** 2.0
                     gw1 = gw1 / gw1.sum(axis=1, keepdims=True)
                     g1_idw = (gg_r1[v1][gi1] * gw1).sum(axis=1)
                     near1 = gd1[:, 0]
-                    prox1 = np.clip(1.0 - (near1 / 0.145), 0.0, 1.0)
-                    ground_r1_gn = np.where(near1 <= 0.145, g1_idw, 0.0)
-                    # Lift hourly intensity whenever nearby ground rain gauge observes a stronger live burst
-                    r1_gn = np.maximum(r1_gn, g1_idw * prox1)
+                    prox1 = np.clip(1.0 - (near1 / 0.078), 0.0, 1.0)
+                    ground_r1_gn = np.where(near1 <= 0.078, g1_idw * prox1, 0.0)
+                    r1_gn = np.maximum(r1_gn, ground_r1_gn)
 
                 v3 = np.isfinite(gg_r3)
                 if v3.sum() >= 2:
@@ -1622,12 +1665,12 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     gd3, gi3 = t3.query(gn_xy, k=k3)
                     if k3 == 1:
                         gd3, gi3 = gd3[:, None], gi3[:, None]
-                    gw3 = 1.0 / (gd3 + 0.012) ** 1.7
+                    gw3 = 1.0 / (gd3 + 0.008) ** 2.0
                     gw3 = gw3 / gw3.sum(axis=1, keepdims=True)
                     g3_idw = (gg_r3[v3][gi3] * gw3).sum(axis=1)
                     near3 = gd3[:, 0]
-                    prox3 = np.clip(1.0 - (near3 / 0.145), 0.0, 1.0)
-                    r3_gn = np.maximum(r3_gn, g3_idw * prox3)
+                    prox3 = np.clip(1.0 - (near3 / 0.078), 0.0, 1.0)
+                    r3_gn = np.maximum(r3_gn, np.where(near3 <= 0.078, g3_idw * prox3, 0.0))
 
             # Live Airport METAR heavy rain (+RA / +TSRA) ground floor within ~12 km
             if metar_heavy_rain_pts:
@@ -1731,14 +1774,14 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             pond_factor = np.clip(0.38 + 0.62 * slope_pond * hand_pond + sink_bonus, 0.38, 1.0)
 
             sat_term = np.where(
-                (r3_gn >= 6.0) | (obs24_gn >= 30.0),
-                np.minimum(18.0, obs24_gn * 0.14 + obs72_gn * 0.05),
+                (r3_gn >= 8.0) | (obs24_gn >= 35.0),
+                np.minimum(15.0, obs24_gn * 0.12 + obs72_gn * 0.04),
                 0.0,
             )
             raw_score = (
-                (r1_gn * 1.9 + runoff_3h_gn * 1.55 + sat_term)
+                (r1_gn * 1.35 + runoff_3h_gn * 1.25 + sat_term)
                 * pond_factor
-                * (0.85 + 0.35 * imperv_arr)
+                * (0.85 + 0.30 * imperv_arr)
                 * backwater_mult
                 * valley_funnel_mult
                 * coastal_tide_mult
@@ -1747,12 +1790,19 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             raw_score = np.where(confirmed_on_ground, np.maximum(raw_score, 75.0), raw_score)
             score_gn = np.clip(np.round(raw_score), 0, 100).astype(int)
             lvl_gn = np.where(
-                (r1_gn >= 45.0) | (r3_gn >= 75.0) | (runoff_3h_gn >= 55.0) | (score_gn >= 85),
+                (r1_gn >= 45.0)
+                | (r3_gn >= 75.0)
+                | (runoff_3h_gn >= 50.0)
+                | ((score_gn >= 85) & ((r1_gn >= 30.0) | (r3_gn >= 50.0))),
                 "Extreme",
                 np.where(
-                    confirmed_on_ground | (r1_gn >= 25.0) | (r3_gn >= 45.0) | (runoff_3h_gn >= 35.0) | (score_gn >= 65),
+                    confirmed_on_ground
+                    | (r1_gn >= 25.0)
+                    | (r3_gn >= 45.0)
+                    | (runoff_3h_gn >= 30.0)
+                    | ((score_gn >= 65) & ((r1_gn >= 18.0) | (r3_gn >= 30.0))),
                     "High",
-                    np.where((r1_gn >= 12.0) | (r3_gn >= 22.0) | (runoff_3h_gn >= 15.0) | (score_gn >= 35), "Moderate", "Low"),
+                    np.where((r1_gn >= 12.0) | (r3_gn >= 22.0) | (runoff_3h_gn >= 12.0) | (score_gn >= 35), "Moderate", "Low"),
                 ),
             )
 

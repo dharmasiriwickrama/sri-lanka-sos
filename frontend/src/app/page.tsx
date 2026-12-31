@@ -271,11 +271,16 @@ export default function LankaWeatherLiveDashboard() {
     (g: any) => g.risk_level === "Extreme" || g.risk_level === "High"
   );
   if (highFlashGns.length > 0) {
+    const extCount = Number(extendedHazards?.urban_flash_flood?.gn_extreme_count ?? 0);
+    const highExtCount = Number(extendedHazards?.urban_flash_flood?.gn_high_extreme_count ?? highFlashGns.length);
     activeAlerts.push({
       id: "flash_flood",
-      severity: highFlashGns.some((g: any) => g.risk_level === "Extreme") ? "CRITICAL" : "HIGH",
+      severity: extCount > 0 || highFlashGns.some((g: any) => g.risk_level === "Extreme") ? "CRITICAL" : "HIGH",
       hazardKey: "urban_flash_flood",
-      title: `Urban Flash Flood Risk (${extendedHazards?.urban_flash_flood?.gn_elevated_count ?? highFlashGns.length} GNs)`,
+      title:
+        extCount > 0
+          ? `Urban Flash Flood Risk (${extCount} Critical • ${highExtCount} High+ GNs)`
+          : `Urban Flash Flood Risk (${highExtCount} High-Risk GNs)`,
       detail: highFlashGns.slice(0, 3).map((g: any) => `${g.gn_division} (${g.district}: ${g.rain_1h_peak_mm}mm/h)`).join(" • "),
       detectedAt: formatDetectedTime(extendedHazards?.urban_flash_flood?.last_detected_at),
     });

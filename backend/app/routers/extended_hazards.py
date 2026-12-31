@@ -145,9 +145,17 @@ def reservoir_spillway_risk() -> dict[str, Any]:
 def urban_flash_flood_risk() -> dict[str, Any]:
     rows = _safe_query("SELECT * FROM urban_flash_flood_live ORDER BY drainage_risk_score DESC")
     gn_rows = _safe_query("SELECT * FROM urban_flash_flood_gn_live ORDER BY drainage_risk_score DESC, urban_runoff_3h_mm DESC, pop_density_km2 DESC LIMIT 150")
-    gn_stats = _safe_query("SELECT COUNT(*) AS total, SUM(CASE WHEN risk_level IN ('Moderate','High','Extreme') THEN 1 ELSE 0 END) AS elevated FROM urban_flash_flood_gn_live")
+    gn_stats = _safe_query(
+        "SELECT COUNT(*) AS total, "
+        "SUM(CASE WHEN risk_level IN ('Moderate','High','Extreme') THEN 1 ELSE 0 END) AS elevated, "
+        "SUM(CASE WHEN risk_level IN ('High','Extreme') THEN 1 ELSE 0 END) AS high_extreme, "
+        "SUM(CASE WHEN risk_level = 'Extreme' THEN 1 ELSE 0 END) AS extreme_only "
+        "FROM urban_flash_flood_gn_live"
+    )
     gn_total = int(gn_stats[0]["total"]) if gn_stats else 0
     gn_elev = int(gn_stats[0]["elevated"] or 0) if gn_stats else 0
+    gn_high_ext = int(gn_stats[0]["high_extreme"] or 0) if gn_stats else 0
+    gn_ext = int(gn_stats[0]["extreme_only"] or 0) if gn_stats else 0
     st = _ds_meta("lightning_urban_flash_flood")
     gr_summary = _read_analytics_json(
         "ground_rain_summary_live.json",
@@ -163,6 +171,8 @@ def urban_flash_flood_risk() -> dict[str, Any]:
         "items": rows,
         "gn_total": gn_total,
         "gn_elevated_count": gn_elev,
+        "gn_high_extreme_count": gn_high_ext,
+        "gn_extreme_count": gn_ext,
         "gn_items": gn_rows,
         "ground_rain_summary": gr_summary,
         "disclaimer": (

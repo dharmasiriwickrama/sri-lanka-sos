@@ -619,11 +619,30 @@ def _apply_rolling_snapshot_deltas(rows: list[dict[str, Any]], now_utc: datetime
             if st["r72"] is not None:
                 r["rain_72h_mm"] = round(max(r["rain_24h_mm"] or 0.0, st["r72"]), 2)
 
-        # Conservative cold-start burst proxy for NBRO gauges with live 15-min Diff > 0
+        # Cold-start 1h burst floor for NBRO gauges with live 15-min Diff > 0:
+        # NEVER extrapolate phantom rain (old 2.5x multiplier fabricated 35mm/h when 24h total was only 23.6mm!).
+        # Use actual observed 15-min rainfall (capped strictly to <= observed 24h rainfall).
         if r["rain_15m_mm"] is not None and r["rain_15m_mm"] > 0:
-            burst_1h_floor = round(r["rain_15m_mm"] * 2.5, 2)
-            r["rain_1h_mm"] = round(max(r["rain_1h_mm"] or 0.0, burst_1h_floor), 2)
+            obs_15m = float(r["rain_15m_mm"])
+            r["rain_1h_mm"] = round(max(r["rain_1h_mm"] or 0.0, obs_15m), 2)
             r["rain_3h_mm"] = round(max(r["rain_3h_mm"] or 0.0, r["rain_1h_mm"]), 2)
+
+        # Physical consistency invariants: rain_1h <= rain_3h <= rain_24h (prevents sensor/snapshot impossibility)
+        if r["rain_24h_mm"] is not None:
+            r24_cap = max(0.0, float(r["rain_24h_mm"]))
+            if r["rain_1h_mm"] is not None and float(r["rain_1h_mm"]) > r24_cap:
+                r["rain_1h_mm"] = round(r24_cap, 2)
+            if r["rain_3h_mm"] is not None and float(r["rain_3h_mm"]) > r24_cap:
+                r["rain_3h_mm"] = round(r24_cap, 2)
+            # Active gauge with virtually zero 24h rain (<= 0.5mm) is confirmed dry in the last 1h/3h too;
+            # filling 0.0 lets dry gauges properly bound local IDW around isolated foothill showers.
+            if r["is_active"] and r24_cap <= 0.5:
+                if r["rain_1h_mm"] is None:
+                    r["rain_1h_mm"] = 0.0
+                if r["rain_3h_mm"] is None:
+                    r["rain_3h_mm"] = 0.0
+        if r["rain_1h_mm"] is not None and r["rain_3h_mm"] is not None and float(r["rain_1h_mm"]) > float(r["rain_3h_mm"]):
+            r["rain_3h_mm"] = r["rain_1h_mm"]
 
         # Cold-start 72h floor from current + previous 24h cycle (for Met Dept ARGs)
         if r["rain_72h_mm"] is None and r["rain_24h_mm"] is not None:
