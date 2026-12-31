@@ -52,6 +52,8 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
   const [modalAheadGns, setModalAheadGns] = useState<any[]>([]);
   const [modalAheadIsLive, setModalAheadIsLive] = useState<boolean>(false);
   const [modalAheadLoading, setModalAheadLoading] = useState<boolean>(false);
+  const [modalAheadFilter, setModalAheadFilter] = useState<any | null>(null);
+  const [includeNonResidential, setIncludeNonResidential] = useState<boolean>(false);
   const [userCoords, setUserCoords] = useState<UserGpsCoords | null>(null);
   const [userRisk, setUserRisk] = useState<UserLocationRiskProfile | null>(null);
   const [showUserBadge, setShowUserBadge] = useState<boolean>(true);
@@ -115,16 +117,24 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
 
   const buildGnPopupHtml = (gn: any, isLive: boolean) => {
     const badgeBg = Number(gn.eta_hours_min ?? 99) <= 1 ? "#e11d48" : Number(gn.eta_hours_min ?? 99) <= 6 ? "#d97706" : "#0284c7";
-    return `<div style="font-family:sans-serif;font-size:12px;color:#f1f5f9;line-height:1.5;min-width:220px;padding-right:14px">
+    const builtTxt = gn.builtup_pct != null ? `${Number(gn.builtup_pct).toFixed(0)}% built-up` : "";
+    const expTxt = gn.exposure_class ? `${escapeHtml(gn.exposure_class)}${builtTxt ? ` (${builtTxt})` : ""}` : "";
+    const bundWarn =
+      gn.bund_status === "Bund Overtop Risk"
+        ? `<div style="margin-top:4px;padding:2px 6px;border-radius:4px;background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.5);color:#fde68a;font-size:10px;font-weight:700">⚠ Bund Overtop Risk (${escapeHtml(gn.polder_name || "Flood Bund")})</div>`
+        : "";
+    return `<div style="font-family:sans-serif;font-size:12px;color:#f1f5f9;line-height:1.5;min-width:225px;padding-right:14px">
       <div style="font-weight:800;font-size:13px;color:#ffffff;margin-bottom:2px">${escapeHtml(gn.gn_division)}</div>
       <div style="font-size:11px;color:#38bdf8;font-weight:600;margin-bottom:6px">${escapeHtml(gn.ds_division)} DS • ${escapeHtml(gn.district)}</div>
       <div style="display:inline-block;padding:3px 7px;border-radius:5px;background:${badgeBg};color:#ffffff;font-weight:700;font-size:11px;margin-bottom:6px">
         ${isLive ? "ETA:" : "Est. ETA:"} ${escapeHtml(gn.eta_label)} (${escapeHtml(gn.eta_clock_slst)})
       </div>
       <div style="font-size:11px;color:#e2e8f0"><b style="color:#ffffff">Basis:</b> ${escapeHtml(gn.arrival_basis)}</div>
+      ${expTxt ? `<div style="font-size:11px;color:#a7f3d0;margin-top:2px"><b style="color:#ffffff">Exposure:</b> ${expTxt}${gn.population ? ` • Pop ~${Number(gn.population).toLocaleString()}` : ""}</div>` : ""}
       <div style="font-size:11px;color:#cbd5e1;margin-top:3px">
         30m HAND: <b style="color:#38bdf8">${escapeHtml(gn.hand_30m_m)}m</b> • Gauge dist: <b style="color:#ffffff">${escapeHtml(gn.distance_from_gauge_km)} km</b>
       </div>
+      ${bundWarn}
       ${gn.reach_name ? `<div style="font-size:10px;color:#94a3b8;margin-top:4px;border-top:1px solid #334155;padding-top:4px">${escapeHtml(gn.reach_name)}${gn.gauge ? ` (${escapeHtml(gn.gauge)})` : ""}</div>` : ""}
     </div>`;
   };
@@ -154,6 +164,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
     setLiveCorridorNormalNotice(null);
     setModalAheadGns([]);
     setModalAheadIsLive(false);
+    setModalAheadFilter(null);
 
     (async () => {
       try {
@@ -163,6 +174,8 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
         let bbox: [number, number, number, number] = [79.8, 6.0, 81.8, 9.8];
         let fetchedAheadGns: any[] = [];
         let fetchedAheadLive = false;
+        let fetchedAheadFilter: any = null;
+        const nonResParam = includeNonResidential ? "true" : "false";
 
         if (selectedCorridor) {
           bbox = selectedCorridor.bbox_wgs84 || bbox;
@@ -183,7 +196,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
           }
 
           const gnsPromise = apiGet(
-            `/api/v1/hydrology/river-corridors/${encodeURIComponent(selectedCorridor.corridor_key)}/affected-gns?stage=${mapStage}&limit=45`
+            `/api/v1/hydrology/river-corridors/${encodeURIComponent(selectedCorridor.corridor_key)}/affected-gns?stage=${mapStage}&limit=45&include_non_residential=${nonResParam}`
           ).catch(() => null);
 
           if (fetchTasks.length === 0 && mapStage === "live_per_reach") {
@@ -193,10 +206,12 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
             const gnsRes = await gnsPromise;
             fetchedAheadGns = gnsRes?.items || [];
             fetchedAheadLive = Boolean(gnsRes?.has_active_alert);
+            fetchedAheadFilter = gnsRes?.filter_summary || null;
           } else {
             const [results, gnsRes] = await Promise.all([Promise.all(fetchTasks), gnsPromise]);
             fetchedAheadGns = gnsRes?.items || [];
             fetchedAheadLive = Boolean(gnsRes?.has_active_alert);
+            fetchedAheadFilter = gnsRes?.filter_summary || null;
             const allFeatures: any[] = [];
             for (const res of results) {
               if (!res?.gj?.features) continue;
@@ -220,16 +235,18 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
           const stageToFetch: StageKey = mapStage === "live_per_reach" ? "minor_flood_2m" : mapStage;
           const [gj, gnsRes] = await Promise.all([
             apiGet(`/api/v1/hydrology/basin-models/${encodeURIComponent(selectedBasin.basin_key)}/geojson?stage=${stageToFetch}`),
-            apiGet(`/api/v1/hydrology/basin-models/${encodeURIComponent(selectedBasin.basin_key)}/affected-gns?stage=${stageToFetch}&limit=35`).catch(() => null),
+            apiGet(`/api/v1/hydrology/basin-models/${encodeURIComponent(selectedBasin.basin_key)}/affected-gns?stage=${stageToFetch}&limit=35&include_non_residential=${nonResParam}`).catch(() => null),
           ]);
           combinedGj = gj;
           fetchedAheadGns = gnsRes?.items || [];
           fetchedAheadLive = Boolean(gnsRes?.is_live_alert);
+          fetchedAheadFilter = gnsRes?.filter_summary || null;
         }
 
         if (cancelled || !mapContainerRef.current) return;
         setModalAheadGns(fetchedAheadGns);
         setModalAheadIsLive(fetchedAheadLive);
+        setModalAheadFilter(fetchedAheadFilter);
         setModalAheadLoading(false);
 
         const gnPointFeatures = fetchedAheadGns
@@ -254,6 +271,11 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
               arrival_basis: gn.arrival_basis,
               reach_name: gn.reach_name || "",
               gauge: gn.gauge || "",
+              builtup_pct: gn.builtup_pct,
+              population: gn.population,
+              exposure_class: gn.exposure_class || "",
+              bund_status: gn.bund_status || "",
+              polder_name: gn.polder_name || "",
             },
           }));
         const gnPointCollection = { type: "FeatureCollection" as const, features: gnPointFeatures };
@@ -456,7 +478,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
         mapRef.current = null;
       }
     };
-  }, [isModalOpen, selectedBasin, selectedCorridor, mapStage]);
+  }, [isModalOpen, selectedBasin, selectedCorridor, mapStage, includeNonResidential]);
 
   if (!basins.length) {
     return null;
@@ -1146,8 +1168,47 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                       {modalAheadIsLive ? "LIVE ALERT ETA (SLST)" : "STAGE PREVIEW ETA"} • {modalAheadGns.length} GNs
                     </span>
                   </div>
-                  <span className="text-[10px] text-slate-400">Click any GN row to zoom &amp; pin on map</span>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setIncludeNonResidential((v) => !v)}
+                      className={`text-[10px] font-semibold px-2 py-0.5 rounded border transition ${
+                        !includeNonResidential
+                          ? "bg-emerald-500/15 text-emerald-200 border-emerald-500/40 hover:bg-emerald-500/25"
+                          : "bg-slate-800 text-slate-300 border-slate-700 hover:text-white"
+                      }`}
+                      title="Toggle between Built-Up/Populated residential GNs first vs including uninhabited paddy fields and wetlands"
+                    >
+                      {!includeNonResidential ? "Built-Up / Residential First" : "Showing All (+ Paddy/Wetlands)"}
+                    </button>
+                    <span className="text-[10px] text-slate-400">Click any GN row to zoom &amp; pin</span>
+                  </div>
                 </div>
+
+                {/* Spatial False-Positive Reduction Transparency Strip */}
+                {modalAheadFilter && (
+                  <div className="flex flex-wrap items-center gap-1.5 text-[10px] font-mono">
+                    {Number(modalAheadFilter.protected_by_bund_count || 0) > 0 && (
+                      <span className="px-2 py-0.5 rounded bg-emerald-950/80 text-emerald-200 border border-emerald-500/40">
+                        Shielded by Flood Bund (Minor Flood): {modalAheadFilter.protected_by_bund_count} GNs
+                        {modalAheadFilter.protected_bund_names?.length
+                          ? ` (${modalAheadFilter.protected_bund_names[0]})`
+                          : ""}
+                      </span>
+                    )}
+                    {Number(modalAheadFilter.filtered_paddy_wetland_count || 0) > 0 && !includeNonResidential && (
+                      <span className="px-2 py-0.5 rounded bg-sky-950/70 text-sky-200 border border-sky-500/35">
+                        Filtered {modalAheadFilter.filtered_paddy_wetland_count} low-density paddy/wetland GNs
+                      </span>
+                    )}
+                    {modalAheadFilter.hand_offset_m != null && Number(modalAheadFilter.hand_offset_m) !== 0 && (
+                      <span className="px-2 py-0.5 rounded bg-amber-950/70 text-amber-200 border border-amber-500/40">
+                        Citizen Ground-Truth HAND Offset: {Number(modalAheadFilter.hand_offset_m) > 0 ? "+" : ""}
+                        {Number(modalAheadFilter.hand_offset_m).toFixed(2)}m
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 {modalAheadLoading ? (
                   <div className="text-[11px] font-mono text-slate-400 py-2">Computing 30m FABDEM valley-floor GN divisions &amp; flood-wave arrival ETAs...</div>
@@ -1155,7 +1216,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                   <div className="text-[11px] text-slate-400 py-1">
                     {mapStage === "live_per_reach"
                       ? "No active flood alert reaches along this river right now. Select Minor, Major, or Critical Flood above to preview GN divisions ahead and arrival times."
-                      : "No valley-floor GN centroids matched within this stage footprint."}
+                      : "No inhabited unprotected valley-floor GN centroids matched within this stage footprint."}
                   </div>
                 ) : (
                   <div className="overflow-x-auto max-h-[240px] overflow-y-auto rounded-lg border border-slate-800/80">
@@ -1163,6 +1224,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                       <thead className="text-slate-300 border-b border-slate-800 sticky top-0 bg-slate-900 z-10">
                         <tr>
                           <th className="py-1.5 px-2">GN Division (DS • District)</th>
+                          <th className="py-1.5 px-2">Exposure / Bund</th>
                           <th className="py-1.5 px-2">Time to Reach (ETA)</th>
                           <th className="py-1.5 px-2">Est. Arrival (SLST)</th>
                           <th className="py-1.5 px-2">30m HAND</th>
@@ -1180,6 +1242,30 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                               <div className="font-semibold text-white">{gn.gn_division}</div>
                               <div className="text-[10px] text-slate-400">
                                 {gn.ds_division} DS • {gn.district}
+                              </div>
+                            </td>
+                            <td className="py-1.5 px-2 whitespace-nowrap">
+                              <div className="flex flex-col gap-0.5">
+                                <span
+                                  className={`text-[9px] font-mono px-1.5 py-0.5 rounded border w-fit ${
+                                    gn.exposure_class === "Urban / Built-Up"
+                                      ? "bg-rose-500/15 text-rose-200 border-rose-500/35"
+                                      : gn.exposure_class === "Semi-Urban / Village"
+                                      ? "bg-sky-500/15 text-sky-200 border-sky-500/35"
+                                      : "bg-slate-800 text-slate-300 border-slate-700"
+                                  }`}
+                                >
+                                  {gn.exposure_class === "Urban / Built-Up"
+                                    ? `Urban • ${Math.round(Number(gn.builtup_pct || 0))}%`
+                                    : gn.exposure_class === "Semi-Urban / Village"
+                                    ? `Village • ${Math.round(Number(gn.builtup_pct || 0))}%`
+                                    : "Paddy / Low"}
+                                </span>
+                                {gn.bund_status === "Bund Overtop Risk" && (
+                                  <span className="text-[9px] font-mono px-1.5 py-0.5 rounded bg-amber-500/20 text-amber-200 border border-amber-500/40 w-fit">
+                                    Bund Overtop
+                                  </span>
+                                )}
                               </div>
                             </td>
                             <td className="py-1.5 px-2 font-mono whitespace-nowrap">

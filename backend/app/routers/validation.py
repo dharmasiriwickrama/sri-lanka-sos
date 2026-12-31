@@ -24,6 +24,10 @@ from app.config import settings
 from app.db_duckdb import query_dicts
 from app.db_sqlite import SessionLocal
 from app.models import FloodFieldReport
+from app.services.flood_calibration import (
+    compute_ground_truth_calibration,
+    invalidate_calibration_cache,
+)
 
 router = APIRouter(prefix="/validation", tags=["Hindcast Validation & Citizen Ground Truth"])
 
@@ -335,23 +339,42 @@ def historical_hindcast_scorecard() -> dict[str, Any]:
     finally:
         db.close()
 
+    gt_cal = compute_ground_truth_calibration(180)
+    cal_by_reach = gt_cal.get("by_reach") or {}
+    for rr in reach_rows:
+        rc = cal_by_reach.get(rr["basin_key"])
+        rr["field_reports_count"] = int(rc["verified_reports"]) if rc else 0
+        rr["hand_offset_m"] = float(rc["hand_offset_m"]) if rc else 0.0
+        rr["calibration_status"] = rc["calibration_status"] if rc else "collecting_data"
+
     return {
         "product_type": "sri_lanka_flood_landslide_hindcast_scorecard",
         "validation_methodology": (
             "5-fold Spatial Block GroupKFold CV against 10-year Copernicus Sentinel-1 SAR + JRC Global Surface Water "
-            "across all 37 Sri Lanka 30m FABDEM reaches + 31-year ECMWF GloFAS v4 reanalysis (1995-2025) + live citizen ground truth."
+            "across all 37 Sri Lanka 30m FABDEM reaches + 31-year ECMWF GloFAS v4 reanalysis (1995-2025) + "
+            "engineered flood-bund polder masking + built-up exposure ranking + event-by-event citizen ground-truth calibration."
         ),
         "national_37_reaches_summary": national_summary,
         "historical_events": events_out,
         "landslide_30m_fabdem_validation": landslide_metrics,
         "live_crowdsourced_calibration": live_cal,
+        "ground_truth_calibration": gt_cal,
         "per_reach_validation": reach_rows,
         "honest_scientific_caveats": [
             "HAND is steady-state topography: exact flow velocity (m/s), culvert blockage, and sudden dike breaches still require 2D SWE solvers.",
-            "Coarse 5 km GloFAS excels at synoptic cyclones (Roanu 2016, Ditwah 2025) but under-detects localized foothill cloudbursts (May 2017) — always pair with live Irrigation & NBRO gauges.",
-            "10-year SAR/JRC CSI reflects wet-area overlap on clear-sky/SAR overpass dates; urban street ponding (<30m) is calibrated via live citizen field reports.",
+            "Engineered Colombo/Kelani, Matara/Nilwala & Galle/Gin flood bund polders are masked at Minor Flood and released with Bund Overtop warnings at Major/Critical Flood.",
+            "Ahead-flooding GN warnings prioritize ESA WorldCover built-up & populated communities over uninhabited paddy/wetlands (toggleable for agricultural monitoring).",
+            "Event-by-event citizen field reports auto-tune each basin's HAND offset within [-0.8m, +0.8m] via Empirical-Bayes shrinkage once >=3 verified signals accumulate.",
         ],
     }
+
+
+@router.get("/calibration")
+def get_ground_truth_calibration(
+    window_days: int = Query(default=180, ge=1, le=365),
+) -> dict[str, Any]:
+    """Event-by-event citizen ground-truth calibration log, per-basin auto-tuned HAND offsets & engineered flood-bund inventory."""
+    return compute_ground_truth_calibration(window_days=window_days)
 
 
 class FieldReportCreate(BaseModel):
@@ -533,7 +556,13 @@ def submit_field_report(payload: FieldReportCreate) -> dict[str, Any]:
         db.add(rec)
         db.commit()
         db.refresh(rec)
-        return {"status": "submitted", "report": _serialize_report(rec), "calibration_summary": _live_calibration_summary(db)}
+        invalidate_calibration_cache()
+        return {
+            "status": "submitted",
+            "report": _serialize_report(rec),
+            "calibration_summary": _live_calibration_summary(db),
+            "ground_truth_calibration": compute_ground_truth_calibration(180),
+        }
     finally:
         db.close()
 
@@ -552,7 +581,13 @@ def verify_field_report(report_id: int, payload: FieldReportVerify) -> dict[str,
             rec.dispute_count = int(rec.dispute_count or 0) + 1
         db.commit()
         db.refresh(rec)
-        return {"status": "updated", "report": _serialize_report(rec), "calibration_summary": _live_calibration_summary(db)}
+        invalidate_calibration_cache()
+        return {
+            "status": "updated",
+            "report": _serialize_report(rec),
+            "calibration_summary": _live_calibration_summary(db),
+            "ground_truth_calibration": compute_ground_truth_calibration(180),
+        }
     finally:
         db.close()
 

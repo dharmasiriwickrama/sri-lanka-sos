@@ -193,6 +193,9 @@ export default function FloodValidationAndReportsCard() {
   const nat = scorecard?.national_37_reaches_summary || {};
   const lsVal = scorecard?.landslide_30m_fabdem_validation || {};
   const liveCal = reportsData?.calibration_summary || scorecard?.live_crowdsourced_calibration || {};
+  const gtCal = scorecard?.ground_truth_calibration || null;
+  const gtEvents: any[] = gtCal?.events || [];
+  const gtPolders: any[] = gtCal?.engineered_polders || [];
   const events: any[] = scorecard?.historical_events || [];
   const allReaches: any[] = scorecard?.per_reach_validation || [];
   const filteredReaches = reachSearch.trim()
@@ -382,7 +385,8 @@ export default function FloodValidationAndReportsCard() {
                     <th className="py-1 pr-2">Hit Rate (Recall)</th>
                     <th className="py-1 pr-2">False Alarm (FAR)</th>
                     <th className="py-1 pr-2">F1 Score</th>
-                    <th className="py-1">HAND vs SAR CSI</th>
+                    <th className="py-1 pr-2">HAND vs SAR CSI</th>
+                    <th className="py-1">Ground-Truth HAND Offset</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-slate-800/70">
@@ -393,13 +397,91 @@ export default function FloodValidationAndReportsCard() {
                       <td className="py-1 pr-2 font-mono text-sky-300">{r.hit_rate_pct != null ? `${r.hit_rate_pct}%` : "—"}</td>
                       <td className="py-1 pr-2 font-mono text-amber-300">{r.false_alarm_ratio_pct != null ? `${r.false_alarm_ratio_pct}%` : "—"}</td>
                       <td className="py-1 pr-2 font-mono text-slate-200">{r.f1_pct != null ? `${r.f1_pct}%` : "—"}</td>
-                      <td className="py-1 font-mono text-cyan-300">{r.hand_vs_sar_csi_pct != null ? `${r.hand_vs_sar_csi_pct}%` : "—"}</td>
+                      <td className="py-1 pr-2 font-mono text-cyan-300">{r.hand_vs_sar_csi_pct != null ? `${r.hand_vs_sar_csi_pct}%` : "—"}</td>
+                      <td className="py-1 font-mono">
+                        {r.calibration_status === "calibrated" ? (
+                          <span className="text-emerald-300 font-semibold">
+                            {Number(r.hand_offset_m) > 0 ? "+" : ""}
+                            {Number(r.hand_offset_m).toFixed(2)}m ({r.field_reports_count} rpts)
+                          </span>
+                        ) : (
+                          <span className="text-slate-500">
+                            0.00m ({r.field_reports_count ?? 0}/3)
+                          </span>
+                        )}
+                      </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
             </div>
           </div>
+
+          {/* Spatial False-Positive Reduction & Event-by-Event Ground-Truth Calibration */}
+          {gtCal && (
+            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+              {/* Engineered Flood-Bund Protected Polders */}
+              <div className="rounded-xl border border-emerald-500/25 bg-slate-950/75 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-white">Engineered Flood-Bund Masking ({gtPolders.length} Polders)</span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    Minor Masked • Major Overtop
+                  </span>
+                </div>
+                <div className="space-y-1.5 text-[10px]">
+                  {gtPolders.map((p: any) => (
+                    <div key={p.polder_id} className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                      <div className="font-semibold text-emerald-200 flex items-center justify-between gap-2">
+                        <span>{p.name}</span>
+                        <span className="font-mono text-slate-400">Crest ~{p.bund_crest_m}m</span>
+                      </div>
+                      <div className="text-slate-400 mt-0.5">{p.protected_areas_summary}</div>
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              {/* Event-by-Event Ground-Truth Calibration Log */}
+              <div className="rounded-xl border border-cyan-500/25 bg-slate-950/75 p-3 space-y-2">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="text-xs font-semibold text-white">Event-by-Event Citizen Ground-Truth Calibration</span>
+                  <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">
+                    {gtCal.calibrated_reaches_count ?? 0} Auto-Tuned Reaches
+                  </span>
+                </div>
+                {gtEvents.length === 0 ? (
+                  <div className="rounded-lg bg-slate-900/70 border border-slate-800 p-3 text-[11px] text-slate-400 space-y-1">
+                    <div>No verified field calibration events logged in the past {gtCal.window_days ?? 180} days yet.</div>
+                    <div className="text-[10px] text-slate-500">
+                      Every verified <b>Is It Flooding Here?</b> report (flood depth or dry false-alarm check) is grouped by 72h event window to track Hit Rate / FAR / CSI and auto-tune per-basin HAND offsets (&plusmn;0.8m) once &ge;3 verified signals accumulate.
+                    </div>
+                  </div>
+                ) : (
+                  <div className="space-y-1.5 max-h-48 overflow-y-auto pr-1 text-[10px]">
+                    {gtEvents.map((ev: any) => (
+                      <div key={ev.event_index} className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5 space-y-1">
+                        <div className="flex items-center justify-between gap-2 font-mono">
+                          <span className="font-bold text-white">{ev.date_window}</span>
+                          <span className="text-cyan-300">{ev.verified_reports} verified rpts</span>
+                        </div>
+                        <div className="flex flex-wrap gap-2 font-mono text-[10px]">
+                          <span className="text-emerald-300">Hits: {ev.confirmed_hits}</span>
+                          <span className="text-amber-300">Dry FA: {ev.false_alarm_dry}</span>
+                          <span className="text-rose-300">Missed: {ev.under_predicted}</span>
+                          {ev.hit_rate_pct != null && <span className="text-sky-300">POD {ev.hit_rate_pct}%</span>}
+                          {ev.far_pct != null && <span className="text-amber-200">FAR {ev.far_pct}%</span>}
+                          {ev.csi_pct != null && <span className="text-cyan-200">CSI {ev.csi_pct}%</span>}
+                        </div>
+                        {ev.districts?.length > 0 && (
+                          <div className="text-slate-400">Districts: {ev.districts.join(", ")}</div>
+                        )}
+                      </div>
+                    ))}
+                  </div>
+                )}
+              </div>
+            </div>
+          )}
 
           {(scorecard?.honest_scientific_caveats || []).length > 0 && (
             <div className="rounded-lg bg-slate-950/80 border border-slate-800 px-3 py-2 text-[10px] text-slate-400 space-y-1">

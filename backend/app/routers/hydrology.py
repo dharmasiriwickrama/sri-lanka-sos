@@ -12,6 +12,14 @@ from fastapi.responses import JSONResponse
 
 from app.config import settings
 from app.db_duckdb import query_dicts
+from app.services.flood_calibration import (
+    apply_polder_mask_to_geojson,
+    check_polder_protection,
+    classify_gn_builtup_exposure,
+    compute_ground_truth_calibration,
+    get_prepared_hand_flood_footprint,
+    get_reach_hand_offset,
+)
 from app.services.flood_footprints import compute_realistic_flood_footprints
 from pipeline.glofas_ingest import ingest_glofas_7day_discharge, load_glofas_7day_cache
 from pipeline.hydrology_ingest import run_all_hydrology_ingestion
@@ -21,7 +29,7 @@ _GN_MASTER_CACHE: dict[str, Any] = {"mtime": None, "df": None}
 
 
 def _load_gn_master_df():
-    """Cached lightweight 14,043-GN table with 30m FABDEM elevation, slope & local HAND (<3 MB RAM)."""
+    """Cached lightweight 14,043-GN table with 30m FABDEM elevation, slope, HAND & ESA WorldCover built-up % (<4 MB RAM)."""
     import pandas as pd
     import pyarrow.parquet as pq
 
@@ -32,7 +40,24 @@ def _load_gn_master_df():
     if _GN_MASTER_CACHE["mtime"] == mt and _GN_MASTER_CACHE["df"] is not None:
         return _GN_MASTER_CACHE["df"]
     avail = set(pq.read_schema(p).names)
-    cols = [c for c in ("gn_code", "name", "ds_division", "district", "lat", "lon", "elev_m", "slope_deg", "hand_30m_m") if c in avail]
+    cols = [
+        c
+        for c in (
+            "gn_code",
+            "name",
+            "ds_division",
+            "district",
+            "lat",
+            "lon",
+            "elev_m",
+            "slope_deg",
+            "hand_30m_m",
+            "esa_builtup_pct",
+            "population",
+            "area_km2",
+        )
+        if c in avail
+    ]
     df = pd.read_parquet(p, columns=cols)
     _GN_MASTER_CACHE["mtime"] = mt
     _GN_MASTER_CACHE["df"] = df
@@ -66,10 +91,27 @@ def _compute_ahead_flooding_gns(
     stage_key: str,
     is_live_alert: bool,
     limit: int = 15,
+    include_non_residential: bool = False,
+    hand_offset_m: float = 0.0,
+    meta_out: dict[str, Any] | None = None,
 ) -> list[dict[str, Any]]:
-    """Identify lowland floodplain GN divisions ahead in a 30m HAND reach with estimated flood-wave arrival ETAs."""
+    """Identify inhabited lowland floodplain GN divisions ahead in a 30m HAND reach with arrival ETAs.
+
+    Applies all 3 spatial false-positive reductions:
+      1. Built-Up & Residential Exposure filtering/ranking (ESA WorldCover built-up % + population density).
+      2. Engineered Flood-Bund / Polder masking at Minor Flood (Colombo/Kelani, Matara/Nilwala, Galle/Gin),
+         with explicit 'Bund Overtop Risk' tagging at Major/Critical Flood.
+      3. Per-reach Empirical-Bayes ground-truth HAND offset calibration ([-0.8m, +0.8m]) from verified field reports.
+    """
     import numpy as np
     import pandas as pd
+
+    if meta_out is not None:
+        meta_out.setdefault("filtered_paddy_wetland_count", 0)
+        meta_out.setdefault("protected_by_bund_count", 0)
+        meta_out.setdefault("protected_bund_names", [])
+        meta_out.setdefault("hand_offset_m", round(float(hand_offset_m), 2))
+        meta_out.setdefault("effective_hand_cap_m", None)
 
     df = _load_gn_master_df()
     if df is None or df.empty or len(bbox_wgs84) != 4:
@@ -93,8 +135,16 @@ def _compute_ahead_flooding_gns(
     sub["eff_hand"] = hand
     sub["eff_slope"] = slope
     sub["eff_elev"] = elev
+    sub["eff_builtup"] = pd.to_numeric(sub["esa_builtup_pct"], errors="coerce").fillna(0.0) if "esa_builtup_pct" in sub.columns else 0.0
+    sub["eff_pop"] = pd.to_numeric(sub["population"], errors="coerce").fillna(0.0) if "population" in sub.columns else 0.0
+    sub["eff_area"] = pd.to_numeric(sub["area_km2"], errors="coerce").fillna(1.0) if "area_km2" in sub.columns else 1.0
 
-    hand_cap = 4.0 if stage_key == "minor_flood_2m" else 6.5 if stage_key == "major_flood_4m" else 9.5
+    base_hand_cap = 4.0 if stage_key == "minor_flood_2m" else 6.5 if stage_key == "major_flood_4m" else 9.5
+    cal_offset = max(-0.8, min(0.8, float(hand_offset_m or 0.0)))
+    hand_cap = round(max(1.5, base_hand_cap + cal_offset), 2)
+    if meta_out is not None:
+        meta_out["effective_hand_cap_m"] = hand_cap
+
     floodable = sub[(sub["eff_hand"] <= hand_cap) & (sub["eff_slope"] <= 8.5)]
     if len(floodable) < 4:
         # Steep highland gorge reaches: take lowest-HAND valley-floor GNs
@@ -102,6 +152,21 @@ def _compute_ahead_flooding_gns(
         floodable = sub[sub["eff_hand"] <= max(hand_cap, q25)]
     if floodable.empty:
         return []
+
+    # Gate candidate GNs against the actual connected, bund-masked 30m HAND flood polygon (+~350m centroid tolerance)
+    # so unrelated coastal/inland GNs inside the square bbox (e.g. Bambalapitiya, Galle Fort) are excluded.
+    prep_footprint = get_prepared_hand_flood_footprint(_BASINS_DATA_DIR, reach_key, stage_key)
+    if prep_footprint is not None:
+        from shapely.geometry import Point
+
+        in_fp_mask = [
+            bool(prep_footprint.contains(Point(float(lon_v), float(lat_v))))
+            or bool(check_polder_protection(float(lon_v), float(lat_v), stage_key)["is_protected_at_stage"])
+            for lon_v, lat_v in zip(floodable["lon"], floodable["lat"])
+        ]
+        fp_floodable = floodable[in_fp_mask]
+        if len(fp_floodable) >= 2:
+            floodable = fp_floodable
 
     g_lat = float(matched_gauge["lat"]) if (matched_gauge and matched_gauge.get("lat") is not None) else (south + north) / 2.0
     g_lon = float(matched_gauge["lon"]) if (matched_gauge and matched_gauge.get("lon") is not None) else (west + east) / 2.0
@@ -124,9 +189,26 @@ def _compute_ahead_flooding_gns(
     celerity_kmh = 6.0 if float(np.median(elev)) > 80.0 else 4.2
     now_utc = datetime.now(timezone.utc)
 
-    items: list[dict[str, Any]] = []
+    residential_items: list[dict[str, Any]] = []
+    paddy_items: list[dict[str, Any]] = []
+    protected_bund_count = 0
+    protected_bund_names: set[str] = set()
+
     for row in floodable.itertuples(index=False):
-        dkm = round(_haversine_km(g_lat, g_lon, float(row.lat), float(row.lon)), 1)
+        rlat, rlon = float(row.lat), float(row.lon)
+
+        # Upgrade 2: Engineered Flood-Bund / Protected Polder check
+        polder_info = check_polder_protection(rlon, rlat, stage_key)
+        if polder_info["is_protected_at_stage"]:
+            protected_bund_count += 1
+            if polder_info["polder_name"]:
+                protected_bund_names.add(str(polder_info["polder_name"]))
+            continue
+
+        # Upgrade 1: ESA WorldCover Built-Up & Residential Exposure scoring
+        exp = classify_gn_builtup_exposure(float(row.eff_builtup), float(row.eff_pop), float(row.eff_area))
+
+        dkm = round(_haversine_km(g_lat, g_lon, rlat, rlon), 1)
         hm = round(float(row.eff_hand), 1)
         hand_lag_h = max(0.0, hm - 1.5) * 0.35
 
@@ -160,31 +242,81 @@ def _compute_ahead_flooding_gns(
             eta_lbl = f"~{h_min:g}–{h_max:g}h"
             basis = "Est. From Gauge Overbank"
 
-        items.append(
-            {
-                "gn_code": str(row.gn_code),
-                "gn_division": str(row.name),
-                "ds_division": str(row.ds_division),
-                "district": str(row.district),
-                "lat": round(float(row.lat), 5),
-                "lon": round(float(row.lon), 5),
-                "hand_30m_m": hm,
-                "elev_m": round(float(row.eff_elev), 1),
-                "slope_deg": round(float(row.eff_slope), 1),
-                "distance_from_gauge_km": dkm,
-                "eta_hours_min": h_min,
-                "eta_hours_max": h_max,
-                "eta_label": eta_lbl,
-                "eta_clock_slst": _fmt_eta_clock_slst(now_utc, h_min, h_max, is_live_alert),
-                "arrival_basis": basis,
-                "reach_key": reach_key,
-                "reach_name": reach_name.replace(", Sri Lanka", ""),
-                "gauge": g_name,
-            }
+        item = {
+            "gn_code": str(row.gn_code),
+            "gn_division": str(row.name),
+            "ds_division": str(row.ds_division),
+            "district": str(row.district),
+            "lat": round(rlat, 5),
+            "lon": round(rlon, 5),
+            "hand_30m_m": hm,
+            "elev_m": round(float(row.eff_elev), 1),
+            "slope_deg": round(float(row.eff_slope), 1),
+            "distance_from_gauge_km": dkm,
+            "eta_hours_min": h_min,
+            "eta_hours_max": h_max,
+            "eta_label": eta_lbl,
+            "eta_clock_slst": _fmt_eta_clock_slst(now_utc, h_min, h_max, is_live_alert),
+            "arrival_basis": basis,
+            "reach_key": reach_key,
+            "reach_name": reach_name.replace(", Sri Lanka", ""),
+            "gauge": g_name,
+            # Built-Up Residential Exposure metadata
+            "builtup_pct": exp["builtup_pct"],
+            "population": exp["population"],
+            "pop_density_km2": exp["pop_density_km2"],
+            "exposure_class": exp["exposure_class"],
+            "exposure_tier_rank": exp["exposure_tier_rank"],
+            "residential_exposure_score": exp["residential_exposure_score"],
+            # Engineered Flood-Bund status
+            "bund_status": "Bund Overtop Risk" if polder_info["is_bund_overtop_risk"] else "Unprotected Floodplain",
+            "polder_name": polder_info["polder_name"],
+            "bund_crest_m": polder_info["bund_crest_m"],
+            # Ground-truth HAND calibration metadata
+            "hand_calibration_offset_m": round(cal_offset, 2),
+        }
+        if exp["is_paddy_or_low_exposure"]:
+            paddy_items.append(item)
+        else:
+            residential_items.append(item)
+
+    def _rank_key(x: dict[str, Any]) -> tuple[Any, ...]:
+        # Group into 2-hour ETA urgency bands so imminent GNs always come first, then rank Urban/Built-Up ahead of paddy/wetland
+        eta_band = int(float(x["eta_hours_min"]) // 2.0)
+        return (
+            eta_band,
+            int(x["exposure_tier_rank"]),
+            -float(x["residential_exposure_score"]),
+            float(x["eta_hours_min"]),
+            float(x["hand_30m_m"]),
+            float(x["distance_from_gauge_km"]),
         )
 
-    items.sort(key=lambda x: (x["eta_hours_min"], x["hand_30m_m"], x["distance_from_gauge_km"]))
-    return items[:limit]
+    residential_items.sort(key=_rank_key)
+    paddy_items.sort(key=_rank_key)
+
+    filtered_paddy_count = 0
+    if include_non_residential:
+        combined = residential_items + paddy_items
+        combined.sort(key=_rank_key)
+        selected = combined[:limit]
+    else:
+        if len(residential_items) >= 4:
+            selected = residential_items[:limit]
+            filtered_paddy_count = len(paddy_items)
+        else:
+            # Rural safety net: keep all residential GNs first and backfill up to 4 valley-floor GNs so rural river communities are never missed
+            need = max(0, 4 - len(residential_items))
+            selected = (residential_items + paddy_items[:need])[:limit]
+            filtered_paddy_count = max(0, len(paddy_items) - need)
+
+    if meta_out is not None:
+        meta_out["filtered_paddy_wetland_count"] = int(meta_out.get("filtered_paddy_wetland_count", 0)) + filtered_paddy_count
+        meta_out["protected_by_bund_count"] = int(meta_out.get("protected_by_bund_count", 0)) + protected_bund_count
+        existing_names = set(meta_out.get("protected_bund_names") or [])
+        meta_out["protected_bund_names"] = sorted(existing_names | protected_bund_names)
+
+    return selected
 
 router = APIRouter(prefix="/hydrology", tags=["Live Rivers, Floods & Reservoirs"])
 
@@ -597,6 +729,9 @@ def live_30m_basin_models() -> dict[str, Any]:
     except Exception:
         pass
 
+    cal_bundle = compute_ground_truth_calibration(180)
+    cal_by_reach = cal_bundle.get("by_reach") or {}
+
     basins_out: list[dict[str, Any]] = []
     for item in index_data.get("basins", []):
         bkey = item["basin_key"]
@@ -658,6 +793,16 @@ def live_30m_basin_models() -> dict[str, Any]:
             or (projected_24h_scenario or {}).get("scenario")
             or "minor_flood_2m"
         )
+        reach_cal = cal_by_reach.get(bkey) or {
+            "reach_key": bkey,
+            "calibration_status": "collecting_data",
+            "verified_reports": 0,
+            "calibration_signals": 0,
+            "hand_offset_m": 0.0,
+            "effective_minor_hand_cap_m": 4.0,
+            "effective_major_hand_cap_m": 6.5,
+        }
+        ahead_meta: dict[str, Any] = {}
         ahead_gns = (
             _compute_ahead_flooding_gns(
                 bundle["bbox_wgs84"],
@@ -667,6 +812,9 @@ def live_30m_basin_models() -> dict[str, Any]:
                 alert_stage_key,
                 is_live_alert=True,
                 limit=12,
+                include_non_residential=False,
+                hand_offset_m=float(reach_cal.get("hand_offset_m") or 0.0),
+                meta_out=ahead_meta,
             )
             if is_alert_active
             else []
@@ -701,6 +849,8 @@ def live_30m_basin_models() -> dict[str, Any]:
                 "live_status": live_stage_str,
                 "is_flood_alert_active": is_alert_active,
                 "ahead_flooding_gns": ahead_gns,
+                "ahead_filter_summary": ahead_meta,
+                "ground_truth_calibration": reach_cal,
                 "active_hand_scenario": active_scenario,
                 "projected_24h_hand_scenario": projected_24h_scenario,
                 "all_scenarios": scenarios,
@@ -760,13 +910,18 @@ def basin_model_stage_geojson(
     basin_key: str,
     stage: str = Query(default="major_flood_4m", pattern="^(minor_flood_2m|major_flood_4m|critical_flood_6m)$"),
 ) -> JSONResponse:
-    """Return simplified WGS84 30m HAND flood inundation polygon for a basin and river stage (CDN-cached 24h)."""
+    """Return simplified WGS84 30m HAND flood inundation polygon for a basin and river stage (CDN-cached 24h).
+
+    Applies engineered flood-bund protected-polder masking for Colombo/Kelani, Matara/Nilwala, and Galle/Gin
+    at Minor Flood while preserving full overtopping inundation polygons at Major/Critical Flood.
+    """
     safe_key = "".join(c for c in basin_key if c.isalnum() or c in ("_", "-"))
     gj_path = _BASINS_DATA_DIR / safe_key / f"fluvial_extent_{stage}.geojson"
     if not gj_path.exists():
         raise HTTPException(status_code=404, detail=f"GeoJSON not found for basin '{safe_key}' stage '{stage}'")
     with open(gj_path, "r", encoding="utf-8") as fh:
         payload = json.load(fh)
+    payload = apply_polder_mask_to_geojson(safe_key, stage, payload, source_mtime=gj_path.stat().st_mtime)
     return JSONResponse(
         content=payload,
         headers={"Cache-Control": "public, max-age=3600, s-maxage=86400"},
@@ -778,8 +933,9 @@ def basin_model_affected_gns(
     basin_key: str,
     stage: str = Query(default="minor_flood_2m", pattern="^(minor_flood_2m|major_flood_4m|critical_flood_6m)$"),
     limit: int = Query(default=40, ge=5, le=120),
+    include_non_residential: bool = Query(default=False),
 ) -> dict[str, Any]:
-    """Return flood-prone GN divisions ahead in a 30m HAND basin reach with estimated arrival time (ETA)."""
+    """Return inhabited flood-prone GN divisions ahead in a 30m HAND basin reach with estimated arrival time (ETA)."""
     safe_key = "".join(c for c in basin_key if c.isalnum() or c in ("_", "-"))
     summary_path = _BASINS_DATA_DIR / safe_key / "basin_summary.json"
     if not summary_path.exists():
@@ -793,9 +949,20 @@ def basin_model_affected_gns(
     matched = _match_live_gauge(str(bundle.get("river_gauge", {}).get("name", "")), live_gauges)
     live_st = str(matched.get("current_stage") or "Normal") if matched else "Normal"
     is_alert = _is_real_flood_alert(matched)
+    reach_cal = get_reach_hand_offset(safe_key)
 
+    meta: dict[str, Any] = {}
     gns = _compute_ahead_flooding_gns(
-        bundle["bbox_wgs84"], matched, safe_key, bundle["name"], stage, is_live_alert=is_alert, limit=limit
+        bundle["bbox_wgs84"],
+        matched,
+        safe_key,
+        bundle["name"],
+        stage,
+        is_live_alert=is_alert,
+        limit=limit,
+        include_non_residential=include_non_residential,
+        hand_offset_m=float(reach_cal.get("hand_offset_m") or 0.0),
+        meta_out=meta,
     )
     return {
         "basin_key": safe_key,
@@ -804,6 +971,15 @@ def basin_model_affected_gns(
         "is_live_alert": is_alert,
         "live_status": live_st,
         "routing_eta_summary": matched.get("routing_eta_summary", "") if matched else "",
+        "residential_only_filter": not include_non_residential,
+        "filter_summary": {
+            "filtered_paddy_wetland_count": int(meta.get("filtered_paddy_wetland_count", 0)),
+            "protected_by_bund_count": int(meta.get("protected_by_bund_count", 0)),
+            "protected_bund_names": meta.get("protected_bund_names", []),
+            "hand_offset_m": float(reach_cal.get("hand_offset_m") or 0.0),
+            "effective_hand_cap_m": meta.get("effective_hand_cap_m"),
+            "calibration_status": reach_cal.get("calibration_status", "collecting_data"),
+        },
         "count": len(gns),
         "items": gns,
     }
@@ -814,8 +990,9 @@ def river_corridor_affected_gns(
     corridor_key: str,
     stage: str = Query(default="major_flood_4m", pattern="^(minor_flood_2m|major_flood_4m|critical_flood_6m|live_per_reach)$"),
     limit: int = Query(default=60, ge=5, le=150),
+    include_non_residential: bool = Query(default=False),
 ) -> dict[str, Any]:
-    """Return all flood-prone GN divisions ahead along an entire Full River Corridor with arrival time ETAs."""
+    """Return inhabited flood-prone GN divisions ahead along an entire Full River Corridor with arrival time ETAs."""
     spec = next((c for c in _RIVER_CORRIDORS if c["corridor_key"] == corridor_key), None)
     if not spec:
         raise HTTPException(status_code=404, detail=f"River corridor '{corridor_key}' not found")
@@ -824,9 +1001,17 @@ def river_corridor_affected_gns(
     except Exception:
         live_gauges = []
 
+    cal_by_reach = compute_ground_truth_calibration(180).get("by_reach") or {}
     all_gns: list[dict[str, Any]] = []
     seen_codes: set[str] = set()
     any_alert = False
+    agg_meta: dict[str, Any] = {
+        "filtered_paddy_wetland_count": 0,
+        "protected_by_bund_count": 0,
+        "protected_bund_names": [],
+    }
+    calibrated_offsets: dict[str, float] = {}
+
     for rkey in spec["reach_keys"]:
         sp = _BASINS_DATA_DIR / rkey / "basin_summary.json"
         if not sp.exists():
@@ -850,21 +1035,52 @@ def river_corridor_affected_gns(
                 eff_stage = "minor_flood_2m"
         else:
             eff_stage = stage
+
+        rcal = cal_by_reach.get(rkey) or {}
+        roff = float(rcal.get("hand_offset_m") or 0.0)
+        if rcal.get("calibration_status") == "calibrated":
+            calibrated_offsets[rkey] = roff
+
         reach_gns = _compute_ahead_flooding_gns(
-            bundle["bbox_wgs84"], matched, rkey, bundle["name"], eff_stage, is_live_alert=is_alert, limit=20
+            bundle["bbox_wgs84"],
+            matched,
+            rkey,
+            bundle["name"],
+            eff_stage,
+            is_live_alert=is_alert,
+            limit=20,
+            include_non_residential=include_non_residential,
+            hand_offset_m=roff,
+            meta_out=agg_meta,
         )
         for gn_it in reach_gns:
             if gn_it["gn_code"] not in seen_codes:
                 seen_codes.add(gn_it["gn_code"])
                 all_gns.append(gn_it)
 
-    all_gns.sort(key=lambda x: (x["eta_hours_min"], x["hand_30m_m"], x["distance_from_gauge_km"]))
+    all_gns.sort(
+        key=lambda x: (
+            int(float(x["eta_hours_min"]) // 2.0),
+            int(x.get("exposure_tier_rank", 1)),
+            -float(x.get("residential_exposure_score", 0.0)),
+            float(x["eta_hours_min"]),
+            float(x["hand_30m_m"]),
+            float(x["distance_from_gauge_km"]),
+        )
+    )
     return {
         "corridor_key": corridor_key,
         "river_name": spec["river_name"],
         "name": spec["name"],
         "stage": stage,
         "has_active_alert": any_alert,
+        "residential_only_filter": not include_non_residential,
+        "filter_summary": {
+            "filtered_paddy_wetland_count": int(agg_meta.get("filtered_paddy_wetland_count", 0)),
+            "protected_by_bund_count": int(agg_meta.get("protected_by_bund_count", 0)),
+            "protected_bund_names": agg_meta.get("protected_bund_names", []),
+            "calibrated_reaches_applied": calibrated_offsets,
+        },
         "count": len(all_gns[:limit]),
         "items": all_gns[:limit],
     }

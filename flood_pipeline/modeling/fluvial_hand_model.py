@@ -21,7 +21,7 @@ import numpy as np
 import rasterio
 from rasterio.features import rasterize, shapes
 from scipy.ndimage import binary_dilation, distance_transform_edt, label
-from shapely.geometry import shape
+from shapely.geometry import Polygon, shape
 from shapely.ops import unary_union
 
 from preprocessing.terrain_hydro import write_geotiff
@@ -29,6 +29,44 @@ from preprocessing.terrain_hydro import write_geotiff
 logger = logging.getLogger("flood_pipeline.modeling.fluvial_hand")
 
 _LAND_MASK_GEOJSON = Path(__file__).resolve().parents[2] / "data" / "static" / "sri_lanka_land_mask.geojson"
+
+# Engineered Sri Lanka flood-bund protected polders masked at Minor Flood (released at Major/Critical overtopping)
+_PROTECTED_MINOR_POLDERS_WGS84: list[tuple[str, list[tuple[float, float]]]] = [
+    (
+        "Colombo North / Kelani South Flood Bund Polder",
+        [(79.8450, 6.9150), (79.8450, 6.9540), (79.8660, 6.9585), (79.8745, 6.9555), (79.8835, 6.9520), (79.8940, 6.9475), (79.9080, 6.9445), (79.9145, 6.9395), (79.9060, 6.9210), (79.8860, 6.9150), (79.8450, 6.9150)],
+    ),
+    (
+        "Kelani North Flood Protection Bund Polder (Peliyagoda-Wattala)",
+        [(79.8720, 6.9645), (79.8840, 6.9625), (79.8960, 6.9595), (79.9120, 6.9555), (79.9260, 6.9535), (79.9260, 6.9880), (79.8960, 6.9920), (79.8720, 6.9920), (79.8720, 6.9645)],
+    ),
+    (
+        "Matara Nilwala Ganga Flood Bund & Pumping Polder",
+        [(80.5200, 5.9410), (80.5620, 5.9410), (80.5620, 5.9640), (80.5480, 5.9665), (80.5240, 5.9630), (80.5200, 5.9410)],
+    ),
+    (
+        "Galle Gin Ganga Flood Protection Scheme Polder",
+        [(80.1840, 6.0360), (80.2280, 6.0360), (80.2280, 6.0820), (80.1940, 6.0840), (80.1840, 6.0540), (80.1840, 6.0360)],
+    ),
+]
+
+
+def _build_protected_polder_mask(rows: int, cols: int, transform, crs) -> np.ndarray:
+    """Rasterize Sri Lanka's engineered flood-bund protected urban polders (suppressed at Minor Flood only)."""
+    try:
+        gdf = gpd.GeoDataFrame(
+            {"name": [n for n, _ in _PROTECTED_MINOR_POLDERS_WGS84]},
+            geometry=[Polygon(coords) for _, coords in _PROTECTED_MINOR_POLDERS_WGS84],
+            crs="EPSG:4326",
+        ).to_crs(crs)
+        geoms = [(g, 1) for g in gdf.geometry if g is not None and not g.is_empty]
+        if not geoms:
+            return np.zeros((rows, cols), dtype=bool)
+        rast = rasterize(geoms, out_shape=(rows, cols), transform=transform, fill=0, all_touched=False, dtype=np.uint8)
+        return rast == 1
+    except Exception as exc:
+        logger.warning("Protected polder rasterization skipped (%s).", exc)
+        return np.zeros((rows, cols), dtype=bool)
 
 # Public safety depth bands (meters)
 _DEPTH_BANDS = [
@@ -281,6 +319,15 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
         obs_flood = obs_flood & (~ocean_water_mask)
         logger.info("Ocean & permanent-water mask excludes %d non-land pixels (%.2f km2).", int(np.sum(ocean_water_mask)), float(np.sum(ocean_water_mask)) * cell_area_km2)
 
+    # Engineered flood-bund protected urban polders (suppressed at Minor Flood; released at Major/Critical overtopping)
+    minor_polder_mask = _build_protected_polder_mask(hand.shape[0], hand.shape[1], transform, crs)
+    if np.any(minor_polder_mask):
+        logger.info(
+            "Engineered flood-bund polder mask covers %d cells (%.2f km2) — protected at Minor Flood, released at Major/Critical.",
+            int(np.sum(minor_polder_mask)),
+            float(np.sum(minor_polder_mask)) * cell_area_km2,
+        )
+
     # 5-pixel (~150m) buffered historical flood envelope for High vs Secondary confidence tagging
     obs_flood_buf = binary_dilation(obs_flood, iterations=5) if np.any(obs_flood) else np.zeros_like(obs_flood)
 
@@ -325,10 +372,11 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
         "dem_source": cfg["datasets"]["dem_source"],
         "levee_cells_burned": int(np.sum(levee_mask)),
         "levee_crest_burn_m": levee_burn_m,
+        "protected_minor_polder_km2": round(float(np.sum(minor_polder_mask)) * cell_area_km2, 3),
         "ocean_water_masked_km2": round(float(np.sum(ocean_water_mask)) * cell_area_km2, 3),
         "calibrated_attenuation_m_per_km": calibrated_att,
         "hand_vs_sar_jrc_csi": calibrated_csi,
-        "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask",
+        "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders",
     }
     with open(out_dir / "fluvial_calibration.json", "w", encoding="utf-8") as fh:
         json.dump(calibration_info, fh, indent=2)
@@ -351,6 +399,9 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
             coastal_taper_elev_m=coastal_taper_elev_m,
             ocean_water_mask=ocean_water_mask,
         )
+        # Suppress engineered bund-protected urban polders during Minor Flood only (released at Major/Critical overtopping)
+        if scenario_name == "minor_flood_2m" and np.any(minor_polder_mask):
+            depth = np.where(minor_polder_mask, 0.0, depth).astype(np.float32)
         depth_path = write_geotiff(
             proc_dir / f"fluvial_depth_{scenario_name}.tif",
             depth,
