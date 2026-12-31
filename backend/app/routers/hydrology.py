@@ -17,6 +17,7 @@ from app.services.flood_calibration import (
     check_polder_protection,
     classify_gn_builtup_exposure,
     compute_ground_truth_calibration,
+    get_calibrated_stage_hand_cap,
     get_prepared_hand_flood_footprint,
     get_reach_hand_offset,
     load_expressways_geojson,
@@ -146,11 +147,11 @@ def _compute_ahead_flooding_gns(
     sub["eff_pop"] = pd.to_numeric(sub["population"], errors="coerce").fillna(0.0) if "population" in sub.columns else 0.0
     sub["eff_area"] = pd.to_numeric(sub["area_km2"], errors="coerce").fillna(1.0) if "area_km2" in sub.columns else 1.0
 
-    base_hand_cap = 4.0 if stage_key == "minor_flood_2m" else 6.5 if stage_key == "major_flood_4m" else 9.5
     cal_offset = max(-0.8, min(0.8, float(hand_offset_m or 0.0)))
-    hand_cap = round(max(1.5, base_hand_cap + cal_offset), 2)
+    hand_cap, rating_src = get_calibrated_stage_hand_cap(reach_key, stage_key, matched_gauge, cal_offset)
     if meta_out is not None:
         meta_out["effective_hand_cap_m"] = hand_cap
+        meta_out["rating_curve_source"] = rating_src
 
     floodable = sub[(sub["eff_hand"] <= hand_cap) & (sub["eff_slope"] <= 8.5)]
     if len(floodable) < 4:
@@ -682,8 +683,10 @@ def _build_river_corridors(
 
 
 def _is_real_flood_alert(matched: dict[str, Any] | None) -> bool:
-    """True ONLY when overbank flooding is active or genuinely imminent (prevents baseflow/receding false alarms)."""
+    """True ONLY when overbank flooding is active or genuinely imminent (prevents baseflow/receding/sensor-spike false alarms)."""
     if not matched:
+        return False
+    if str(matched.get("sensor_qc_flag") or "") == "suspected_sensor_spike":
         return False
     live_st = str(matched.get("current_stage") or "Normal")
     proj_st = str(matched.get("projected_stage_24h") or "Normal")
@@ -1023,6 +1026,7 @@ def basin_model_affected_gns(
             "protected_bund_names": meta.get("protected_bund_names", []),
             "hand_offset_m": float(reach_cal.get("hand_offset_m") or 0.0),
             "effective_hand_cap_m": meta.get("effective_hand_cap_m"),
+            "rating_curve_source": meta.get("rating_curve_source"),
             "calibration_status": reach_cal.get("calibration_status", "collecting_data"),
         },
         "count": len(gns),

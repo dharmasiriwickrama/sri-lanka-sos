@@ -419,7 +419,53 @@ export default function FloodValidationAndReportsCard() {
 
           {/* Spatial False-Positive Reduction & Event-by-Event Ground-Truth Calibration */}
           {gtCal && (
-            <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
+            <div className="space-y-3">
+              {/* Tier 1-3 Active False-Alarm Guards Strip */}
+              {gtCal.false_alarm_guards_live && (
+                <div className="rounded-xl border border-sky-500/25 bg-slate-950/80 p-3 space-y-2">
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="text-xs font-semibold text-white">Active Multi-Tier Flood False-Alarm Reduction Guards (Tier 1–3)</span>
+                    <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-sky-500/15 text-sky-200 border border-sky-500/30">
+                      Live Telemetry QC + Physical Masks + Per-Gauge Rating Curves
+                    </span>
+                  </div>
+                  <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 text-[10px] font-mono">
+                    <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                      <div className="text-slate-400">River Spikes Blocked</div>
+                      <div className="text-emerald-300 font-bold text-xs mt-0.5">
+                        {gtCal.false_alarm_guards_live.river_sensor_spikes_quarantined ?? 0} quarantined
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                      <div className="text-slate-400">Rain Buddy-Check QC</div>
+                      <div className="text-cyan-300 font-bold text-xs mt-0.5">
+                        {gtCal.false_alarm_guards_live.rain_buddy_outliers_dampened ?? 0} outliers dampened
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                      <div className="text-slate-400">2-of-5 Corroboration</div>
+                      <div className="text-sky-300 font-bold text-xs mt-0.5">
+                        {gtCal.false_alarm_guards_live.corroborated_river_alerts ?? 0} confirmed •{" "}
+                        {gtCal.false_alarm_guards_live.single_source_river_watches ?? 0} verifying
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                      <div className="text-slate-400">DMC Rating Curves</div>
+                      <div className="text-amber-200 font-bold text-xs mt-0.5">
+                        {gtCal.false_alarm_guards_live.per_gauge_rating_curves_count ?? 13} key basins
+                      </div>
+                    </div>
+                    <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                      <div className="text-slate-400">Spatial Masks Active</div>
+                      <div className="text-white font-bold text-xs mt-0.5">
+                        {gtCal.false_alarm_guards_live.engineered_polders_masked ?? 4} Bunds • E01–E04 Decks
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
+
+              <div className="grid grid-cols-1 lg:grid-cols-2 gap-3">
               {/* Engineered Flood-Bund Protected Polders */}
               <div className="rounded-xl border border-emerald-500/25 bg-slate-950/75 p-3 space-y-2">
                 <div className="flex items-center justify-between gap-2">
@@ -479,6 +525,7 @@ export default function FloodValidationAndReportsCard() {
                     ))}
                   </div>
                 )}
+              </div>
               </div>
             </div>
           )}

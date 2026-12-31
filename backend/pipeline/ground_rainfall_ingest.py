@@ -654,6 +654,82 @@ def _apply_rolling_snapshot_deltas(rows: list[dict[str, Any]], now_utc: datetime
     return rows
 
 
+def _apply_spatial_buddy_check(rows: list[dict[str, Any]]) -> tuple[list[dict[str, Any]], int]:
+    """Spatial Buddy-Check QC across the ~400-gauge Sri Lanka rainfall mesh.
+
+    Detects single-station tipping-bucket clogs/dumps or telemetry spikes where one gauge reports
+    >=30 mm/1h (or >=85 mm/24h) while >=2 active neighboring gauges within ~18 km all read dry
+    (<=1.0 mm/1h and <=3.0 mm/24h). Dampens isolated unconfirmed spikes so they cannot trigger false alarms.
+    """
+    for r in rows:
+        r["qc_flag"] = "verified"
+        r["raw_rain_1h_mm"] = r.get("rain_1h_mm")
+        r["raw_rain_24h_mm"] = r.get("rain_24h_mm")
+
+    active_idxs = [
+        i
+        for i, r in enumerate(rows)
+        if r.get("is_active") and r.get("lat") is not None and r.get("lon") is not None
+    ]
+    if len(active_idxs) < 4:
+        return rows, 0
+
+    try:
+        from scipy.spatial import cKDTree
+
+        pts = np.asarray([[float(rows[i]["lat"]), float(rows[i]["lon"])] for i in active_idxs], dtype=float)
+        tree = cKDTree(pts)
+        k_q = min(5, len(active_idxs))
+        outliers_count = 0
+
+        for pos, idx in enumerate(active_idxs):
+            r = rows[idx]
+            r1 = float(r["rain_1h_mm"]) if r.get("rain_1h_mm") is not None else 0.0
+            r24 = float(r["rain_24h_mm"]) if r.get("rain_24h_mm") is not None else 0.0
+            if r1 < 30.0 and r24 < 85.0:
+                continue
+
+            dists, n_pos = tree.query(pts[pos], k=k_q)
+            if k_q == 1:
+                continue
+            dry_neighbors = 0
+            checked_neighbors = 0
+            for d_deg, np_i in zip(dists[1:], n_pos[1:]):
+                if float(d_deg) > 0.165:  # ~18 km buddy radius
+                    continue
+                nb = rows[active_idxs[int(np_i)]]
+                if float(d_deg) < 0.004:
+                    continue
+                checked_neighbors += 1
+                nb_r1 = float(nb["rain_1h_mm"]) if nb.get("rain_1h_mm") is not None else 0.0
+                nb_r24 = float(nb["rain_24h_mm"]) if nb.get("rain_24h_mm") is not None else 0.0
+                if nb_r1 <= 1.0 and nb_r24 <= 3.0:
+                    dry_neighbors += 1
+
+            if checked_neighbors >= 2 and dry_neighbors == checked_neighbors:
+                r["qc_flag"] = "isolated_outlier"
+                if r.get("rain_1h_mm") is not None and r1 > 15.0:
+                    r["rain_1h_mm"] = 15.0
+                if r.get("rain_3h_mm") is not None and float(r["rain_3h_mm"]) > 20.0:
+                    r["rain_3h_mm"] = 20.0
+                if r.get("rain_24h_mm") is not None and r24 > 30.0:
+                    r["rain_24h_mm"] = 30.0
+                outliers_count += 1
+                logger.warning(
+                    "Rain spatial buddy-check dampened isolated outlier %s (%s): raw 1h=%.1fmm, 24h=%.1fmm (%d/%d neighbors dry within 18km)",
+                    r.get("station_name"),
+                    r.get("district"),
+                    r1,
+                    r24,
+                    dry_neighbors,
+                    checked_neighbors,
+                )
+        return rows, outliers_count
+    except Exception as exc:
+        logger.warning("Rain spatial buddy-check skipped: %s", exc)
+        return rows, 0
+
+
 def fetch_meteo_live_lightning_and_warnings(now_utc: datetime) -> dict[str, Any]:
     """Fetch real-time Sri Lanka Met Dept lightning strike detections + official public warnings."""
     lightning_out: dict[str, Any] = {
@@ -774,6 +850,7 @@ def ingest_unified_ground_rainfall() -> dict[str, Any]:
 
         all_rows = nbro_rows + arg_rows + syn_rows + hydro_rows
         all_rows = _apply_rolling_snapshot_deltas(all_rows, now)
+        all_rows, qc_outliers_dampened = _apply_spatial_buddy_check(all_rows)
 
         for r in all_rows:
             r["updated_at"] = now.isoformat()
@@ -837,6 +914,7 @@ def ingest_unified_ground_rainfall() -> dict[str, Any]:
             "active_gauges": int(len(active_df)),
             "raining_now_gauges": int(active_df["is_raining_now"].sum()) if not active_df.empty else 0,
             "districts_covered": int(active_df["district"].nunique()) if not active_df.empty else 0,
+            "qc_outliers_dampened": int(qc_outliers_dampened),
             "sources": [nbro_meta, arg_meta, syn_meta, hydro_meta],
             "meteo_lightning_60m": lt_warn["lightning"]["count_60m"],
             "meteo_lightning_land_60m": lt_warn["lightning"]["land_strikes_60m"],

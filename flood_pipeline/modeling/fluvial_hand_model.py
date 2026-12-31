@@ -20,7 +20,7 @@ import geopandas as gpd
 import numpy as np
 import rasterio
 from rasterio.features import rasterize, shapes
-from scipy.ndimage import binary_dilation, distance_transform_edt, label
+from scipy.ndimage import binary_dilation, binary_opening, distance_transform_edt, label
 from shapely.geometry import Polygon, shape
 from shapely.ops import unary_union
 
@@ -143,7 +143,8 @@ def _build_ocean_and_permanent_water_mask(
             if border_labels.size > 0:
                 exclude |= np.isin(lbl, border_labels)
 
-    # 3. Large permanent open-water bodies from ESA WorldCover (class 80: ocean, lagoons, permanent reservoirs >= 25 px / ~2.25 ha)
+    # 3. Large permanent open-water bodies (class 80: ocean, lagoons, reservoirs >= 25 px / ~2.25 ha)
+    #    + coastal tidal mangroves (class 95) & sea-level tidal herbaceous marshes (class 90 & dem <= 1.5m)
     wc_path = proc_dir / "worldcover_lulc.tif"
     if wc_path.exists():
         try:
@@ -158,8 +159,12 @@ def _build_ocean_and_permanent_water_mask(
                         large_ids = np.where(counts[1:] >= 25)[0] + 1
                         if large_ids.size > 0:
                             exclude |= np.isin(w_lbl, large_ids)
+                # Exclude coastal mangrove swamps & tidal salt marshes that stay wet monthly (major FAR source in Negombo/Chilaw/Kalutara)
+                tidal_marsh = (wc == 95) | ((wc == 90) & (dem <= 1.5))
+                if np.any(tidal_marsh):
+                    exclude |= tidal_marsh
         except Exception as exc:
-            logger.warning("WorldCover permanent-water masking skipped (%s).", exc)
+            logger.warning("WorldCover permanent-water/marsh masking skipped (%s).", exc)
 
     return exclude
 
@@ -199,16 +204,25 @@ def _compute_stage_depth(
         0.0,
     ).astype(np.float32)
 
-    # 4. Hydrological connectivity filter (only water connected to the trunk river channel)
-    wet_binary = (raw_depth >= min_depth_m) | river_seed
-    labeled, num_features = label(wet_binary, structure=np.ones((3, 3), dtype=int))
+    # 4. Hydrological connectivity filter with 1-pixel morphological leak-breaker:
+    #    Blocks stray 1-pixel (30m) canal/road-cut leaks into distant dry back-basins while preserving
+    #    the continuous trunk river channel & immediate riverbanks.
+    raw_wet = raw_depth >= min_depth_m
+    cross_struct = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], dtype=bool)
+    river_corridor = binary_dilation(river_seed, iterations=1)
+    # Break isolated 1-pixel narrow bridges away from the trunk river corridor
+    opened_wet = binary_opening(raw_wet, structure=cross_struct)
+    wet_binary = opened_wet | (raw_wet & river_corridor) | river_seed
+    labeled, num_features = label(wet_binary, structure=cross_struct)
     if num_features > 0 and np.any(river_seed):
         connected_labels = np.unique(labeled[river_seed])
         connected_labels = connected_labels[connected_labels > 0]
-        connected_mask = np.isin(labeled, connected_labels) & (raw_depth >= min_depth_m)
+        # Re-attach 1-pixel shore rim touching connected main flood body so edges stay smooth
+        core_conn = np.isin(labeled, connected_labels)
+        connected_mask = (core_conn | (binary_dilation(core_conn, structure=cross_struct) & raw_wet)) & raw_wet
         depth_out = np.where(connected_mask, raw_depth, 0.0).astype(np.float32)
     else:
-        depth_out = np.where(raw_depth >= min_depth_m, raw_depth, 0.0).astype(np.float32)
+        depth_out = np.where(raw_wet, raw_depth, 0.0).astype(np.float32)
 
     # 5. Strip ocean, sea, and large permanent water bodies so ONLY flooded terrestrial land is reported
     if ocean_water_mask is not None and np.any(ocean_water_mask):
@@ -240,6 +254,7 @@ def _auto_calibrate_attenuation(
 
     best_att = default_att
     best_csi = -1.0
+    best_std_csi = 0.0
     for att in search_grid:
         depth = _compute_stage_depth(
             hand_eff,
@@ -260,12 +275,15 @@ def _auto_calibrate_attenuation(
         tp = int(np.sum(pred & obs_flood_mask))
         fp = int(np.sum(pred & ~obs_flood_mask))
         fn = int(np.sum(~pred & obs_flood_mask))
-        csi = tp / max(1, tp + fp + fn)
-        if csi > best_csi:
-            best_csi = csi
+        # FAR-penalized CSI (1.25x FP weight) discourages lateral over-spread into dry valleys
+        csi_pen = tp / max(1.0, tp + 1.25 * fp + fn)
+        csi_std = tp / max(1, tp + fp + fn)
+        if csi_pen > best_csi:
+            best_csi = csi_pen
             best_att = float(att)
+            best_std_csi = float(csi_std)
 
-    return best_att, round(float(best_csi), 4)
+    return best_att, round(float(best_std_csi), 4)
 
 
 def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
@@ -369,7 +387,7 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
 
     bankfull_freeboard_m = float(hydro_cfg.get("bankfull_freeboard_m", 0.0))
     default_att = float(hydro_cfg.get("lateral_attenuation_m_per_km", 0.65))
-    search_grid = [float(x) for x in hydro_cfg.get("attenuation_search_grid", [0.35, 0.55, 0.75, 1.0, 1.35])]
+    search_grid = [float(x) for x in hydro_cfg.get("attenuation_search_grid", [0.35, 0.55, 0.75, 1.0, 1.35, 1.70, 2.10])]
     min_depth_m = float(hydro_cfg.get("min_inundation_depth_m", 0.25))
     max_slope_deg = float(hydro_cfg.get("max_floodplain_slope_deg", 6.0))
     coastal_taper_elev_m = float(hydro_cfg.get("coastal_taper_elev_m", 2.2))

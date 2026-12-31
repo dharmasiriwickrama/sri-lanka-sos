@@ -69,6 +69,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
   const [modalAheadLoading, setModalAheadLoading] = useState<boolean>(false);
   const [modalAheadFilter, setModalAheadFilter] = useState<any | null>(null);
   const [includeNonResidential, setIncludeNonResidential] = useState<boolean>(false);
+  const [highConfidenceOnly, setHighConfidenceOnly] = useState<boolean>(false);
   const [userCoords, setUserCoords] = useState<UserGpsCoords | null>(null);
   const [userRisk, setUserRisk] = useState<UserLocationRiskProfile | null>(null);
   const [showUserBadge, setShowUserBadge] = useState<boolean>(true);
@@ -355,15 +356,20 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                 fallbackStyle.fill,
               ],
               "fill-opacity": [
-                "match",
-                ["get", "depth_band"],
-                "ankle_knee",
-                0.42,
-                "waist_chest",
-                0.56,
-                "severe",
-                0.68,
-                0.48,
+                "case",
+                ["==", ["get", "confidence_tier"], "Secondary (Terrain Envelope)"],
+                0.24,
+                [
+                  "match",
+                  ["get", "depth_band"],
+                  "ankle_knee",
+                  0.46,
+                  "waist_chest",
+                  0.60,
+                  "severe",
+                  0.72,
+                  0.52,
+                ],
               ],
             },
           });
@@ -381,9 +387,25 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                 "#1d4ed8",
                 fallbackStyle.stroke,
               ],
-              "line-width": 1.2,
+              "line-width": [
+                "case",
+                ["==", ["get", "confidence_tier"], "Secondary (Terrain Envelope)"],
+                0.7,
+                1.3,
+              ],
+              "line-opacity": [
+                "case",
+                ["==", ["get", "confidence_tier"], "Secondary (Terrain Envelope)"],
+                0.45,
+                0.92,
+              ],
             },
           });
+          if (highConfidenceOnly) {
+            const hcFilter: any = ["==", ["get", "confidence_tier"], "High (SAR/JRC Confirmed)"];
+            map.setFilter("hand-flood-fill", hcFilter);
+            map.setFilter("hand-flood-line", hcFilter);
+          }
 
           // Elevated Sri Lanka Expressway Mainlines (E01-E04/E06 highway=motorway only; interchange ramps stay unmasked)
           map.addSource("elevated-expressways", { type: "geojson", data: expresswaysGj });
@@ -556,6 +578,15 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
       }
     };
   }, [isModalOpen, selectedBasin, selectedCorridor, mapStage, includeNonResidential]);
+
+  // Instant MapLibre filter toggle for High-Confidence SAR/JRC zones without reloading the map
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    const flt: any = highConfidenceOnly ? ["==", ["get", "confidence_tier"], "High (SAR/JRC Confirmed)"] : null;
+    if (map.getLayer("hand-flood-fill")) map.setFilter("hand-flood-fill", flt);
+    if (map.getLayer("hand-flood-line")) map.setFilter("hand-flood-line", flt);
+  }, [highConfidenceOnly]);
 
   if (!basins.length) {
     return null;
@@ -1236,9 +1267,23 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                     <span>E01–E04 Elevated Deck</span>
                   </span>
                 </div>
-                <span className="font-mono text-[10px] text-rose-300">
-                  DMC Hotline: <b>117</b> • Click any GN dot or shaded zone for arrival ETA &amp; depth
-                </span>
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setHighConfidenceOnly((v) => !v)}
+                    className={`text-[10px] font-semibold px-2 py-0.5 rounded border transition ${
+                      highConfidenceOnly
+                        ? "bg-emerald-500/20 text-emerald-200 border-emerald-400/50"
+                        : "bg-slate-800 text-slate-300 border-slate-700 hover:text-white"
+                    }`}
+                    title="Hide lower-confidence terrain-only envelopes and display only historically SAR/JRC-confirmed flood zones"
+                  >
+                    {highConfidenceOnly ? "SAR/JRC High-Confidence Only" : "All Zones (SAR Highlighted)"}
+                  </button>
+                  <span className="font-mono text-[10px] text-rose-300">
+                    DMC Hotline: <b>117</b>
+                  </span>
+                </div>
               </div>
 
               {/* Ahead Flooding GN Divisions & Flood Arrival Time (ETA) Panel — fully visible & scrollable on every device */}

@@ -646,7 +646,7 @@ hydrology:
   bankfull_freeboard_m: 0.0          # Already subtracted via exact DMC Alert (bankfull) thresholds per basin!
   levee_crest_burn_m: 3.2            # Crest height (m) burned along OSM dykes & Sri Lanka flood protection bunds
   lateral_attenuation_m_per_km: 0.65 # Default hydraulic friction head loss (auto-calibrated per basin vs S1+JRC)
-  attenuation_search_grid: [0.35, 0.55, 0.75, 1.00, 1.35]
+  attenuation_search_grid: [0.35, 0.55, 0.75, 1.00, 1.35, 1.70, 2.10]
   min_inundation_depth_m: 0.25       # Minimum water depth (m) to filter out DEM noise & shallow puddles
   max_floodplain_slope_deg: 6.0      # Exclude steep embankments/hillslopes (>6 deg) from river floodplain
   coastal_taper_elev_m: 2.2          # Taper river head near sea-level estuaries toward estuarine surge limit

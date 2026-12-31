@@ -1787,20 +1787,40 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 * coastal_tide_mult
                 * hotspot_mult
             )
+            # Restrict Urban Flash Flood High/Extreme alerts to actual built-up / populated urban & town GNs
+            # (ESA WorldCover built-up >= 5% OR population density >= 500/km2) so rural forests/paddy fields don't
+            # trigger false Urban Drainage Overflow alarms (rural runoff is handled by River & Landslide monitors).
+            if "esa_builtup_pct" in df_all_gn.columns:
+                bu_frac = np.nan_to_num(pd.to_numeric(df_all_gn["esa_builtup_pct"], errors="coerce").to_numpy(dtype=float), nan=0.0)
+                bu_frac = np.where(bu_frac > 1.0, bu_frac / 100.0, bu_frac)
+            else:
+                bu_frac = np.zeros(len(df_all_gn), dtype=float)
+            is_urban_or_town = (bu_frac >= 0.05) | (dens_arr >= 500.0) | is_hotspot
+
             raw_score = np.where(confirmed_on_ground, np.maximum(raw_score, 75.0), raw_score)
+            # Cap unconfirmed non-urban rural/forest GNs at 55 (Moderate watch) inside the Urban Flash Flood monitor
+            raw_score = np.where((~is_urban_or_town) & (~confirmed_on_ground), np.minimum(raw_score, 55.0), raw_score)
             score_gn = np.clip(np.round(raw_score), 0, 100).astype(int)
             lvl_gn = np.where(
-                (r1_gn >= 45.0)
-                | (r3_gn >= 75.0)
-                | (runoff_3h_gn >= 50.0)
-                | ((score_gn >= 85) & ((r1_gn >= 30.0) | (r3_gn >= 50.0))),
+                is_urban_or_town
+                & (
+                    (r1_gn >= 45.0)
+                    | (r3_gn >= 75.0)
+                    | (runoff_3h_gn >= 50.0)
+                    | ((score_gn >= 85) & ((r1_gn >= 30.0) | (r3_gn >= 50.0)))
+                ),
                 "Extreme",
                 np.where(
                     confirmed_on_ground
-                    | (r1_gn >= 25.0)
-                    | (r3_gn >= 45.0)
-                    | (runoff_3h_gn >= 30.0)
-                    | ((score_gn >= 65) & ((r1_gn >= 18.0) | (r3_gn >= 30.0))),
+                    | (
+                        is_urban_or_town
+                        & (
+                            (r1_gn >= 25.0)
+                            | (r3_gn >= 45.0)
+                            | (runoff_3h_gn >= 30.0)
+                            | ((score_gn >= 65) & ((r1_gn >= 18.0) | (r3_gn >= 30.0)))
+                        )
+                    ),
                     "High",
                     np.where((r1_gn >= 12.0) | (r3_gn >= 22.0) | (runoff_3h_gn >= 12.0) | (score_gn >= 35), "Moderate", "Low"),
                 ),
@@ -1813,6 +1833,8 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     mech_list.append("Confirmed On-Ground Flood Report (Navy FloodMS)")
                 elif score_gn[i] < 20:
                     mech_list.append("Normal Drainage Capacity")
+                elif not is_urban_or_town[i]:
+                    mech_list.append("Rural Catchment Runoff (See River / Landslide Monitors)")
                 elif coastal_tide_mult[i] >= 1.08:
                     mech_list.append("Coastal High-Tide Outfall Lock + Urban Runoff")
                 elif backwater_mult[i] >= 1.12 and is_hotspot[i]:

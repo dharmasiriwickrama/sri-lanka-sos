@@ -223,15 +223,30 @@ export default function LankaWeatherLiveDashboard() {
     });
   }
 
-  const elevatedRivers = (liveRivers?.items || []).filter((r: any) => r.current_stage && r.current_stage !== "Normal");
+  const elevatedRivers = (liveRivers?.items || []).filter(
+    (r: any) => r.current_stage && r.current_stage !== "Normal" && r.sensor_qc_flag !== "suspected_sensor_spike"
+  );
   if (elevatedRivers.length > 0) {
-    const hasMajor = elevatedRivers.some((r: any) => r.current_stage === "Major Flood");
+    const isCorroborated = (r: any) =>
+      r.alert_confidence === "Corroborated (High Confidence)" ||
+      Number(r.corroboration_count ?? 2) >= 2 ||
+      Number(r.consecutive_alert_readings ?? 0) >= 2;
+    const corroboratedMajor = elevatedRivers.some((r: any) => r.current_stage === "Major Flood" && isCorroborated(r));
+    const anyCorroborated = elevatedRivers.some(isCorroborated);
     activeAlerts.push({
       id: "rivers",
-      severity: hasMajor ? "CRITICAL" : "HIGH",
+      severity: corroboratedMajor ? "CRITICAL" : anyCorroborated ? "HIGH" : "ADVISORY",
       hazardKey: "rivers",
-      title: `River Flood Alert (${elevatedRivers.length} Gauge${elevatedRivers.length > 1 ? "s" : ""})`,
-      detail: elevatedRivers.slice(0, 3).map((r: any) => `${r.gauge} (${r.current_stage}: ${r.water_level_m}m)`).join(" • "),
+      title: anyCorroborated
+        ? `River Flood Alert (${elevatedRivers.length} Gauge${elevatedRivers.length > 1 ? "s" : ""})`
+        : `River Level Watch — Verifying Sensor (${elevatedRivers.length} Gauge${elevatedRivers.length > 1 ? "s" : ""})`,
+      detail: elevatedRivers
+        .slice(0, 3)
+        .map(
+          (r: any) =>
+            `${r.gauge} (${r.current_stage}: ${r.water_level_m}m${r.corroboration_count >= 2 ? " • Corroborated" : ""})`
+        )
+        .join(" • "),
       detectedAt: formatDetectedTime(elevatedRivers[0]?.observed_at),
     });
   }

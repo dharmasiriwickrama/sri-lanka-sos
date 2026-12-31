@@ -657,6 +657,241 @@ def ingest_navy_floodms() -> dict[str, Any]:
     }
 
 
+def _apply_river_gauge_sensor_qc(
+    latest_by_gauge: dict[str, dict[str, Any]],
+    now: datetime,
+) -> tuple[dict[str, int], int]:
+    """Maintain a rolling 72h river gauge snapshot history and quarantine physically impossible sensor spikes.
+
+    Prevents single-reading telemetry glitches (e.g., an uncorroborated +2.5m jump in <2h while the catchment
+    is dry and upstream gauges are normal) from triggering downstream wave routing or public flood alerts.
+    Returns (consecutive_elevated_count_by_gkey, quarantined_spikes_count).
+    """
+    snap_path = settings.analytics_dir / "river_gauge_snapshots.parquet"
+    now_ts = int(now.timestamp())
+    cutoff_ts = now_ts - 72 * 3600
+
+    df_prev = pd.DataFrame(columns=["g_key", "ts", "lvl", "stage"])
+    if snap_path.exists():
+        try:
+            df_prev = pd.read_parquet(snap_path)
+            df_prev = df_prev[df_prev["ts"] >= cutoff_ts]
+        except Exception:
+            df_prev = pd.DataFrame(columns=["g_key", "ts", "lvl", "stage"])
+
+    prev_by_key: dict[str, list[tuple[int, float, str]]] = {}
+    if not df_prev.empty:
+        for gk, grp in df_prev.sort_values("ts").groupby("g_key", sort=False):
+            prev_by_key[str(gk)] = [
+                (int(r.ts), float(r.lvl), str(r.stage))
+                for r in grp.itertuples(index=False)
+                if pd.notna(r.lvl)
+            ]
+
+    consecutive_elev: dict[str, int] = {}
+    quarantined_n = 0
+    new_snaps: list[dict[str, Any]] = []
+
+    for g_key, rec in latest_by_gauge.items():
+        wl = rec.get("water_level_m")
+        alert = rec.get("alert_level_m")
+        minor = rec.get("minor_flood_m")
+        major = rec.get("major_flood_m")
+        rec["raw_water_level_m"] = wl
+        rec["sensor_qc_flag"] = "verified"
+
+        if wl is None:
+            consecutive_elev[g_key] = 0
+            continue
+
+        wl_f = float(wl)
+        hist = prev_by_key.get(g_key, [])
+        prev_ts, prev_lvl, prev_stage = hist[-1] if hist else (None, None, "Normal")
+
+        # Count how many recent consecutive snapshots were already at Alert/Minor/Major
+        streak = 0
+        for _, _, st_h in reversed(hist[-4:]):
+            if st_h in ("Alert", "Minor Flood", "Major Flood"):
+                streak += 1
+            else:
+                break
+
+        # 1. Hard physical bounds QC (corrupt sensor values like 99m, -20m, or >2.8x Major Flood)
+        is_hard_glitch = (
+            wl_f > 35.0
+            or wl_f < -5.0
+            or (major is not None and float(major) > 1.0 and wl_f > float(major) * 2.8)
+        )
+
+        # 2. Sudden uncorroborated jump QC vs previous verified snapshot
+        is_uncorroborated_spike = False
+        if not is_hard_glitch and prev_lvl is not None and prev_ts is not None:
+            dt_hr = max(0.25, (now_ts - prev_ts) / 3600.0)
+            jump_m = wl_f - prev_lvl
+            # Lowland gauge (alert < 8m): >=2.2m jump in <=2.5h OR >=3.0m in 1 poll from Normal
+            max_plausible_jump = 2.2 if (alert is not None and float(alert) < 8.0) else 3.2
+            has_hydro_support = (
+                float(rec.get("basin_ground_rain_max_mm") or 0.0) >= 20.0
+                or float(rec.get("station_rain_mm") or 0.0) >= 20.0
+                or bool(rec.get("upstream_spill_active"))
+                or streak >= 1
+            )
+            if prev_stage == "Normal" and jump_m >= max_plausible_jump and dt_hr <= 3.0 and not has_hydro_support:
+                is_uncorroborated_spike = True
+
+        if is_hard_glitch or is_uncorroborated_spike:
+            quarantined_n += 1
+            rec["sensor_qc_flag"] = "suspected_sensor_spike"
+            logger.warning(
+                "River gauge sensor QC quarantined spike at %s (%s): raw=%.2fm vs prev=%s (basin max rain=%.1fmm)",
+                rec.get("gauge"),
+                rec.get("basin"),
+                wl_f,
+                f"{prev_lvl:.2f}m" if prev_lvl is not None else "None",
+                float(rec.get("basin_ground_rain_max_mm") or 0.0),
+            )
+            if prev_lvl is not None:
+                rec["water_level_m"] = round(prev_lvl, 2)
+                rec["current_stage"] = _classify_river_stage(prev_lvl, alert, minor, major)
+                rec["pct_of_minor_flood"] = round((prev_lvl / float(minor)) * 100.0, 1) if (minor and float(minor) > 0) else None
+                rec["projected_level_24h_m"] = round(prev_lvl, 2)
+                rec["projected_stage_24h"] = rec["current_stage"]
+            else:
+                rec["current_stage"] = "Normal"
+                rec["projected_stage_24h"] = "Normal"
+            consecutive_elev[g_key] = 0
+            # Still record the raw level in snapshot history ONLY if not a hard corrupt value (>35m) so a 2nd real consecutive reading passes!
+            if not is_hard_glitch:
+                new_snaps.append({"g_key": g_key, "ts": now_ts, "lvl": round(wl_f, 3), "stage": _classify_river_stage(wl_f, alert, minor, major)})
+        else:
+            st_cur = str(rec.get("current_stage") or "Normal")
+            consecutive_elev[g_key] = (streak + 1) if st_cur in ("Alert", "Minor Flood", "Major Flood") else 0
+            if prev_ts is None or (now_ts - prev_ts) >= 600:
+                new_snaps.append({"g_key": g_key, "ts": now_ts, "lvl": round(wl_f, 3), "stage": st_cur})
+
+    if new_snaps:
+        try:
+            df_new = pd.DataFrame(new_snaps)
+            df_all = pd.concat([df_prev, df_new], ignore_index=True).sort_values(["g_key", "ts"]).reset_index(drop=True)
+            settings.analytics_dir.mkdir(parents=True, exist_ok=True)
+            df_all.to_parquet(snap_path, index=False)
+        except Exception as exc:
+            logger.warning("Could not write river_gauge_snapshots.parquet: %s", exc)
+
+    return consecutive_elev, quarantined_n
+
+
+def _apply_multi_source_corroboration(
+    latest_by_gauge: dict[str, dict[str, Any]],
+    consecutive_elev: dict[str, int],
+    quarantined_n: int,
+    now: datetime,
+) -> dict[str, Any]:
+    """2-of-3 Multi-Source Corroboration Gate for river flood alerts (prevents single-sensor panic)."""
+    # Load GloFAS 7-day elevated basins
+    glofas_elevated_rivers: set[str] = set()
+    try:
+        from pipeline.glofas_ingest import load_glofas_7day_cache
+
+        g_cache = load_glofas_7day_cache()
+        for cobj in (g_cache.get("corridors") or {}).values():
+            if str(cobj.get("return_period_outlook") or "Normal") != "Normal":
+                rname = str(cobj.get("river_name") or "").strip().lower()
+                if rname:
+                    glofas_elevated_rivers.add(rname)
+    except Exception:
+        pass
+
+    # Load active Navy FloodMS incidents & verified 24h citizen flood reports by district
+    ground_truth_dists: set[str] = set()
+    try:
+        for ni in query_dicts("SELECT district FROM navy_flood_incidents_live"):
+            if ni.get("district"):
+                ground_truth_dists.add(str(ni["district"]).strip().lower())
+    except Exception:
+        pass
+    try:
+        from app.models import FloodFieldReport
+
+        cutoff_24h = now - timedelta(hours=24)
+        db = SessionLocal()
+        try:
+            reps = (
+                db.query(FloodFieldReport)
+                .filter(FloodFieldReport.created_at >= cutoff_24h, FloodFieldReport.depth_class != "dry")
+                .all()
+            )
+            for rp in reps:
+                if int(rp.confirm_count or 0) >= int(rp.dispute_count or 0) and rp.district:
+                    ground_truth_dists.add(str(rp.district).strip().lower())
+        finally:
+            db.close()
+    except Exception:
+        pass
+
+    corroborated_n = 0
+    single_watch_n = 0
+
+    for g_key, rec in latest_by_gauge.items():
+        sources: list[str] = []
+        st_cur = str(rec.get("current_stage") or "Normal")
+        st_24 = str(rec.get("projected_stage_24h") or "Normal")
+        qc_flag = str(rec.get("sensor_qc_flag") or "verified")
+        streak = int(consecutive_elev.get(g_key, 0))
+
+        if qc_flag != "suspected_sensor_spike" and (st_cur in ("Alert", "Minor Flood", "Major Flood") or st_24 in ("Minor Flood", "Major Flood")):
+            sources.append("Live River Gauge")
+        if (
+            float(rec.get("basin_ground_rain_24h_mm") or 0.0) >= 25.0
+            or float(rec.get("basin_ground_rain_max_mm") or 0.0) >= 45.0
+            or float(rec.get("station_rain_mm") or 0.0) >= 30.0
+        ):
+            sources.append("Ground Rain Mesh")
+        if (
+            float(rec.get("upstream_routed_rise_m") or 0.0) >= 0.30
+            or (bool(rec.get("upstream_spill_active")) and float(rec.get("upstream_spill_m3s") or 0.0) >= 50.0)
+            or int(rec.get("navy_open_gates_in_district") or 0) > 0
+        ):
+            sources.append("Upstream Wave / Spillway")
+        basin_low = str(rec.get("basin") or "").strip().lower()
+        if any(r_g in basin_low or basin_low in r_g for r_g in glofas_elevated_rivers):
+            sources.append("ECMWF GloFAS 7d")
+        dist_low = str(rec.get("district") or "").strip().lower()
+        if dist_low and dist_low in ground_truth_dists:
+            sources.append("Verified Field / Navy Report")
+
+        c_cnt = len(sources)
+        rec["corroboration_count"] = c_cnt
+        rec["corroboration_sources"] = ", ".join(sources)
+        rec["consecutive_alert_readings"] = streak
+
+        if qc_flag == "suspected_sensor_spike":
+            rec["alert_confidence"] = "Quarantined (Sensor Spike QC)"
+        elif st_cur in ("Alert", "Minor Flood", "Major Flood") or st_24 in ("Minor Flood", "Major Flood"):
+            if c_cnt >= 2 or streak >= 2:
+                rec["alert_confidence"] = "Corroborated (High Confidence)"
+                corroborated_n += 1
+            else:
+                rec["alert_confidence"] = "Single-Source Watch (Verifying)"
+                single_watch_n += 1
+        else:
+            rec["alert_confidence"] = "Normal"
+
+    qc_summary = {
+        "updated_at": now.isoformat(),
+        "sensor_spikes_quarantined": int(quarantined_n),
+        "corroborated_flood_alerts": int(corroborated_n),
+        "single_source_watches": int(single_watch_n),
+        "corroboration_rule": "2-of-5 independent signals (Gauge, Ground Rain Mesh, Upstream/Spillway, GloFAS 7d, Field/Navy) OR >=2 consecutive gauge readings",
+    }
+    try:
+        settings.analytics_dir.mkdir(parents=True, exist_ok=True)
+        (settings.analytics_dir / "flood_qc_summary_live.json").write_text(json.dumps(qc_summary), encoding="utf-8")
+    except Exception:
+        pass
+    return qc_summary
+
+
 def ingest_river_gauges() -> dict[str, Any]:
     """Ingest live river water levels from Irrigation Dept ArcGIS gauges + check RiverNet.lk telemetry."""
     now = datetime.now(timezone.utc)
@@ -1024,7 +1259,9 @@ def ingest_river_gauges() -> dict[str, Any]:
             "source": rec["source"],
         }
 
+    consecutive_elev, quarantined_n = _apply_river_gauge_sensor_qc(latest_by_gauge, now)
     _apply_upstream_wave_routing(latest_by_gauge)
+    qc_summary = _apply_multi_source_corroboration(latest_by_gauge, consecutive_elev, quarantined_n, now)
     rows = sorted(latest_by_gauge.values(), key=lambda x: x["pct_of_minor_flood"] or 0.0, reverse=True)
     p_out = settings.analytics_dir / "river_gauges_live.parquet"
     pd.DataFrame(rows).to_parquet(p_out, index=False)
@@ -1033,6 +1270,8 @@ def ingest_river_gauges() -> dict[str, Any]:
 
     return {
         "status": "success",
+        "sensor_spikes_quarantined": quarantined_n,
+        "corroborated_flood_alerts": qc_summary.get("corroborated_flood_alerts", 0),
         "irrigation_gauges_count": len(rows),
         "rivernet_status": rivernet_status,
         "rivernet_devices_count": rivernet_count,

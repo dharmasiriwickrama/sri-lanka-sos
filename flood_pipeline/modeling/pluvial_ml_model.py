@@ -15,7 +15,16 @@ import joblib
 import numpy as np
 import rasterio
 from sklearn.ensemble import HistGradientBoostingClassifier, RandomForestClassifier
-from sklearn.metrics import average_precision_score, f1_score, precision_score, recall_score, roc_auc_score
+from sklearn.isotonic import IsotonicRegression
+from sklearn.metrics import (
+    average_precision_score,
+    brier_score_loss,
+    f1_score,
+    fbeta_score,
+    precision_score,
+    recall_score,
+    roc_auc_score,
+)
 from sklearn.model_selection import GroupKFold
 
 from preprocessing.terrain_hydro import write_geotiff
@@ -158,13 +167,14 @@ def run_pluvial_and_compound_model(cfg: dict[str, Any]) -> dict[str, Any]:
 
         oof_rf = np.zeros(len(y_train), dtype=np.float32)
         oof_gb = np.zeros(len(y_train), dtype=np.float32)
+        oof_cal = np.zeros(len(y_train), dtype=np.float32)
 
         for tr_idx, va_idx in gkf.split(X_train, y_train, groups=g_train):
             rf_cv = RandomForestClassifier(
                 n_estimators=120,
                 max_depth=12,
                 min_samples_leaf=5,
-                class_weight="balanced",
+                class_weight="balanced_subsample",
                 random_state=seed,
                 n_jobs=-1,
             )
@@ -172,24 +182,38 @@ def run_pluvial_and_compound_model(cfg: dict[str, Any]) -> dict[str, Any]:
                 max_iter=120,
                 max_depth=6,
                 learning_rate=0.08,
-                class_weight="balanced",
                 random_state=seed,
             )
             rf_cv.fit(X_train[tr_idx], y_train[tr_idx])
             gb_cv.fit(X_train[tr_idx], y_train[tr_idx])
-            oof_rf[va_idx] = rf_cv.predict_proba(X_train[va_idx])[:, 1]
-            oof_gb[va_idx] = gb_cv.predict_proba(X_train[va_idx])[:, 1]
+            tr_ens = 0.5 * rf_cv.predict_proba(X_train[tr_idx])[:, 1] + 0.5 * gb_cv.predict_proba(X_train[tr_idx])[:, 1]
+            va_rf = rf_cv.predict_proba(X_train[va_idx])[:, 1]
+            va_gb = gb_cv.predict_proba(X_train[va_idx])[:, 1]
+            va_ens = 0.5 * va_rf + 0.5 * va_gb
+            oof_rf[va_idx] = va_rf
+            oof_gb[va_idx] = va_gb
+            try:
+                iso_fold = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip")
+                iso_fold.fit(tr_ens, y_train[tr_idx])
+                oof_cal[va_idx] = iso_fold.predict(va_ens)
+            except Exception:
+                oof_cal[va_idx] = va_ens
 
-        oof_ens = 0.5 * oof_rf + 0.5 * oof_gb
-        best_thresh, best_f1 = 0.5, 0.0
-        for thr in np.linspace(0.30, 0.75, 19):
-            f1_val = float(f1_score(y_train, (oof_ens >= thr).astype(np.int32), zero_division=0))
-            if f1_val > best_f1:
-                best_f1, best_thresh = f1_val, float(thr)
+        oof_ens_raw = 0.5 * oof_rf + 0.5 * oof_gb
+        oof_ens = oof_cal
+        # Precision-weighted F0.7 threshold search over wide [0.25, 0.92] grid to sharply cut spatial False Alarm Ratio (FAR)
+        best_thresh, best_fbeta = 0.55, -1.0
+        for thr in np.linspace(0.25, 0.92, 28):
+            fb = float(fbeta_score(y_train, (oof_ens >= thr).astype(np.int32), beta=0.70, zero_division=0))
+            if fb > best_fbeta:
+                best_fbeta, best_thresh = fb, float(thr)
         pred_bin = (oof_ens >= best_thresh).astype(np.int32)
+        ens_prec = float(precision_score(y_train, pred_bin, zero_division=0))
+        ens_rec = float(recall_score(y_train, pred_bin, zero_division=0))
 
         metrics = {
             "validation_strategy": f"{actual_folds}-fold Spatial Block GroupKFold",
+            "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
             "training_pixels": int(len(y_train)),
             "positive_flood_fraction": round(float(np.mean(y_train)), 4),
             "calibrated_threshold": round(best_thresh, 3),
@@ -197,16 +221,19 @@ def run_pluvial_and_compound_model(cfg: dict[str, Any]) -> dict[str, Any]:
             "gradient_boosting_roc_auc": round(float(roc_auc_score(y_train, oof_gb)), 4),
             "ensemble_roc_auc": round(float(roc_auc_score(y_train, oof_ens)), 4),
             "ensemble_pr_auc": round(float(average_precision_score(y_train, oof_ens)), 4),
+            "ensemble_brier_score": round(float(brier_score_loss(y_train, oof_ens)), 4),
             "ensemble_f1_score": round(float(f1_score(y_train, pred_bin, zero_division=0)), 4),
-            "ensemble_precision": round(float(precision_score(y_train, pred_bin, zero_division=0)), 4),
-            "ensemble_recall": round(float(recall_score(y_train, pred_bin, zero_division=0)), 4),
+            "ensemble_fbeta_07": round(best_fbeta, 4),
+            "ensemble_precision": round(ens_prec, 4),
+            "ensemble_false_alarm_ratio": round(max(0.0, 1.0 - ens_prec), 4),
+            "ensemble_recall": round(ens_rec, 4),
         }
 
         rf_final = RandomForestClassifier(
             n_estimators=160,
             max_depth=12,
             min_samples_leaf=5,
-            class_weight="balanced",
+            class_weight="balanced_subsample",
             random_state=seed,
             n_jobs=-1,
         )
@@ -214,11 +241,17 @@ def run_pluvial_and_compound_model(cfg: dict[str, Any]) -> dict[str, Any]:
             max_iter=150,
             max_depth=6,
             learning_rate=0.08,
-            class_weight="balanced",
             random_state=seed,
         )
         rf_final.fit(X_train, y_train)
         gb_final.fit(X_train, y_train)
+
+        # Fit final isotonic calibrator on unbiased out-of-fold ensemble predictions
+        iso_final = IsotonicRegression(y_min=0.0, y_max=1.0, out_of_bounds="clip")
+        try:
+            iso_final.fit(oof_ens_raw, y_train)
+        except Exception:
+            iso_final = None
 
         metrics["feature_importances"] = {
             feat: round(float(imp), 4)
@@ -232,10 +265,21 @@ def run_pluvial_and_compound_model(cfg: dict[str, Any]) -> dict[str, Any]:
         X_clean = np.nan_to_num(X_full, nan=0.0)
         prob_rf = rf_final.predict_proba(X_clean)[:, 1]
         prob_gb = gb_final.predict_proba(X_clean)[:, 1]
-        pluvial_prob = (0.5 * prob_rf + 0.5 * prob_gb).reshape(rows, cols).astype(np.float32)
+        raw_prob = 0.5 * prob_rf + 0.5 * prob_gb
+        cal_prob = iso_final.predict(raw_prob) if iso_final is not None else raw_prob
+        pluvial_prob = np.clip(cal_prob, 0.0, 1.0).reshape(rows, cols).astype(np.float32)
 
         model_bundle_path = proc_dir / "pluvial_ml_ensemble.joblib"
-        joblib.dump({"rf": rf_final, "gb": gb_final, "features": available_features}, model_bundle_path)
+        joblib.dump(
+            {
+                "rf": rf_final,
+                "gb": gb_final,
+                "isotonic_calibrator": iso_final,
+                "calibrated_threshold": best_thresh,
+                "features": available_features,
+            },
+            model_bundle_path,
+        )
 
     pluvial_path = write_geotiff(
         proc_dir / "pluvial_susceptibility.tif",
