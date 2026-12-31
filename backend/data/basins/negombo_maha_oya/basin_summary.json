@@ -30,9 +30,11 @@
     "dem_source": "projects/sat-io/open-datasets/FABDEM",
     "levee_cells_burned": 1,
     "levee_crest_burn_m": 3.2,
-    "calibrated_attenuation_m_per_km": 0.35,
-    "hand_vs_sar_jrc_csi": 0.3572,
-    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+    "protected_minor_polder_km2": 0.0,
+    "ocean_water_masked_km2": 33.951,
+    "calibrated_attenuation_m_per_km": 2.1,
+    "hand_vs_sar_jrc_csi": 0.0831,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
     "study_area": "Negombo / Kochchikade (Maha Oya Lower Basin & Lagoon), Sri Lanka",
@@ -41,61 +43,61 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 171.1251,
-        "population_exposed": 326156
+        "area_km2": 214.0578,
+        "population_exposed": 347415
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 47.7027,
-        "population_exposed": 31662
+        "area_km2": 9.0234,
+        "population_exposed": 12921
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 4.8564,
-        "population_exposed": 2808
+        "area_km2": 1.1601,
+        "population_exposed": 438
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 0.558,
-        "population_exposed": 148
+        "area_km2": 0.0009,
+        "population_exposed": 0
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.2,
-        "inundated_area_km2": 30.0015,
-        "population_exposed": 28724,
-        "buildings_flooded": 3098,
-        "estimated_damage_usd": 27095212.0,
-        "estimated_damage_lkr": 8128563600.0,
-        "roads_inundated_km": 163.397,
-        "critical_facilities_exposed": 6
+        "inundated_area_km2": 8.838,
+        "population_exposed": 16015,
+        "buildings_flooded": 1705,
+        "estimated_damage_usd": 14075689.0,
+        "estimated_damage_lkr": 4222706700.0,
+        "roads_inundated_km": 94.372,
+        "critical_facilities_exposed": 4
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 3.8,
-        "inundated_area_km2": 54.7632,
-        "population_exposed": 67544,
-        "buildings_flooded": 10232,
-        "estimated_damage_usd": 163739040.0,
-        "estimated_damage_lkr": 49121712000.0,
-        "roads_inundated_km": 468.093,
-        "critical_facilities_exposed": 12
+        "inundated_area_km2": 21.2877,
+        "population_exposed": 44151,
+        "buildings_flooded": 5942,
+        "estimated_damage_usd": 98117344.0,
+        "estimated_damage_lkr": 29435203200.0,
+        "roads_inundated_km": 280.006,
+        "critical_facilities_exposed": 10
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 5.2,
-        "inundated_area_km2": 69.2676,
-        "population_exposed": 96937,
-        "buildings_flooded": 15391,
-        "estimated_damage_usd": 289259904.0,
-        "estimated_damage_lkr": 86777971200.0,
-        "roads_inundated_km": 711.89,
-        "critical_facilities_exposed": 18
+        "inundated_area_km2": 28.4562,
+        "population_exposed": 60220,
+        "buildings_flooded": 9292,
+        "estimated_damage_usd": 170826336.0,
+        "estimated_damage_lkr": 51247900800.0,
+        "roads_inundated_km": 403.823,
+        "critical_facilities_exposed": 10
       }
     ],
     "critical_facilities_by_scenario": {
@@ -103,22 +105,12 @@
         {
           "name": "Maris Stella College",
           "amenity": "school",
-          "depth_m": 0.7
-        },
-        {
-          "name": "St. Fransiscan Convent",
-          "amenity": "school",
-          "depth_m": 0.39
+          "depth_m": 0.65
         },
         {
           "name": "Ave Maria Convent Branch",
           "amenity": "school",
-          "depth_m": 0.53
-        },
-        {
-          "name": "Maris Stella College Branch",
-          "amenity": "school",
-          "depth_m": 0.44
+          "depth_m": 0.48
         },
         {
           "name": "Al Hilal College",
@@ -128,44 +120,39 @@
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 0.57
+          "depth_m": 0.45
         }
       ],
       "major_flood_4m": [
         {
           "name": "Nawaloka Hospital",
           "amenity": "hospital",
-          "depth_m": 1.9
+          "depth_m": 1.58
         },
         {
           "name": "Croos Convent",
           "amenity": "school",
-          "depth_m": 1.53
+          "depth_m": 0.74
         },
         {
           "name": "Maris Stella College",
           "amenity": "school",
-          "depth_m": 2.34
+          "depth_m": 2.29
         },
         {
           "name": "St. Fransiscan Convent",
           "amenity": "school",
-          "depth_m": 2.06
+          "depth_m": 1.79
         },
         {
           "name": "Ave Maria Convent Branch",
           "amenity": "school",
-          "depth_m": 1.79
+          "depth_m": 1.73
         },
         {
           "name": "Maris Stella College Branch",
           "amenity": "school",
-          "depth_m": 1.7
-        },
-        {
-          "name": "Ave Maria Convent",
-          "amenity": "school",
-          "depth_m": 0.31
+          "depth_m": 1.38
         },
         {
           "name": "Al Hilal College",
@@ -175,69 +162,49 @@
         {
           "name": "Adventist International",
           "amenity": "school",
-          "depth_m": 1.09
-        },
-        {
-          "name": "St.Peter's College",
-          "amenity": "school",
-          "depth_m": 0.51
+          "depth_m": 0.38
         },
         {
           "name": "Negombo General Hospital",
           "amenity": "hospital",
-          "depth_m": 1.57
+          "depth_m": 1.26
         },
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 1.85
+          "depth_m": 1.73
         }
       ],
       "critical_flood_6m": [
         {
           "name": "Nawaloka Hospital",
           "amenity": "hospital",
-          "depth_m": 2.78
+          "depth_m": 2.46
         },
         {
           "name": "Croos Convent",
           "amenity": "school",
-          "depth_m": 2.41
+          "depth_m": 1.63
         },
         {
           "name": "Maris Stella College",
           "amenity": "school",
-          "depth_m": 3.22
-        },
-        {
-          "name": "Negombo Police Station",
-          "amenity": "police",
-          "depth_m": 0.47
-        },
-        {
-          "name": "Wijaratnam Maha Vidyalaya",
-          "amenity": "school",
-          "depth_m": 0.79
+          "depth_m": 3.17
         },
         {
           "name": "St. Fransiscan Convent",
           "amenity": "school",
-          "depth_m": 2.95
+          "depth_m": 2.69
         },
         {
           "name": "Ave Maria Convent Branch",
           "amenity": "school",
-          "depth_m": 2.46
+          "depth_m": 2.41
         },
         {
           "name": "Maris Stella College Branch",
           "amenity": "school",
-          "depth_m": 2.37
-        },
-        {
-          "name": "Ave Maria Convent",
-          "amenity": "school",
-          "depth_m": 1.18
+          "depth_m": 2.05
         },
         {
           "name": "Al Hilal College",
@@ -245,75 +212,54 @@
           "depth_m": 3.22
         },
         {
-          "name": "Harishchandra Collage",
-          "amenity": "school",
-          "depth_m": 0.27
-        },
-        {
           "name": "Adventist International",
           "amenity": "school",
-          "depth_m": 1.89
-        },
-        {
-          "name": "St. Mary's Medical Center",
-          "amenity": "clinic",
-          "depth_m": 1.02
-        },
-        {
-          "name": "St.Peter's College",
-          "amenity": "school",
-          "depth_m": 1.38
-        },
-        {
-          "name": "Police Station Negombo",
-          "amenity": "police",
-          "depth_m": 0.47
+          "depth_m": 1.19
         },
         {
           "name": "Negombo General Hospital",
           "amenity": "hospital",
-          "depth_m": 2.45
-        },
-        {
-          "name": "Newstead Girls College",
-          "amenity": "school",
-          "depth_m": 0.98
+          "depth_m": 2.15
         },
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 2.53
+          "depth_m": 2.42
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0481,
-    "calibrated_threshold": 0.55,
-    "random_forest_roc_auc": 0.9017,
-    "gradient_boosting_roc_auc": 0.8952,
-    "ensemble_roc_auc": 0.903,
-    "ensemble_pr_auc": 0.2583,
-    "ensemble_f1_score": 0.3492,
-    "ensemble_precision": 0.2241,
-    "ensemble_recall": 0.7902,
+    "positive_flood_fraction": 0.0466,
+    "calibrated_threshold": 0.25,
+    "random_forest_roc_auc": 0.9122,
+    "gradient_boosting_roc_auc": 0.9002,
+    "ensemble_roc_auc": 0.8296,
+    "ensemble_pr_auc": 0.2862,
+    "ensemble_brier_score": 0.0411,
+    "ensemble_f1_score": 0.2902,
+    "ensemble_fbeta_07": 0.3214,
+    "ensemble_precision": 0.405,
+    "ensemble_false_alarm_ratio": 0.595,
+    "ensemble_recall": 0.2262,
     "feature_importances": {
-      "worldcover_lulc": 0.2045,
-      "scs_cn": 0.1806,
-      "hand_m": 0.1642,
-      "s2_ndwi": 0.0922,
-      "s2_ndvi": 0.0664,
-      "dem_conditioned": 0.0634,
-      "slope_deg": 0.0584,
-      "drainage_density": 0.0432,
-      "gpm_imerg_extreme_mm": 0.0379,
-      "dist_to_river_m": 0.0294,
-      "twi": 0.0243,
-      "spi": 0.0198,
-      "flow_accum": 0.0158
+      "worldcover_lulc": 0.1994,
+      "scs_cn": 0.1992,
+      "hand_m": 0.1462,
+      "s2_ndwi": 0.1005,
+      "s2_ndvi": 0.0673,
+      "dem_conditioned": 0.065,
+      "slope_deg": 0.0492,
+      "gpm_imerg_extreme_mm": 0.0382,
+      "drainage_density": 0.0359,
+      "dist_to_river_m": 0.0307,
+      "twi": 0.025,
+      "spi": 0.0246,
+      "flow_accum": 0.0187
     }
   },
-  "exported_at_utc": "2026-12-30T05:30:11.413028+00:00"
+  "exported_at_utc": "2026-12-31T16:46:53.681749+00:00"
 }

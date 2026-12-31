@@ -30,9 +30,11 @@
     "dem_source": "projects/sat-io/open-datasets/FABDEM",
     "levee_cells_burned": 0,
     "levee_crest_burn_m": 3.2,
-    "calibrated_attenuation_m_per_km": 1.35,
-    "hand_vs_sar_jrc_csi": 0.0026,
-    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+    "protected_minor_polder_km2": 0.0,
+    "ocean_water_masked_km2": 0.0,
+    "calibrated_attenuation_m_per_km": 2.1,
+    "hand_vs_sar_jrc_csi": 0.0025,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
     "study_area": "Badulla / Thaldena (Badulu Oya & Uma Oya Valley), Sri Lanka",
@@ -41,19 +43,19 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 208.6452,
-        "population_exposed": 142498
+        "area_km2": 254.448,
+        "population_exposed": 151289
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 49.1229,
-        "population_exposed": 8979
+        "area_km2": 3.3282,
+        "population_exposed": 189
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 0.0081,
+        "area_km2": 0.0,
         "population_exposed": 0
       },
       {
@@ -67,34 +69,34 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.0,
-        "inundated_area_km2": 3.2796,
-        "population_exposed": 5219,
-        "buildings_flooded": 1001,
-        "estimated_damage_usd": 7630346.0,
-        "estimated_damage_lkr": 2289103800.0,
-        "roads_inundated_km": 18.582,
+        "inundated_area_km2": 3.1464,
+        "population_exposed": 4831,
+        "buildings_flooded": 918,
+        "estimated_damage_usd": 6853548.5,
+        "estimated_damage_lkr": 2056064550.0,
+        "roads_inundated_km": 13.341,
         "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 2.0,
-        "inundated_area_km2": 3.9267,
-        "population_exposed": 7024,
-        "buildings_flooded": 1368,
-        "estimated_damage_usd": 17878924.0,
-        "estimated_damage_lkr": 5363677200.0,
-        "roads_inundated_km": 26.752,
+        "inundated_area_km2": 3.8187,
+        "population_exposed": 6812,
+        "buildings_flooded": 1331,
+        "estimated_damage_usd": 16995046.0,
+        "estimated_damage_lkr": 5098513800.0,
+        "roads_inundated_km": 21.649,
         "critical_facilities_exposed": 2
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 3.2,
-        "inundated_area_km2": 4.3344,
-        "population_exposed": 8152,
-        "buildings_flooded": 1620,
-        "estimated_damage_usd": 28854244.0,
-        "estimated_damage_lkr": 8656273200.0,
-        "roads_inundated_km": 31.937,
+        "inundated_area_km2": 4.2525,
+        "population_exposed": 7981,
+        "buildings_flooded": 1577,
+        "estimated_damage_usd": 27907190.0,
+        "estimated_damage_lkr": 8372157000.0,
+        "roads_inundated_km": 26.419,
         "critical_facilities_exposed": 2
       }
     ],
@@ -104,55 +106,59 @@
         {
           "name": "soranatota pimary school",
           "amenity": "school",
-          "depth_m": 0.3
+          "depth_m": 0.28
         },
         {
           "name": "Sujatha Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.37
+          "depth_m": 0.3
         }
       ],
       "critical_flood_6m": [
         {
           "name": "soranatota pimary school",
           "amenity": "school",
-          "depth_m": 0.84
+          "depth_m": 0.82
         },
         {
           "name": "Sujatha Vidyalaya",
           "amenity": "school",
-          "depth_m": 1.06
+          "depth_m": 1.0
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0847,
-    "calibrated_threshold": 0.675,
-    "random_forest_roc_auc": 0.8336,
-    "gradient_boosting_roc_auc": 0.8313,
-    "ensemble_roc_auc": 0.8353,
-    "ensemble_pr_auc": 0.4012,
-    "ensemble_f1_score": 0.4262,
-    "ensemble_precision": 0.3894,
-    "ensemble_recall": 0.4708,
+    "positive_flood_fraction": 0.0839,
+    "calibrated_threshold": 0.424,
+    "random_forest_roc_auc": 0.8298,
+    "gradient_boosting_roc_auc": 0.8296,
+    "ensemble_roc_auc": 0.7987,
+    "ensemble_pr_auc": 0.366,
+    "ensemble_brier_score": 0.0686,
+    "ensemble_f1_score": 0.3757,
+    "ensemble_fbeta_07": 0.3943,
+    "ensemble_precision": 0.4359,
+    "ensemble_false_alarm_ratio": 0.5641,
+    "ensemble_recall": 0.3302,
     "feature_importances": {
-      "slope_deg": 0.3493,
-      "spi": 0.1209,
-      "s2_ndwi": 0.0816,
-      "twi": 0.0804,
-      "s2_ndvi": 0.0637,
-      "hand_m": 0.0612,
-      "dem_conditioned": 0.0561,
-      "drainage_density": 0.0431,
-      "dist_to_river_m": 0.0405,
-      "scs_cn": 0.0312,
-      "flow_accum": 0.0306,
-      "worldcover_lulc": 0.0242,
-      "gpm_imerg_extreme_mm": 0.0173
+      "slope_deg": 0.3193,
+      "spi": 0.1189,
+      "twi": 0.0799,
+      "s2_ndwi": 0.0773,
+      "hand_m": 0.0681,
+      "s2_ndvi": 0.0635,
+      "dem_conditioned": 0.0543,
+      "gpm_imerg_extreme_mm": 0.0462,
+      "drainage_density": 0.0454,
+      "dist_to_river_m": 0.0404,
+      "scs_cn": 0.0317,
+      "flow_accum": 0.0278,
+      "worldcover_lulc": 0.027
     }
   },
-  "exported_at_utc": "2026-12-30T05:40:07.038190+00:00"
+  "exported_at_utc": "2026-12-31T17:31:12.749985+00:00"
 }

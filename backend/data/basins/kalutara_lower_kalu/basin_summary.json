@@ -30,9 +30,11 @@
     "dem_source": "projects/sat-io/open-datasets/FABDEM",
     "levee_cells_burned": 0,
     "levee_crest_burn_m": 3.2,
-    "calibrated_attenuation_m_per_km": 0.35,
-    "hand_vs_sar_jrc_csi": 0.3895,
-    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+    "protected_minor_polder_km2": 0.0,
+    "ocean_water_masked_km2": 39.623,
+    "calibrated_attenuation_m_per_km": 0.75,
+    "hand_vs_sar_jrc_csi": 0.1956,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
     "study_area": "Kalutara / Putupaula (Lower Kalu Ganga Basin), Sri Lanka",
@@ -41,20 +43,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 154.917,
-        "population_exposed": 253972
+        "area_km2": 213.6267,
+        "population_exposed": 268699
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 63.6138,
-        "population_exposed": 16595
+        "area_km2": 11.0727,
+        "population_exposed": 3151
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 6.1776,
-        "population_exposed": 1296
+        "area_km2": 0.009,
+        "population_exposed": 13
       },
       {
         "hazard_class_id": 4,
@@ -67,35 +69,35 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.0,
-        "inundated_area_km2": 39.645,
-        "population_exposed": 14270,
-        "buildings_flooded": 3368,
-        "estimated_damage_usd": 20103700.0,
-        "estimated_damage_lkr": 6031110000.0,
-        "roads_inundated_km": 113.66,
+        "inundated_area_km2": 13.0716,
+        "population_exposed": 8017,
+        "buildings_flooded": 1937,
+        "estimated_damage_usd": 11614404.0,
+        "estimated_damage_lkr": 3484321200.0,
+        "roads_inundated_km": 53.287,
         "critical_facilities_exposed": 1
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 2.0,
-        "inundated_area_km2": 61.8435,
-        "population_exposed": 38850,
-        "buildings_flooded": 9122,
-        "estimated_damage_usd": 85584112.0,
-        "estimated_damage_lkr": 25675233600.0,
-        "roads_inundated_km": 275.293,
-        "critical_facilities_exposed": 2
+        "inundated_area_km2": 27.5229,
+        "population_exposed": 19590,
+        "buildings_flooded": 5116,
+        "estimated_damage_usd": 48774928.0,
+        "estimated_damage_lkr": 14632478400.0,
+        "roads_inundated_km": 151.471,
+        "critical_facilities_exposed": 1
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 3.0,
-        "inundated_area_km2": 68.5863,
-        "population_exposed": 50063,
-        "buildings_flooded": 11903,
-        "estimated_damage_usd": 161921392.0,
-        "estimated_damage_lkr": 48576417600.0,
-        "roads_inundated_km": 349.26,
-        "critical_facilities_exposed": 4
+        "inundated_area_km2": 37.1673,
+        "population_exposed": 33505,
+        "buildings_flooded": 8900,
+        "estimated_damage_usd": 107211984.0,
+        "estimated_damage_lkr": 32163595200.0,
+        "roads_inundated_km": 243.348,
+        "critical_facilities_exposed": 3
       }
     ],
     "critical_facilities_by_scenario": {
@@ -103,71 +105,66 @@
         {
           "name": "Bandaranayake Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.57
+          "depth_m": 0.56
         }
       ],
       "major_flood_4m": [
         {
-          "name": "Dharmapala Vidyalaya",
-          "amenity": "school",
-          "depth_m": 0.45
-        },
-        {
           "name": "Bandaranayake Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 1.16
+          "depth_m": 1.15
         }
       ],
       "critical_flood_6m": [
         {
           "name": "Dharmapala Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.9
+          "depth_m": 0.66
         },
         {
           "name": "Buddhist Primary School",
           "amenity": "school",
-          "depth_m": 0.7
-        },
-        {
-          "name": "AURA AESTHETICS CLINIC",
-          "amenity": "hospital",
-          "depth_m": 0.3
+          "depth_m": 0.38
         },
         {
           "name": "Bandaranayake Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 1.74
+          "depth_m": 1.73
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.1236,
-    "calibrated_threshold": 0.625,
-    "random_forest_roc_auc": 0.8771,
-    "gradient_boosting_roc_auc": 0.8812,
-    "ensemble_roc_auc": 0.8812,
-    "ensemble_pr_auc": 0.4972,
-    "ensemble_f1_score": 0.4983,
-    "ensemble_precision": 0.3631,
-    "ensemble_recall": 0.7937,
+    "positive_flood_fraction": 0.1037,
+    "calibrated_threshold": 0.424,
+    "random_forest_roc_auc": 0.8945,
+    "gradient_boosting_roc_auc": 0.8952,
+    "ensemble_roc_auc": 0.8697,
+    "ensemble_pr_auc": 0.4395,
+    "ensemble_brier_score": 0.0807,
+    "ensemble_f1_score": 0.5007,
+    "ensemble_fbeta_07": 0.4866,
+    "ensemble_precision": 0.4617,
+    "ensemble_false_alarm_ratio": 0.5383,
+    "ensemble_recall": 0.5468,
     "feature_importances": {
-      "dem_conditioned": 0.2542,
-      "hand_m": 0.177,
-      "worldcover_lulc": 0.1116,
-      "s2_ndwi": 0.0873,
-      "twi": 0.0809,
-      "slope_deg": 0.0731,
-      "scs_cn": 0.0677,
-      "s2_ndvi": 0.052,
-      "drainage_density": 0.0257,
-      "dist_to_river_m": 0.0242,
-      "flow_accum": 0.0235,
-      "spi": 0.0229
+      "dem_conditioned": 0.2391,
+      "hand_m": 0.1532,
+      "worldcover_lulc": 0.1104,
+      "s2_ndwi": 0.0806,
+      "twi": 0.0779,
+      "scs_cn": 0.0698,
+      "slope_deg": 0.0628,
+      "s2_ndvi": 0.0595,
+      "gpm_imerg_extreme_mm": 0.0386,
+      "drainage_density": 0.0352,
+      "flow_accum": 0.0251,
+      "dist_to_river_m": 0.0251,
+      "spi": 0.0228
     }
   },
-  "exported_at_utc": "2026-12-30T05:35:28.746874+00:00"
+  "exported_at_utc": "2026-12-31T16:34:50.911274+00:00"
 }

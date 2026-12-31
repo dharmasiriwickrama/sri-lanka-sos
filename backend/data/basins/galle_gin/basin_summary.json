@@ -30,9 +30,11 @@
     "dem_source": "projects/sat-io/open-datasets/FABDEM",
     "levee_cells_burned": 813,
     "levee_crest_burn_m": 3.2,
-    "calibrated_attenuation_m_per_km": 0.35,
-    "hand_vs_sar_jrc_csi": 0.2999,
-    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+    "protected_minor_polder_km2": 23.511,
+    "ocean_water_masked_km2": 43.166,
+    "calibrated_attenuation_m_per_km": 1.0,
+    "hand_vs_sar_jrc_csi": 0.1134,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
     "study_area": "Galle / Baddegama (Gin Ganga Lower Basin), Sri Lanka",
@@ -41,20 +43,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 220.6467,
-        "population_exposed": 338371
+        "area_km2": 273.5712,
+        "population_exposed": 345214
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 51.8886,
-        "population_exposed": 7400
+        "area_km2": 1.953,
+        "population_exposed": 685
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 2.9889,
-        "population_exposed": 128
+        "area_km2": 0.0,
+        "population_exposed": 0
       },
       {
         "hazard_class_id": 4,
@@ -67,35 +69,35 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 0.55,
-        "inundated_area_km2": 8.352,
-        "population_exposed": 913,
-        "buildings_flooded": 19,
-        "estimated_damage_usd": 84494.33,
-        "estimated_damage_lkr": 25348298.0,
-        "roads_inundated_km": 12.887,
+        "inundated_area_km2": 1.4805,
+        "population_exposed": 531,
+        "buildings_flooded": 5,
+        "estimated_damage_usd": 23496.09,
+        "estimated_damage_lkr": 7048826.0,
+        "roads_inundated_km": 6.13,
         "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 1.5,
-        "inundated_area_km2": 40.3416,
-        "population_exposed": 30220,
-        "buildings_flooded": 3363,
-        "estimated_damage_usd": 26127522.0,
-        "estimated_damage_lkr": 7838256600.0,
-        "roads_inundated_km": 188.808,
-        "critical_facilities_exposed": 5
+        "inundated_area_km2": 16.2018,
+        "population_exposed": 19919,
+        "buildings_flooded": 1834,
+        "estimated_damage_usd": 13977431.0,
+        "estimated_damage_lkr": 4193229300.0,
+        "roads_inundated_km": 108.753,
+        "critical_facilities_exposed": 3
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 2.5,
-        "inundated_area_km2": 51.2145,
-        "population_exposed": 42116,
-        "buildings_flooded": 4947,
-        "estimated_damage_usd": 57988048.0,
-        "estimated_damage_lkr": 17396414400.0,
-        "roads_inundated_km": 274.481,
-        "critical_facilities_exposed": 7
+        "inundated_area_km2": 24.4494,
+        "population_exposed": 32811,
+        "buildings_flooded": 3688,
+        "estimated_damage_usd": 39658912.0,
+        "estimated_damage_lkr": 11897673600.0,
+        "roads_inundated_km": 185.778,
+        "critical_facilities_exposed": 5
       }
     ],
     "critical_facilities_by_scenario": {
@@ -104,95 +106,79 @@
         {
           "name": "Anuladevi girl school",
           "amenity": "school",
-          "depth_m": 0.64
+          "depth_m": 0.58
         },
         {
           "name": "nan",
           "amenity": "police",
-          "depth_m": 0.55
+          "depth_m": 0.31
         },
         {
           "name": "Malharasulliya Boys College",
           "amenity": "school",
-          "depth_m": 0.57
-        },
-        {
-          "name": "Jennath International School",
-          "amenity": "school",
-          "depth_m": 0.47
-        },
-        {
-          "name": "Sudarma College",
-          "amenity": "school",
-          "depth_m": 0.47
+          "depth_m": 0.39
         }
       ],
       "critical_flood_6m": [
         {
           "name": "Anuladevi girl school",
           "amenity": "school",
-          "depth_m": 1.09
+          "depth_m": 1.03
         },
         {
           "name": "nan",
           "amenity": "police",
-          "depth_m": 1.0
-        },
-        {
-          "name": "nan",
-          "amenity": "nan",
-          "depth_m": 0.37
+          "depth_m": 0.76
         },
         {
           "name": "Malharasulliya Boys College",
           "amenity": "school",
-          "depth_m": 1.02
+          "depth_m": 0.84
         },
         {
           "name": "Jennath International School",
           "amenity": "school",
-          "depth_m": 0.92
-        },
-        {
-          "name": "Srikatha Medical Center",
-          "amenity": "clinic",
-          "depth_m": 0.39
+          "depth_m": 0.55
         },
         {
           "name": "Sudarma College",
           "amenity": "school",
-          "depth_m": 0.92
+          "depth_m": 0.54
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0819,
-    "calibrated_threshold": 0.65,
-    "random_forest_roc_auc": 0.9141,
-    "gradient_boosting_roc_auc": 0.9118,
-    "ensemble_roc_auc": 0.9143,
-    "ensemble_pr_auc": 0.403,
-    "ensemble_f1_score": 0.5154,
-    "ensemble_precision": 0.3971,
-    "ensemble_recall": 0.7343,
+    "positive_flood_fraction": 0.081,
+    "calibrated_threshold": 0.275,
+    "random_forest_roc_auc": 0.9068,
+    "gradient_boosting_roc_auc": 0.9044,
+    "ensemble_roc_auc": 0.8576,
+    "ensemble_pr_auc": 0.3486,
+    "ensemble_brier_score": 0.0632,
+    "ensemble_f1_score": 0.3933,
+    "ensemble_fbeta_07": 0.3963,
+    "ensemble_precision": 0.4021,
+    "ensemble_false_alarm_ratio": 0.5979,
+    "ensemble_recall": 0.3849,
     "feature_importances": {
-      "slope_deg": 0.1837,
-      "worldcover_lulc": 0.1651,
-      "hand_m": 0.1431,
-      "scs_cn": 0.1318,
-      "dem_conditioned": 0.1227,
-      "s2_ndvi": 0.0598,
-      "s2_ndwi": 0.0581,
-      "twi": 0.0375,
-      "drainage_density": 0.026,
-      "gpm_imerg_extreme_mm": 0.0241,
-      "flow_accum": 0.0168,
-      "spi": 0.0163,
-      "dist_to_river_m": 0.0149
+      "slope_deg": 0.1751,
+      "hand_m": 0.1635,
+      "worldcover_lulc": 0.1443,
+      "scs_cn": 0.1205,
+      "dem_conditioned": 0.1085,
+      "s2_ndwi": 0.0679,
+      "s2_ndvi": 0.0535,
+      "twi": 0.0473,
+      "gpm_imerg_extreme_mm": 0.0361,
+      "drainage_density": 0.0323,
+      "flow_accum": 0.0188,
+      "spi": 0.0168,
+      "dist_to_river_m": 0.0154
     }
   },
-  "exported_at_utc": "2026-12-30T05:33:52.504791+00:00"
+  "exported_at_utc": "2026-12-31T16:43:31.262364+00:00"
 }

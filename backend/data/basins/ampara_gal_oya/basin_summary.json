@@ -30,9 +30,11 @@
     "dem_source": "projects/sat-io/open-datasets/FABDEM",
     "levee_cells_burned": 114,
     "levee_crest_burn_m": 3.2,
+    "protected_minor_polder_km2": 0.0,
+    "ocean_water_masked_km2": 10.228,
     "calibrated_attenuation_m_per_km": 0.35,
-    "hand_vs_sar_jrc_csi": 0.3109,
-    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+    "hand_vs_sar_jrc_csi": 0.2685,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
     "study_area": "Ampara / Kalmunai (Gal Oya & Heda Oya Basin), Sri Lanka",
@@ -41,25 +43,25 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 229.0302,
-        "population_exposed": 147451
+        "area_km2": 276.4305,
+        "population_exposed": 149501
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 81.6093,
-        "population_exposed": 3620
+        "area_km2": 52.2954,
+        "population_exposed": 2547
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 23.3928,
-        "population_exposed": 1345
+        "area_km2": 5.3073,
+        "population_exposed": 368
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 0.0009,
+        "area_km2": 0.0,
         "population_exposed": 0
       }
     ],
@@ -67,34 +69,34 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.5,
-        "inundated_area_km2": 43.1919,
-        "population_exposed": 3990,
-        "buildings_flooded": 80,
-        "estimated_damage_usd": 909763.94,
-        "estimated_damage_lkr": 272929181.0,
-        "roads_inundated_km": 77.753,
+        "inundated_area_km2": 39.3183,
+        "population_exposed": 3861,
+        "buildings_flooded": 76,
+        "estimated_damage_usd": 875704.81,
+        "estimated_damage_lkr": 262711444.0,
+        "roads_inundated_km": 66.437,
         "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 2.5,
-        "inundated_area_km2": 69.1623,
-        "population_exposed": 5902,
-        "buildings_flooded": 140,
-        "estimated_damage_usd": 2323056.75,
-        "estimated_damage_lkr": 696917025.0,
-        "roads_inundated_km": 132.02,
+        "inundated_area_km2": 61.8687,
+        "population_exposed": 5777,
+        "buildings_flooded": 138,
+        "estimated_damage_usd": 2284798.75,
+        "estimated_damage_lkr": 685439625.0,
+        "roads_inundated_km": 116.736,
         "critical_facilities_exposed": 1
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 3.6,
-        "inundated_area_km2": 89.2368,
-        "population_exposed": 8093,
-        "buildings_flooded": 227,
-        "estimated_damage_usd": 4306769.0,
-        "estimated_damage_lkr": 1292030700.0,
-        "roads_inundated_km": 184.4,
+        "inundated_area_km2": 80.5716,
+        "population_exposed": 7929,
+        "buildings_flooded": 221,
+        "estimated_damage_usd": 4248234.5,
+        "estimated_damage_lkr": 1274470350.0,
+        "roads_inundated_km": 165.824,
         "critical_facilities_exposed": 4
       }
     ],
@@ -133,31 +135,35 @@
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
     "training_pixels": 20000,
     "positive_flood_fraction": 0.1619,
-    "calibrated_threshold": 0.575,
-    "random_forest_roc_auc": 0.8573,
-    "gradient_boosting_roc_auc": 0.8553,
-    "ensemble_roc_auc": 0.8589,
-    "ensemble_pr_auc": 0.535,
-    "ensemble_f1_score": 0.5401,
-    "ensemble_precision": 0.4376,
-    "ensemble_recall": 0.7054,
+    "calibrated_threshold": 0.573,
+    "random_forest_roc_auc": 0.8583,
+    "gradient_boosting_roc_auc": 0.8528,
+    "ensemble_roc_auc": 0.8471,
+    "ensemble_pr_auc": 0.5304,
+    "ensemble_brier_score": 0.1026,
+    "ensemble_f1_score": 0.4862,
+    "ensemble_fbeta_07": 0.528,
+    "ensemble_precision": 0.6322,
+    "ensemble_false_alarm_ratio": 0.3678,
+    "ensemble_recall": 0.395,
     "feature_importances": {
-      "slope_deg": 0.217,
-      "worldcover_lulc": 0.1283,
-      "scs_cn": 0.1251,
-      "hand_m": 0.1188,
-      "dem_conditioned": 0.0877,
-      "s2_ndwi": 0.0804,
-      "s2_ndvi": 0.0747,
-      "twi": 0.0543,
-      "drainage_density": 0.0276,
-      "gpm_imerg_extreme_mm": 0.0261,
-      "spi": 0.0238,
-      "dist_to_river_m": 0.0202,
-      "flow_accum": 0.0161
+      "slope_deg": 0.2111,
+      "scs_cn": 0.1205,
+      "worldcover_lulc": 0.1203,
+      "hand_m": 0.1176,
+      "s2_ndwi": 0.0829,
+      "dem_conditioned": 0.0829,
+      "s2_ndvi": 0.0757,
+      "twi": 0.0567,
+      "gpm_imerg_extreme_mm": 0.0425,
+      "drainage_density": 0.0275,
+      "spi": 0.0242,
+      "dist_to_river_m": 0.0215,
+      "flow_accum": 0.0165
     }
   },
-  "exported_at_utc": "2026-12-30T05:43:16.058179+00:00"
+  "exported_at_utc": "2026-12-31T17:33:34.770250+00:00"
 }
