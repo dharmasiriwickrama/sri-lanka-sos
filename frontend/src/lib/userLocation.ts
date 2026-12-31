@@ -196,19 +196,19 @@ export function buildUserLocationPopupHtml(risk: UserLocationRiskProfile, focusH
     return "";
   })();
 
-  return `<div style="font-family:sans-serif;font-size:12px;color:#f1f5f9;line-height:1.45;min-width:230px">
-    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;padding-right:16px">
+  return `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:12px;background:#0b1628;color:#f8fafc;line-height:1.45;min-width:230px;padding:10px 12px;border-radius:8px">
+    <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:4px;padding-right:22px">
       <span style="font-weight:800;font-size:13px;color:#ffffff">📍 Your Location</span>
       <span style="background:${badgeBg};color:#ffffff;font-weight:700;font-size:10px;padding:2px 7px;border-radius:4px">${esc(lvl)} RISK</span>
     </div>
-    <div style="font-weight:700;color:#38bdf8;font-size:13px">${esc(loc.gn_division)}</div>
+    <div style="font-weight:700;color:#7dd3fc;font-size:13px">${esc(loc.gn_division)}</div>
     <div style="font-size:11px;color:#cbd5e1;margin-bottom:6px">${esc(loc.ds_division)} DS • ${esc(loc.district)} • Elev ${esc(loc.elev_m ?? "—")}m • HAND ${esc(loc.hand_30m_m ?? "—")}m</div>
-    ${focusRow ? `<div style="background:rgba(30,41,59,0.85);border-left:3px solid ${badgeBg};padding:5px 7px;border-radius:4px;margin-bottom:6px;font-size:11px;color:#e2e8f0">${focusRow}</div>` : ""}
+    ${focusRow ? `<div style="background:rgba(30,41,59,0.92);border-left:3px solid ${badgeBg};padding:5px 7px;border-radius:4px;margin-bottom:6px;font-size:11px;color:#f1f5f9">${focusRow}</div>` : ""}
     <div style="font-size:11px;color:#e2e8f0">
       <div>• <b style="color:#ffffff">River:</b> ${esc(rv.level || "Normal")} • <b style="color:#ffffff">Flash:</b> ${esc(uf.level || "Low")} (${esc(uf.score ?? 0)})</div>
       <div>• <b style="color:#ffffff">Landslide:</b> ${esc(ls.level || "Low")} (${esc(ls.score_pct ?? 0)}%) • <b style="color:#ffffff">Storm:</b> ${esc(lt.level || "Low")}</div>
       ${rg ? `<div>• <b style="color:#ffffff">Rain Gauge (${esc(rg.distance_km)} km):</b> ${esc(rg.station_name)} (${esc(rg.rain_24h_mm ?? 0)}mm/24h)</div>` : ""}
     </div>
-    <div style="font-size:10px;color:#94a3b8;margin-top:6px;border-top:1px solid #334155;padding-top:5px">${esc(risk.safety_advice)}</div>
+    <div style="font-size:10px;color:#cbd5e1;margin-top:6px;border-top:1px solid #334155;padding-top:5px">${esc(risk.safety_advice)}</div>
   </div>`;
 }

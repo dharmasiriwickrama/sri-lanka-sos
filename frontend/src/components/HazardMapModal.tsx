@@ -2,7 +2,6 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
-import "maplibre-gl/dist/maplibre-gl.css";
 import { Crosshair, X } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { formatSriLankaDateTime } from "@/lib/time";
@@ -193,12 +192,12 @@ function popupHtml(title: string, subtitle: string, rows: [string, string][]): s
   const body = rows
     .map(
       ([k, v]) =>
-        `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px"><span style="color:#94a3b8">${k}</span><span style="color:#f8fafc;font-weight:600;font-family:monospace">${v}</span></div>`
+        `<div style="display:flex;justify-content:space-between;gap:12px;margin-top:3px"><span style="color:#cbd5e1">${k}</span><span style="color:#ffffff;font-weight:600;font-family:monospace;text-align:right">${v}</span></div>`
     )
     .join("");
-  return `<div style="color:#f1f5f9;font-size:12px;line-height:1.4;min-width:200px">
-    <div style="font-weight:700;font-size:13px;color:#38bdf8">${title}</div>
-    <div style="font-size:11px;color:#cbd5e1;margin-bottom:6px">${subtitle}</div>
+  return `<div style="font-family:system-ui,-apple-system,sans-serif;background:#0b1628;color:#f8fafc;font-size:12px;line-height:1.45;min-width:215px;padding:10px 12px;border-radius:8px">
+    <div style="font-weight:800;font-size:13px;color:#7dd3fc;padding-right:20px">${title}</div>
+    <div style="font-size:11px;color:#e2e8f0;margin-bottom:6px">${subtitle}</div>
     ${body}
   </div>`;
 }
@@ -726,7 +725,7 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
       userMarkerRef.current = null;
     }
     const el = createUserMarkerElement(risk.overall_risk_level);
-    const popup = new maplibregl.Popup({ maxWidth: "320px", offset: 14 }).setHTML(
+    const popup = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "320px", offset: 14 }).setHTML(
       buildUserLocationPopupHtml(risk, focusHazard || undefined)
     );
     const marker = new maplibregl.Marker({ element: el })
@@ -854,7 +853,7 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
     const openPopupForFeature = (f: any, lngLat: maplibregl.LngLatLike) => {
       if (!f?.properties) return;
       if (f.properties.html) {
-        new maplibregl.Popup({ maxWidth: "300px", closeButton: true })
+        new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "310px", closeButton: true })
           .setLngLat(lngLat)
           .setHTML(f.properties.html)
           .addTo(map);
@@ -1197,14 +1196,14 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4"
+      className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
       onClick={onClose}
     >
       <div
-        className="w-full max-w-5xl rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl overflow-hidden flex flex-col"
+        className="w-full max-w-5xl rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]"
         onClick={(e) => e.stopPropagation()}
       >
-        <div className="px-5 py-3.5 border-b border-slate-800 flex flex-wrap items-center justify-between gap-3">
+        <div className="px-4 sm:px-5 py-3 border-b border-slate-800 flex flex-wrap items-center justify-between gap-2.5 shrink-0">
           <div>
             <h3 className="text-base font-bold text-white">{meta.title}</h3>
             <p className="text-xs text-slate-400">
@@ -1248,7 +1247,7 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
           </div>
         )}
 
-        <div className="relative h-[540px] w-full bg-slate-950">
+        <div className="relative flex-1 min-h-0 h-[62dvh] min-h-[300px] max-h-[540px] w-full bg-slate-950">
           <div ref={containerRef} className="w-full h-full" />
 
           {showUserBadge && userRisk && (

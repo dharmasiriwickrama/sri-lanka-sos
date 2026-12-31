@@ -77,7 +77,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
       userMarkerRef.current = null;
     }
     const el = createUserMarkerElement(risk.overall_risk_level);
-    const popup = new maplibregl.Popup({ maxWidth: "320px", offset: 14 }).setHTML(
+    const popup = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "320px", offset: 14 }).setHTML(
       buildUserLocationPopupHtml(risk, "hand_30m")
     );
     const marker = new maplibregl.Marker({ element: el })
@@ -121,21 +121,21 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
     const expTxt = gn.exposure_class ? `${escapeHtml(gn.exposure_class)}${builtTxt ? ` (${builtTxt})` : ""}` : "";
     const bundWarn =
       gn.bund_status === "Bund Overtop Risk"
-        ? `<div style="margin-top:4px;padding:2px 6px;border-radius:4px;background:rgba(245,158,11,0.2);border:1px solid rgba(245,158,11,0.5);color:#fde68a;font-size:10px;font-weight:700">⚠ Bund Overtop Risk (${escapeHtml(gn.polder_name || "Flood Bund")})</div>`
+        ? `<div style="margin-top:5px;padding:3px 7px;border-radius:4px;background:rgba(245,158,11,0.22);border:1px solid rgba(245,158,11,0.55);color:#fde68a;font-size:10px;font-weight:700">⚠ Bund Overtop Risk (${escapeHtml(gn.polder_name || "Flood Bund")})</div>`
         : "";
-    return `<div style="font-family:sans-serif;font-size:12px;color:#f1f5f9;line-height:1.5;min-width:225px;padding-right:14px">
-      <div style="font-weight:800;font-size:13px;color:#ffffff;margin-bottom:2px">${escapeHtml(gn.gn_division)}</div>
-      <div style="font-size:11px;color:#38bdf8;font-weight:600;margin-bottom:6px">${escapeHtml(gn.ds_division)} DS • ${escapeHtml(gn.district)}</div>
-      <div style="display:inline-block;padding:3px 7px;border-radius:5px;background:${badgeBg};color:#ffffff;font-weight:700;font-size:11px;margin-bottom:6px">
+    return `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:12px;background:#0b1628;color:#f8fafc;line-height:1.5;min-width:230px;padding:10px 12px;border-radius:8px">
+      <div style="font-weight:800;font-size:13px;color:#ffffff;margin-bottom:2px;padding-right:22px">${escapeHtml(gn.gn_division)}</div>
+      <div style="font-size:11px;color:#7dd3fc;font-weight:600;margin-bottom:6px">${escapeHtml(gn.ds_division)} DS • ${escapeHtml(gn.district)}</div>
+      <div style="display:inline-block;padding:3px 8px;border-radius:5px;background:${badgeBg};color:#ffffff;font-weight:700;font-size:11px;margin-bottom:6px">
         ${isLive ? "ETA:" : "Est. ETA:"} ${escapeHtml(gn.eta_label)} (${escapeHtml(gn.eta_clock_slst)})
       </div>
-      <div style="font-size:11px;color:#e2e8f0"><b style="color:#ffffff">Basis:</b> ${escapeHtml(gn.arrival_basis)}</div>
+      <div style="font-size:11px;color:#f1f5f9"><b style="color:#ffffff">Basis:</b> ${escapeHtml(gn.arrival_basis)}</div>
       ${expTxt ? `<div style="font-size:11px;color:#a7f3d0;margin-top:2px"><b style="color:#ffffff">Exposure:</b> ${expTxt}${gn.population ? ` • Pop ~${Number(gn.population).toLocaleString()}` : ""}</div>` : ""}
-      <div style="font-size:11px;color:#cbd5e1;margin-top:3px">
-        30m HAND: <b style="color:#38bdf8">${escapeHtml(gn.hand_30m_m)}m</b> • Gauge dist: <b style="color:#ffffff">${escapeHtml(gn.distance_from_gauge_km)} km</b>
+      <div style="font-size:11px;color:#e2e8f0;margin-top:3px">
+        30m HAND: <b style="color:#7dd3fc">${escapeHtml(gn.hand_30m_m)}m</b> • Gauge dist: <b style="color:#ffffff">${escapeHtml(gn.distance_from_gauge_km)} km</b>
       </div>
       ${bundWarn}
-      ${gn.reach_name ? `<div style="font-size:10px;color:#94a3b8;margin-top:4px;border-top:1px solid #334155;padding-top:4px">${escapeHtml(gn.reach_name)}${gn.gauge ? ` (${escapeHtml(gn.gauge)})` : ""}</div>` : ""}
+      ${gn.reach_name ? `<div style="font-size:10px;color:#cbd5e1;margin-top:5px;border-top:1px solid #334155;padding-top:4px">${escapeHtml(gn.reach_name)}${gn.gauge ? ` (${escapeHtml(gn.gauge)})` : ""}</div>` : ""}
     </div>`;
   };
 
@@ -149,7 +149,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
     }
     map.flyTo({ center: [Number(gn.lon), Number(gn.lat)], zoom: Math.max(map.getZoom(), 13), duration: 500 });
     mapContainerRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
-    activePopupRef.current = new maplibregl.Popup({ maxWidth: "310px" })
+    activePopupRef.current = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "320px" })
       .setLngLat([Number(gn.lon), Number(gn.lat)])
       .setHTML(buildGnPopupHtml(gn, modalAheadIsLive))
       .addTo(map);
@@ -387,7 +387,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
             if (activePopupRef.current) {
               activePopupRef.current.remove();
             }
-            activePopupRef.current = new maplibregl.Popup({ maxWidth: "310px" })
+            activePopupRef.current = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "320px" })
               .setLngLat(coords)
               .setHTML(buildGnPopupHtml(props, fetchedAheadLive))
               .addTo(map);
@@ -409,19 +409,19 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
             const conf = props.confidence_tier || "30m Bare-Earth FABDEM HAND";
             const areaTxt = props.area_km2 != null ? `${Number(props.area_km2).toFixed(2)} km²` : "";
             const reachHeader = props.reach_name
-              ? `<div style="font-size:11px;color:#38bdf8;font-weight:700;margin-bottom:3px">${escapeHtml(props.reach_name)} (${escapeHtml(props.live_gauge || "Local Gauge")}: ${escapeHtml(props.live_status || "Normal")})</div>`
+              ? `<div style="font-size:11px;color:#7dd3fc;font-weight:700;margin-bottom:3px;padding-right:22px">${escapeHtml(props.reach_name)} (${escapeHtml(props.live_gauge || "Local Gauge")}: ${escapeHtml(props.live_status || "Normal")})</div>`
               : "";
             if (activePopupRef.current) {
               activePopupRef.current.remove();
             }
-            activePopupRef.current = new maplibregl.Popup({ maxWidth: "300px" })
+            activePopupRef.current = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "310px" })
               .setLngLat(e.lngLat)
               .setHTML(
-                `<div style="font-family:sans-serif;font-size:12px;color:#f1f5f9;line-height:1.45;padding-right:14px">
+                `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:12px;background:#0b1628;color:#f8fafc;line-height:1.45;padding:10px 12px;border-radius:8px">
                   ${reachHeader}
-                  <div style="font-weight:800;color:#ffffff;margin-bottom:3px">Flood Depth: ${escapeHtml(rangeTxt)}</div>
-                  <div style="color:#e2e8f0;margin-bottom:5px">${escapeHtml(guidance)}</div>
-                  <div style="font-size:11px;color:#cbd5e1;border-top:1px solid #334155;padding-top:4px">Confidence: <b style="color:#38bdf8">${escapeHtml(conf)}</b>${areaTxt ? ` • Band area: ${areaTxt}` : ""}</div>
+                  <div style="font-weight:800;color:#ffffff;margin-bottom:3px;padding-right:20px">Flood Depth: ${escapeHtml(rangeTxt)}</div>
+                  <div style="color:#f1f5f9;margin-bottom:5px">${escapeHtml(guidance)}</div>
+                  <div style="font-size:11px;color:#cbd5e1;border-top:1px solid #334155;padding-top:4px">Confidence: <b style="color:#7dd3fc">${escapeHtml(conf)}</b>${areaTxt ? ` • Band area: ${areaTxt}` : ""}</div>
                 </div>`
               )
               .addTo(map);
@@ -999,11 +999,11 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
 
       {isModalOpen && (
         <div
-          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-6"
+          className="fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-2 sm:p-4"
           onClick={closeModal}
         >
           <div
-            className="w-full max-w-5xl rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[92vh]"
+            className="w-full max-w-5xl rounded-2xl border border-slate-700 bg-slate-900 shadow-2xl overflow-hidden flex flex-col max-h-[92dvh]"
             onClick={(e) => e.stopPropagation()}
           >
             <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-slate-800 bg-slate-950/85 shrink-0">
@@ -1080,14 +1080,14 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
               </div>
             </div>
 
-            <div className="flex-1 overflow-y-auto overscroll-contain">
+            <div className="flex-1 min-h-0 overflow-y-auto overscroll-contain">
               {locError && (
                 <div className="px-4 py-1.5 bg-rose-950/70 border-b border-rose-500/40 text-[11px] text-rose-200">
                   Location error: {locError}
                 </div>
               )}
 
-              <div className="relative w-full h-[270px] sm:h-[340px] md:h-[380px] bg-slate-950">
+              <div className="relative w-full h-[250px] sm:h-[320px] md:h-[360px] bg-slate-950 shrink-0">
                 <div ref={mapContainerRef} className="w-full h-full" />
                 {showUserBadge && userRisk && (
                   <UserLocationRiskBadge
@@ -1153,7 +1153,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
               </div>
 
               {/* Ahead Flooding GN Divisions & Flood Arrival Time (ETA) Panel — fully visible & scrollable on every device */}
-              <div className="px-4 py-3 border-t border-slate-800 bg-slate-950/90 space-y-2">
+              <div className="px-4 py-3 border-t border-slate-800 bg-slate-950/90 space-y-2.5">
                 <div className="flex flex-wrap items-center justify-between gap-2">
                   <div className="text-xs font-semibold text-white flex flex-wrap items-center gap-1.5">
                     <Clock className="w-3.5 h-3.5 text-amber-300 shrink-0" />
@@ -1162,10 +1162,16 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                       className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
                         modalAheadIsLive
                           ? "bg-rose-500/20 text-rose-200 border-rose-400/40"
+                          : mapStage === "live_per_reach"
+                          ? "bg-emerald-500/15 text-emerald-200 border-emerald-500/40"
                           : "bg-cyan-500/15 text-cyan-200 border-cyan-500/35"
                       }`}
                     >
-                      {modalAheadIsLive ? "LIVE ALERT ETA (SLST)" : "STAGE PREVIEW ETA"} • {modalAheadGns.length} GNs
+                      {modalAheadIsLive
+                        ? `LIVE ALERT ETA (SLST) • ${modalAheadGns.length} GNs`
+                        : mapStage === "live_per_reach"
+                        ? "LIVE NOW • ALL REACHES NORMAL (0 GNs)"
+                        : `${STAGE_LABELS[mapStage].short.toUpperCase()} PREVIEW • ${modalAheadGns.length} GNs`}
                     </span>
                   </div>
                   <div className="flex flex-wrap items-center gap-2">
@@ -1181,7 +1187,9 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                     >
                       {!includeNonResidential ? "Built-Up / Residential First" : "Showing All (+ Paddy/Wetlands)"}
                     </button>
-                    <span className="text-[10px] text-slate-400">Click any GN row to zoom &amp; pin</span>
+                    {modalAheadGns.length > 0 && (
+                      <span className="text-[10px] text-slate-400">Click any GN row to zoom &amp; pin</span>
+                    )}
                   </div>
                 </div>
 
@@ -1213,10 +1221,27 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                 {modalAheadLoading ? (
                   <div className="text-[11px] font-mono text-slate-400 py-2">Computing 30m FABDEM valley-floor GN divisions &amp; flood-wave arrival ETAs...</div>
                 ) : modalAheadGns.length === 0 ? (
-                  <div className="text-[11px] text-slate-400 py-1">
-                    {mapStage === "live_per_reach"
-                      ? "No active flood alert reaches along this river right now. Select Minor, Major, or Critical Flood above to preview GN divisions ahead and arrival times."
-                      : "No inhabited unprotected valley-floor GN centroids matched within this stage footprint."}
+                  <div className="rounded-lg border border-emerald-500/30 bg-emerald-950/25 p-3 text-xs text-slate-200 space-y-2">
+                    <div className="text-emerald-200 font-medium">
+                      {mapStage === "live_per_reach"
+                        ? "All river reaches along this corridor are currently Normal (within river banks — 0 active flooding GN divisions right now)."
+                        : "No inhabited unprotected valley-floor GN centroids matched within this stage footprint."}
+                    </div>
+                    {mapStage === "live_per_reach" && (
+                      <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                        <span className="text-[11px] text-slate-400 mr-1">Preview flood-prone GNs &amp; ETAs for:</span>
+                        {(Object.keys(STAGE_LABELS) as StageKey[]).map((sk) => (
+                          <button
+                            key={sk}
+                            type="button"
+                            onClick={() => setMapStage(sk)}
+                            className={`px-2.5 py-1 rounded text-[11px] font-semibold border transition hover:brightness-110 ${STAGE_LABELS[sk].badge}`}
+                          >
+                            {STAGE_LABELS[sk].short}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                   </div>
                 ) : (
                   <div className="overflow-x-auto max-h-[240px] overflow-y-auto rounded-lg border border-slate-800/80">
@@ -1296,23 +1321,55 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
 
             {selectedCorridor ? (
               (() => {
+                const isLiveNormal =
+                  mapStage === "live_per_reach" &&
+                  Number(selectedCorridor.active_reaches_count || 0) === 0 &&
+                  !selectedCorridor.has_active_alert;
                 const refSk: StageKey = mapStage === "live_per_reach" ? "major_flood_4m" : mapStage;
                 const comb = selectedCorridor.combined_scenarios?.[refSk];
                 return (
-                  <div className="px-4 py-3 border-t border-slate-800 bg-slate-950/60 text-xs flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap gap-4 font-mono">
-                      <span className="text-sky-300">
-                        Corridor Area ({STAGE_LABELS[refSk].short}): {comb ? `${comb.inundated_area_km2} km²` : "—"}
-                      </span>
-                      <span className="text-amber-300">Roads: {comb ? `${comb.roads_inundated_km} km` : "—"}</span>
-                      <span className="text-white">Buildings: {comb?.buildings_flooded ?? "—"}</span>
-                      <span className="text-rose-300">
-                        Est. Damage: {comb ? `$${(Number(comb.estimated_damage_usd) / 1_000_000).toFixed(2)}M USD` : "—"}
-                      </span>
-                      <span className="text-cyan-300">
-                        Critical Facilities: {comb?.critical_facilities_count ?? "—"}
-                      </span>
-                    </div>
+                  <div className="px-4 py-3 pb-4 border-t border-slate-800 bg-slate-950/80 text-xs space-y-2">
+                    {isLiveNormal ? (
+                      <div className="flex flex-wrap items-center justify-between gap-2 font-mono">
+                        <span className="text-emerald-300 font-semibold">
+                          Live Active Inundation: 0.0 km² • 0 Roads • 0 Buildings (All Reaches Normal)
+                        </span>
+                        {comb && (
+                          <span className="text-[10px] text-slate-400">
+                            Major Flood Scenario Ref: {comb.inundated_area_km2} km² • {comb.roads_inundated_km} km roads •{" "}
+                            {Number(comb.buildings_flooded || 0).toLocaleString()} bldgs • $
+                            {(Number(comb.estimated_damage_usd) / 1_000_000).toFixed(2)}M USD
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 font-mono">
+                        <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                          <div className="text-[10px] text-slate-400">Area ({STAGE_LABELS[refSk].short})</div>
+                          <div className="text-sky-300 font-semibold">{comb ? `${comb.inundated_area_km2} km²` : "—"}</div>
+                        </div>
+                        <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                          <div className="text-[10px] text-slate-400">Roads Exposed</div>
+                          <div className="text-amber-300 font-semibold">{comb ? `${comb.roads_inundated_km} km` : "—"}</div>
+                        </div>
+                        <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                          <div className="text-[10px] text-slate-400">Buildings</div>
+                          <div className="text-white font-semibold">
+                            {comb?.buildings_flooded != null ? Number(comb.buildings_flooded).toLocaleString() : "—"}
+                          </div>
+                        </div>
+                        <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                          <div className="text-[10px] text-slate-400">Est. Damage</div>
+                          <div className="text-rose-300 font-semibold">
+                            {comb ? `$${(Number(comb.estimated_damage_usd) / 1_000_000).toFixed(2)}M USD` : "—"}
+                          </div>
+                        </div>
+                        <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                          <div className="text-[10px] text-slate-400">Critical Facilities</div>
+                          <div className="text-cyan-300 font-semibold">{comb?.critical_facilities_count ?? "—"}</div>
+                        </div>
+                      </div>
+                    )}
                   </div>
                 );
               })()
@@ -1325,19 +1382,34 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                 );
                 const cal = selectedBasin.fluvial_calibration || {};
                 return (
-                  <div className="px-4 py-3 border-t border-slate-800 bg-slate-950/60 text-xs flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap gap-4 font-mono">
-                      <span className="text-sky-300">Area: {sc ? `${Number(sc.inundated_area_km2).toFixed(1)} km²` : "—"}</span>
-                      <span className="text-amber-300">Roads: {sc ? `${Number(sc.roads_inundated_km).toFixed(1)} km` : "—"}</span>
-                      <span className="text-white">Buildings: {sc?.buildings_flooded ?? "—"}</span>
-                      <span className="text-rose-300">
-                        Est. Damage: {sc ? `$${(Number(sc.estimated_damage_usd) / 1_000_000).toFixed(2)}M USD` : "—"}
-                      </span>
-                      {cal.hand_vs_sar_jrc_csi != null && (
-                        <span className="text-emerald-300">
-                          SAR/JRC CSI: {(Number(cal.hand_vs_sar_jrc_csi) * 100).toFixed(1)}% (att {cal.calibrated_attenuation_m_per_km}m/km)
-                        </span>
-                      )}
+                  <div className="px-4 py-3 pb-4 border-t border-slate-800 bg-slate-950/80 text-xs space-y-2">
+                    <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-2 font-mono">
+                      <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                        <div className="text-[10px] text-slate-400">Area ({STAGE_LABELS[stKey].short})</div>
+                        <div className="text-sky-300 font-semibold">{sc ? `${Number(sc.inundated_area_km2).toFixed(1)} km²` : "—"}</div>
+                      </div>
+                      <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                        <div className="text-[10px] text-slate-400">Roads Exposed</div>
+                        <div className="text-amber-300 font-semibold">{sc ? `${Number(sc.roads_inundated_km).toFixed(1)} km` : "—"}</div>
+                      </div>
+                      <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                        <div className="text-[10px] text-slate-400">Buildings</div>
+                        <div className="text-white font-semibold">
+                          {sc?.buildings_flooded != null ? Number(sc.buildings_flooded).toLocaleString() : "—"}
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                        <div className="text-[10px] text-slate-400">Est. Damage</div>
+                        <div className="text-rose-300 font-semibold">
+                          {sc ? `$${(Number(sc.estimated_damage_usd) / 1_000_000).toFixed(2)}M USD` : "—"}
+                        </div>
+                      </div>
+                      <div className="rounded-lg bg-slate-900/80 border border-slate-800 px-2.5 py-1.5">
+                        <div className="text-[10px] text-slate-400">SAR/JRC CSI</div>
+                        <div className="text-emerald-300 font-semibold">
+                          {cal.hand_vs_sar_jrc_csi != null ? `${(Number(cal.hand_vs_sar_jrc_csi) * 100).toFixed(1)}%` : "—"}
+                        </div>
+                      </div>
                     </div>
                     {facs.length > 0 && (
                       <div className="text-[11px] text-slate-300">
