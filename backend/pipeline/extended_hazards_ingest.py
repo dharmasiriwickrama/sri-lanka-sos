@@ -718,7 +718,7 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             active_ground_gauges = query_dicts(
                 """
                 SELECT station_name, source, district, lat, lon,
-                       rain_15m_mm, rain_1h_mm, rain_3h_mm, rain_24h_mm, rain_72h_mm, nbro_warning_level
+                       rain_15m_mm, rain_1h_mm, rain_3h_mm, rain_24h_mm, rain_72h_mm
                 FROM ground_rain_gauges_live
                 WHERE is_active = TRUE AND lat IS NOT NULL AND lon IS NOT NULL
                 """

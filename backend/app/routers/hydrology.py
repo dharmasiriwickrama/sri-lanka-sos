@@ -442,7 +442,6 @@ def live_30m_basin_models() -> dict[str, Any]:
                 "basin_ground_rain_p90_mm": float(bg_row["p90_rain_24h_mm"]) if bg_row else None,
                 "basin_ground_rain_max_mm": float(bg_row["max_rain_24h_mm"]) if bg_row else None,
                 "basin_ground_gauges": int(bg_row["active_gauges"]) if bg_row else 0,
-                "basin_nbro_warnings": int(bg_row["nbro_warning_gauges"]) if bg_row else 0,
                 "basin_wettest_station": str(bg_row["wettest_station"]) if bg_row else None,
                 "navy_open_gates_in_district": matched.get("navy_open_gates_in_district", 0) if matched else 0,
                 "active_navy_incidents_in_basin": len(basin_incidents),

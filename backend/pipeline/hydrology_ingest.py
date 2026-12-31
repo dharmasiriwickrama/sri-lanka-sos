@@ -914,7 +914,6 @@ def ingest_river_gauges() -> dict[str, Any]:
         basin_p90_24h = float(bg.get("p90_rain_24h_mm") or 0.0)
         basin_max_24h = float(bg.get("max_rain_24h_mm") or 0.0)
         basin_gauges_n = int(bg.get("active_gauges") or 0)
-        basin_nbro_warns = int(bg.get("nbro_warning_gauges") or 0)
         basin_wettest_st = str(bg.get("wettest_station") or "")
 
         stage_now = _classify_river_stage(level, alert, minor, major)
@@ -966,7 +965,6 @@ def ingest_river_gauges() -> dict[str, Any]:
             "basin_ground_rain_24h_mm": round(basin_p90_24h, 1),
             "basin_ground_rain_max_mm": round(basin_max_24h, 1),
             "basin_ground_gauges": basin_gauges_n,
-            "basin_nbro_warnings": basin_nbro_warns,
             "basin_wettest_station": basin_wettest_st or None,
             "forecast_rain_24h_mm": r24_fc,
             "forecast_rain_72h_mm": r72_fc,

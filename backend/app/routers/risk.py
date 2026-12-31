@@ -78,7 +78,7 @@ def landslide_monitoring(district: str | None = Query(default=None)) -> dict[str
     if district:
         rows = [r for r in rows if r["district"].lower() == district.strip().lower()]
     rows.sort(key=lambda x: (x["dynamic_risk_score"] is not None, x["dynamic_risk_score"] or 0.0), reverse=True)
-    gr_summary: dict[str, Any] = {"active_gauges": 0, "nbro_warning_count": 0, "nbro_active_warnings": []}
+    gr_summary: dict[str, Any] = {"active_gauges": 0, "total_gauges": 0, "districts_covered": 0}
     gr_p = settings.analytics_dir / "ground_rain_summary_live.json"
     if gr_p.exists():
         try:

@@ -316,22 +316,6 @@ export default function LankaWeatherLiveDashboard() {
     });
   }
 
-  const nbroActiveWarnings: any[] = extendedHazards?.ground_rainfall?.summary?.nbro_active_warnings || [];
-  if (nbroActiveWarnings.length > 0) {
-    const maxNbroLvl = Math.max(...nbroActiveWarnings.map((w: any) => Number(w.warning_level || 1)));
-    activeAlerts.push({
-      id: "nbro_rain_warnings",
-      severity: maxNbroLvl >= 3 ? "CRITICAL" : maxNbroLvl === 2 ? "HIGH" : "ADVISORY",
-      hazardKey: "landslides",
-      title: `NBRO Automatic Rain Gauge Warning L${maxNbroLvl} (${nbroActiveWarnings.length} Station${nbroActiveWarnings.length > 1 ? "s" : ""})`,
-      detail: nbroActiveWarnings
-        .slice(0, 4)
-        .map((w: any) => `${w.station_name} (${w.district}): ${w.rain_24h_mm ?? "—"}mm/24h${w.is_raining_now ? " • Raining" : ""}`)
-        .join(" • "),
-      detectedAt: formatDetectedTime(nbroActiveWarnings[0]?.observed_at ?? extendedHazards?.ground_rainfall?.summary?.updated_at),
-    });
-  }
-
   const liveLandStrikes = Number(extendedHazards?.lightning?.live_strikes?.land_strikes_60m ?? 0);
   if (liveLandStrikes > 0) {
     const landStrikeList: any[] = (extendedHazards?.lightning?.live_strikes?.strikes || []).filter((s: any) => s.over_sri_lanka);
@@ -848,23 +832,6 @@ export default function LankaWeatherLiveDashboard() {
                 <div className="text-[10px] text-slate-400">Peak: {peakGn?.name ?? "—"} ({peakGn?.dynamic_risk_level ?? "—"})</div>
               </div>
             </div>
-
-            {nbroActiveWarnings.length > 0 && (
-              <div
-                className="rounded-lg border border-amber-500/40 bg-amber-950/35 px-2.5 py-1.5 text-[11px] text-amber-200 flex flex-wrap items-center justify-between gap-2"
-                onClick={(e) => e.stopPropagation()}
-              >
-                <span className="font-semibold">
-                  NBRO Live Gauge Warning ({nbroActiveWarnings.length}):{" "}
-                  <span className="font-mono font-normal">
-                    {nbroActiveWarnings
-                      .slice(0, 3)
-                      .map((w: any) => `${w.station_name} (${w.district}: L${w.warning_level}, ${w.rain_24h_mm}mm/24h)`)
-                      .join(" • ")}
-                  </span>
-                </span>
-              </div>
-            )}
 
             <div className="flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
               <input

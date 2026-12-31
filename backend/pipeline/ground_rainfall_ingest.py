@@ -229,9 +229,9 @@ def _hours_since_last_0830_slst(now_utc: datetime) -> tuple[datetime, float]:
 
 
 def _fetch_nbro_gauges(now_utc: datetime) -> tuple[list[dict[str, Any]], dict[str, Any]]:
-    """Fetch & parse all ~251 NBRO Automated Rain Gauges from map_show.js (HTTP port 8080)."""
+    """Fetch & parse all ~251 NBRO Automated Rain Gauges from map_show.js (raw rainfall telemetry only; no NBRO alert tiers)."""
     rows: list[dict[str, Any]] = []
-    meta: dict[str, Any] = {"source": "NBRO ARGS", "total": 0, "active": 0, "warnings": 0, "status": "ok"}
+    meta: dict[str, Any] = {"source": "NBRO ARGS", "total": 0, "active": 0, "status": "ok"}
     try:
         resp = httpx.get(NBRO_MAP_JS_URL, headers=_HTTP_HEADERS, timeout=16.0)
         resp.raise_for_status()
@@ -275,15 +275,12 @@ def _fetch_nbro_gauges(now_utc: datetime) -> tuple[list[dict[str, Any]], dict[st
             dt_utc, age_hr = _parse_nbro_slst_dt(m_last.group(1) if m_last else None, now_utc)
 
             icon_low = icon.lower()
-            warn_lvl = 3 if "warning3" in icon_low else 2 if "warning2" in icon_low else 1 if "warning1" in icon_low else 0
             is_stale_icon = any(k in icon_low for k in ("inactive", "exc", "windy", "disabled"))
             is_active = (not is_stale_icon) and (age_hr is not None and age_hr <= 3.5)
             is_raining_now = ("raining" in icon_low) or ((diff_15m or 0.0) >= 0.2)
 
             if is_active:
                 meta["active"] += 1
-                if warn_lvl > 0:
-                    meta["warnings"] += 1
 
             uid = f"nbro:{st_code or st_name.lower().replace(' ', '_')}"
             rows.append(
@@ -303,10 +300,8 @@ def _fetch_nbro_gauges(now_utc: datetime) -> tuple[list[dict[str, Any]], dict[st
                     "rain_24h_mm": round(max(0.0, rain_24h), 2) if rain_24h is not None else (round(max(0.0, cur_mm), 2) if cur_mm is not None else None),
                     "rain_72h_mm": None,
                     "prev_24h_mm": None,
-                    "nbro_warning_level": warn_lvl if is_active else 0,
                     "is_raining_now": bool(is_raining_now and is_active),
                     "is_active": bool(is_active),
-                    "status_icon": icon,
                     "observed_at": dt_utc.isoformat() if dt_utc else None,
                     "age_hours": age_hr,
                 }
@@ -380,10 +375,8 @@ def _fetch_meteo_arg_gauges(now_utc: datetime) -> tuple[list[dict[str, Any]], di
                     "rain_24h_mm": est_24h,
                     "rain_72h_mm": None,
                     "prev_24h_mm": round(max(0.0, prev_24h), 2) if prev_24h is not None else None,
-                    "nbro_warning_level": 0,
                     "is_raining_now": bool(is_active and (cur_mm or 0.0) > 0 and (age_hr or 99.0) <= 1.0),
                     "is_active": bool(is_active),
-                    "status_icon": "arg_active" if is_active else "arg_stale",
                     "observed_at": dt_utc.isoformat() if dt_utc else None,
                     "age_hours": age_hr,
                 }
@@ -440,10 +433,8 @@ def _fetch_meteo_3h_synoptic(now_utc: datetime) -> tuple[list[dict[str, Any]], d
                     "rain_24h_mm": round(max(r_830 or 0.0, r_3h or 0.0), 2) if (r_830 is not None or r_3h is not None) else None,
                     "rain_72h_mm": None,
                     "prev_24h_mm": None,
-                    "nbro_warning_level": 0,
                     "is_raining_now": bool(is_active and ((r_3h or 0.0) >= 0.5 or "rain" in str(st.get("weatherType") or "").lower())),
                     "is_active": bool(is_active),
-                    "status_icon": str(st.get("weatherType") or "synoptic"),
                     "observed_at": dt_utc.isoformat() if dt_utc else None,
                     "age_hours": age_hr,
                 }
@@ -491,10 +482,8 @@ def _collect_existing_hydro_rain_gauges(now_utc: datetime) -> tuple[list[dict[st
                     "rain_24h_mm": round(max(0.0, rain_v), 2),
                     "rain_72h_mm": None,
                     "prev_24h_mm": None,
-                    "nbro_warning_level": 0,
                     "is_raining_now": bool(is_active and rain_v >= 2.0),
                     "is_active": bool(is_active),
-                    "status_icon": "river_gauge",
                     "observed_at": dt_utc.isoformat() if dt_utc else now_utc.isoformat(),
                     "age_hours": age_hr if age_hr is not None else 1.0,
                 }
@@ -528,10 +517,8 @@ def _collect_existing_hydro_rain_gauges(now_utc: datetime) -> tuple[list[dict[st
                     "rain_24h_mm": round(max(0.0, rain_v), 2),
                     "rain_72h_mm": None,
                     "prev_24h_mm": None,
-                    "nbro_warning_level": 0,
                     "is_raining_now": bool(rain_v >= 5.0),
                     "is_active": True,
-                    "status_icon": "mahaweli_dam",
                     "observed_at": str(m.get("fetched_at") or now_utc.isoformat()),
                     "age_hours": 1.0,
                 }
@@ -771,7 +758,6 @@ def ingest_unified_ground_rainfall() -> dict[str, Any]:
 
         all_rows.sort(
             key=lambda x: (
-                int(x.get("nbro_warning_level") or 0),
                 1 if x.get("is_active") else 0,
                 float(x.get("rain_24h_mm") or 0.0),
                 float(x.get("rain_1h_mm") or 0.0),
@@ -797,15 +783,12 @@ def ingest_unified_ground_rainfall() -> dict[str, Any]:
                 r24_vals = pd.to_numeric(grp["rain_24h_mm"], errors="coerce").dropna().to_numpy(dtype=float)
                 r1_vals = pd.to_numeric(grp["rain_1h_mm"], errors="coerce").dropna().to_numpy(dtype=float)
                 r3_vals = pd.to_numeric(grp["rain_3h_mm"], errors="coerce").dropna().to_numpy(dtype=float)
-                w_lvls = pd.to_numeric(grp["nbro_warning_level"], errors="coerce").fillna(0).to_numpy(dtype=int)
                 top_row = grp.sort_values(by=["rain_24h_mm", "rain_1h_mm"], ascending=[False, False]).iloc[0]
                 basin_rows.append(
                     {
                         "basin": str(b_name),
                         "active_gauges": int(len(grp)),
                         "raining_gauges": int(grp["is_raining_now"].sum()),
-                        "nbro_warning_gauges": int((w_lvls > 0).sum()),
-                        "max_nbro_warning_level": int(w_lvls.max()) if len(w_lvls) else 0,
                         "mean_rain_24h_mm": round(float(np.mean(r24_vals)), 1) if len(r24_vals) else 0.0,
                         "p90_rain_24h_mm": round(float(np.percentile(r24_vals, 90)), 1) if len(r24_vals) else 0.0,
                         "max_rain_24h_mm": round(float(np.max(r24_vals)), 1) if len(r24_vals) else 0.0,
@@ -816,7 +799,7 @@ def ingest_unified_ground_rainfall() -> dict[str, Any]:
                         "updated_at": now.isoformat(),
                     }
                 )
-            basin_rows.sort(key=lambda x: (x["max_nbro_warning_level"], x["p90_rain_24h_mm"], x["max_rain_24h_mm"]), reverse=True)
+            basin_rows.sort(key=lambda x: (x["p90_rain_24h_mm"], x["max_rain_24h_mm"]), reverse=True)
 
         p_basin = settings.analytics_dir / "basin_ground_rainfall_live.parquet"
         if basin_rows:
@@ -826,32 +809,12 @@ def ingest_unified_ground_rainfall() -> dict[str, Any]:
                     f"CREATE OR REPLACE TABLE basin_ground_rainfall_live AS SELECT * FROM read_parquet('{p_basin.as_posix()}')"
                 )
 
-        active_warnings = [
-            {
-                "station_name": r["station_name"],
-                "station_id": r["station_id"],
-                "district": r["district"],
-                "basin": r["basin"],
-                "lat": r["lat"],
-                "lon": r["lon"],
-                "warning_level": int(r["nbro_warning_level"]),
-                "rain_24h_mm": r["rain_24h_mm"],
-                "rain_15m_mm": r["rain_15m_mm"],
-                "is_raining_now": r["is_raining_now"],
-                "observed_at": r["observed_at"],
-            }
-            for r in all_rows
-            if r["is_active"] and int(r.get("nbro_warning_level") or 0) > 0
-        ]
-
         summary = {
             "updated_at": now.isoformat(),
             "total_gauges": len(all_rows),
             "active_gauges": int(len(active_df)),
             "raining_now_gauges": int(active_df["is_raining_now"].sum()) if not active_df.empty else 0,
             "districts_covered": int(active_df["district"].nunique()) if not active_df.empty else 0,
-            "nbro_active_warnings": active_warnings,
-            "nbro_warning_count": len(active_warnings),
             "sources": [nbro_meta, arg_meta, syn_meta, hydro_meta],
             "meteo_lightning_60m": lt_warn["lightning"]["count_60m"],
             "meteo_lightning_land_60m": lt_warn["lightning"]["land_strikes_60m"],
@@ -893,11 +856,10 @@ def ingest_unified_ground_rainfall() -> dict[str, Any]:
         job.details_json = json.dumps(summary)
         db.commit()
         logger.info(
-            "Unified ground rainfall ingested: %d/%d active gauges across %d districts (%d NBRO warnings, %d live strikes/60m)",
+            "Unified ground rainfall ingested: %d/%d active gauges across %d districts (%d live strikes/60m)",
             len(active_df),
             len(all_rows),
             summary["districts_covered"],
-            len(active_warnings),
             lt_warn["lightning"]["count_60m"],
         )
         return summary

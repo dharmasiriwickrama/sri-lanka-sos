@@ -128,7 +128,7 @@ def urban_flash_flood_risk() -> dict[str, Any]:
     st = _ds_meta("lightning_urban_flash_flood")
     gr_summary = _read_analytics_json(
         "ground_rain_summary_live.json",
-        {"total_gauges": 0, "active_gauges": 0, "nbro_warning_count": 0, "nbro_active_warnings": [], "sources": []},
+        {"total_gauges": 0, "active_gauges": 0, "districts_covered": 0, "sources": []},
     )
     return {
         "product_type": "urban_flash_flood_drainage_overflow_gn_level",
@@ -325,16 +325,15 @@ def colombo_fir_airspace_emergencies() -> dict[str, Any]:
 def unified_ground_rainfall(
     district: str | None = Query(default=None),
     basin: str | None = Query(default=None),
-    only_warnings: bool = Query(default=False),
     limit: int = Query(default=200, ge=1, le=500),
 ) -> dict[str, Any]:
     """Unified Sri Lanka ground rain gauge mesh (NBRO 251 + Met Dept 114 ARG + 24 Synoptic + Irrigation/Navy) + Met Dept public warnings."""
     summary = _read_analytics_json(
         "ground_rain_summary_live.json",
-        {"total_gauges": 0, "active_gauges": 0, "districts_covered": 0, "nbro_warning_count": 0, "nbro_active_warnings": [], "sources": []},
+        {"total_gauges": 0, "active_gauges": 0, "districts_covered": 0, "sources": []},
     )
     meteo_warnings = _read_analytics_json("meteo_public_warnings_live.json", {"count": 0, "warnings": []})
-    basins = _safe_query("SELECT * FROM basin_ground_rainfall_live ORDER BY max_nbro_warning_level DESC, p90_rain_24h_mm DESC")
+    basins = _safe_query("SELECT * FROM basin_ground_rainfall_live ORDER BY p90_rain_24h_mm DESC, max_rain_24h_mm DESC")
 
     clauses = ["is_active = TRUE"]
     params: list[Any] = []
@@ -344,12 +343,10 @@ def unified_ground_rainfall(
     if basin:
         clauses.append("LOWER(basin) LIKE LOWER(?)")
         params.append(f"%{basin.strip()}%")
-    if only_warnings:
-        clauses.append("nbro_warning_level > 0")
     where_sql = f"WHERE {' AND '.join(clauses)}"
     try:
         gauges = query_dicts(
-            f"SELECT * FROM ground_rain_gauges_live {where_sql} ORDER BY nbro_warning_level DESC, rain_24h_mm DESC NULLS LAST, rain_1h_mm DESC NULLS LAST LIMIT ?",
+            f"SELECT * FROM ground_rain_gauges_live {where_sql} ORDER BY rain_24h_mm DESC NULLS LAST, rain_1h_mm DESC NULLS LAST LIMIT ?",
             params + [limit],
         )
     except Exception:
@@ -378,7 +375,7 @@ def all_extended_hazards() -> dict[str, Any]:
         "dengue": dengue_climate_risk(q=None, district=None, limit=350),
         "space_weather": space_weather_storms(),
         "aviation": colombo_fir_airspace_emergencies(),
-        "ground_rainfall": unified_ground_rainfall(district=None, basin=None, only_warnings=False, limit=40),
+        "ground_rainfall": unified_ground_rainfall(district=None, basin=None, limit=40),
     }
 
 
