@@ -1990,7 +1990,8 @@ def ingest_reservoir_spillway_risk() -> dict[str, Any]:
         except Exception:
             mah = []
         for m in mah:
-            raw_dt = m.get("report_date") or m.get("obs_day")
+            # Prefer individual dam observation date (obs_day e.g. '31-Dec' vs stale '28-Dec') over PDF header date
+            raw_dt = m.get("obs_day") or m.get("report_date")
             iso_d, age_d, is_rec = _parse_reservoir_report_date(raw_dt)
             if not is_rec:
                 stale_excluded += 1

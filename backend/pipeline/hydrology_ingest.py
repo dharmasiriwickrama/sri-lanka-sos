@@ -1133,18 +1133,31 @@ def ingest_mahaweli_wms_pdf() -> dict[str, Any]:
         stor_pct = _to_float(m.group(9))
         tail = m.group(10).strip()
 
-        # Extract optional 24h rainfall and spilling m3/s from tail tokens
-        nums = re.findall(r"\d+(?:\.\d+)?", tail)
+        # Parse tail tokens cleanly: [Command_ha, Command_Acs] [Rainfall_24h_mm or '-'] [Spill_m3s or '-'] [Spill_ft3s or '-']
+        # Every active spill entry ends with exact pair (m3/s, ft3/s) where ft3/s ~= m3/s * 35.3147!
+        tokens = [tok.replace(",", "") for tok in tail.split()]
         rain_24h = None
         spill_m3s = None
-        # Look for decimal numbers (rainfall mm & discharge m3/s) after command area integers
-        decimals = [float(x) for x in re.findall(r"\d+\.\d+", tail)]
-        if len(decimals) == 1:
-            # Either rainfall or spilling (if > 30 with no rain, could be spill; Polgolla has both 8.5 and 30.44)
-            rain_24h = decimals[0]
-        elif len(decimals) >= 2:
-            rain_24h = decimals[0]
-            spill_m3s = decimals[1]
+        remaining = list(tokens)
+
+        if len(remaining) >= 2 and remaining[-1] == "-" and remaining[-2] == "-":
+            # Explicitly no spilling ('- -')
+            spill_m3s = 0.0
+            remaining = remaining[:-2]
+        elif len(remaining) >= 2:
+            v_cfs = _to_float(remaining[-1])
+            v_cms = _to_float(remaining[-2])
+            if v_cms is not None and v_cfs is not None and v_cms > 0:
+                expected_cfs = v_cms * 35.3147
+                if abs(v_cfs - expected_cfs) <= max(2.5, expected_cfs * 0.04):
+                    spill_m3s = round(v_cms, 2)
+                    remaining = remaining[:-2]
+
+        # Rainfall (mm) is the last token right before the spill columns (typically a decimal like 1.7, 0.4, 18.8, or '-')
+        if remaining and remaining[-1] != "-":
+            # Only treat as rainfall if it's a decimal (Command Area ha/Acs are integers)
+            if "." in remaining[-1]:
+                rain_24h = _to_float(remaining[-1])
 
         dist = MAHAWELI_CATCHMENT_DISTRICT.get(name, "Kandy")
         r24_fc, r72_fc = fc_rain.get(dist, (0.0, 0.0))
