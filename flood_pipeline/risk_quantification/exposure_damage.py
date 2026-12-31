@@ -137,12 +137,31 @@ def run_exposure_and_damage(cfg: dict[str, Any]) -> dict[str, Any]:
                 bldg_gdf["damage_usd_4m"] = np.round(b_dmg_usd, 0)
                 bldg_gdf["damage_lkr_4m"] = np.round(b_dmg_usd * usd_to_lkr, 0)
 
-        # Inundated road length (km)
+        # Inundated road length (km) — exclude elevated expressway mainlines (highway=motorway) & bridge/viaduct decks
+        # while strictly keeping low-lying interchange ramps (highway=motorway_link) & town access roads!
         flooded_road_km = 0.0
         if not roads_gdf.empty and extent_path.exists():
+            def _is_elevated_road(row) -> bool:
+                hw = str(row.get("highway") or "").lower()
+                # Match exact 'motorway' (or list containing 'motorway') but NEVER 'motorway_link' interchange ramps
+                hw_tokens = [t.strip(" []'\"") for t in hw.split(",")]
+                if "motorway" in hw_tokens:
+                    return True
+                br = str(row.get("bridge") or "").strip().lower()
+                if br and br not in ("no", "none", "nan", "false", "0"):
+                    return True
+                try:
+                    lyr = float(row.get("layer"))
+                    if lyr >= 1.0:
+                        return True
+                except Exception:
+                    pass
+                return False
+
+            ground_roads_gdf = roads_gdf[~roads_gdf.apply(_is_elevated_road, axis=1)]
             ext_gdf = gpd.read_file(extent_path).to_crs(crs)
-            if not ext_gdf.empty:
-                clipped_roads = gpd.clip(roads_gdf, ext_gdf)
+            if not ext_gdf.empty and not ground_roads_gdf.empty:
+                clipped_roads = gpd.clip(ground_roads_gdf, ext_gdf)
                 if not clipped_roads.empty:
                     flooded_road_km = float(clipped_roads.geometry.length.sum()) / 1000.0
                     if scenario_name == "major_flood_4m":

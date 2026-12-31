@@ -13,7 +13,9 @@ Implements 3 hydrologist-grade accuracy upgrades on top of the 30m Bare-Earth FA
 from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
+import json
 import math
+from pathlib import Path
 import time
 from typing import Any
 
@@ -127,6 +129,61 @@ for _p in SRI_LANKA_PROTECTED_POLDERS:
 _GEOJSON_MASK_CACHE: dict[tuple[str, str, float], dict[str, Any]] = {}
 _CALIBRATION_CACHE: dict[str, Any] = {"ts": 0.0, "data": None}
 _CALIBRATION_TTL_SEC = 30.0
+_EXPRESSWAYS_GEOJSON_PATH = Path(__file__).resolve().parents[2] / "data" / "static" / "sri_lanka_expressways_mainline.geojson"
+_EXPRESSWAY_CACHE: dict[str, Any] = {"mtime": None, "geojson": None, "buffer": None, "bbox": None}
+
+
+def load_expressways_geojson() -> dict[str, Any]:
+    """Load cached lightweight Sri Lanka elevated expressway mainline GeoJSON (E01–E04/E06; excludes interchange ramps)."""
+    if not _EXPRESSWAYS_GEOJSON_PATH.exists():
+        return {"type": "FeatureCollection", "features": []}
+    mt = _EXPRESSWAYS_GEOJSON_PATH.stat().st_mtime
+    if _EXPRESSWAY_CACHE["mtime"] == mt and _EXPRESSWAY_CACHE["geojson"] is not None:
+        return _EXPRESSWAY_CACHE["geojson"]
+    try:
+        data = json.loads(_EXPRESSWAYS_GEOJSON_PATH.read_text(encoding="utf-8"))
+        _EXPRESSWAY_CACHE["mtime"] = mt
+        _EXPRESSWAY_CACHE["geojson"] = data
+        _EXPRESSWAY_CACHE["buffer"] = None
+        _EXPRESSWAY_CACHE["bbox"] = None
+        return data
+    except Exception:
+        return {"type": "FeatureCollection", "features": []}
+
+
+def _get_elevated_expressway_buffer() -> tuple[Any | None, tuple[float, float, float, float] | None]:
+    """Cached Shapely ~40m-wide elevated mainline carriageway strip (0.00018 deg half-width).
+
+    Explicitly excludes highway=motorway_link interchange ramps and connecting town access roads so
+    low-lying approaches (e.g. Welipenna, Baddegama, Imaduwa, Kokmaduwa, Kaduwela) remain unmasked.
+    """
+    data = load_expressways_geojson()
+    if _EXPRESSWAY_CACHE["buffer"] is not None:
+        return _EXPRESSWAY_CACHE["buffer"], _EXPRESSWAY_CACHE["bbox"]
+    feats = data.get("features") or []
+    if not feats:
+        return None, None
+    try:
+        from shapely.geometry import shape
+        from shapely.ops import unary_union
+
+        lines = []
+        for feat in feats:
+            g = feat.get("geometry")
+            if g:
+                sg = shape(g)
+                if not sg.is_empty:
+                    lines.append(sg)
+        if not lines:
+            return None, None
+        # ~20m each side of centerline (~40m total elevated carriageway deck width)
+        buf = unary_union(lines).buffer(0.00018, cap_style=2, join_style=2)
+        bbox = buf.bounds  # (minx, miny, maxx, maxy)
+        _EXPRESSWAY_CACHE["buffer"] = buf
+        _EXPRESSWAY_CACHE["bbox"] = bbox
+        return buf, bbox
+    except Exception:
+        return None, None
 
 
 def invalidate_calibration_cache() -> None:
@@ -187,62 +244,74 @@ def apply_polder_mask_to_geojson(
     geojson_payload: dict[str, Any],
     source_mtime: float = 0.0,
 ) -> dict[str, Any]:
-    """Clip protected engineered flood-bund polders from Minor Flood polygons on-the-fly (<10ms, cached).
+    """Clip engineered flood-bund polders (Minor Flood) AND elevated expressway mainlines (E01–E04/E06) on-the-fly.
 
-    At Major / Critical Flood stages, engineered bunds can overtop or backflow so the full extent is preserved
-    and tagged with bund-overtopping metadata.
+    - Flood-bund polders (Colombo/Kelani, Matara/Nilwala, Galle/Gin): clipped at Minor Flood; preserved with
+      bund-overtopping metadata at Major / Critical Flood.
+    - Elevated expressway mainlines (OSM highway=motorway only, ~40m carriageway width): carved out across stages
+      while keeping floodwater on both sides and keeping ALL low-lying interchange ramps (motorway_link) and
+      town access roads 100% unmasked.
     """
-    matching_polders = [p for p in SRI_LANKA_PROTECTED_POLDERS if basin_key in p["basin_keys"]]
-    if not matching_polders:
-        return geojson_payload
-
     cache_key = (basin_key, stage_key, source_mtime)
     cached = _GEOJSON_MASK_CACHE.get(cache_key)
     if cached is not None:
         return cached
 
+    matching_polders = [p for p in SRI_LANKA_PROTECTED_POLDERS if basin_key in p["basin_keys"]]
     protected_here = [p for p in matching_polders if stage_key in p["protected_stages"]]
-    if not protected_here:
-        # Major / Critical stage: preserve full extent and annotate bund-overtop awareness
-        out = {
-            **geojson_payload,
-            "flood_bund_status": "overtop_possible",
-            "engineered_bunds": [p["name"] for p in matching_polders],
-        }
-        if len(_GEOJSON_MASK_CACHE) >= 16:
-            _GEOJSON_MASK_CACHE.clear()
-        _GEOJSON_MASK_CACHE[cache_key] = out
-        return out
+    exp_buf, exp_bbox = _get_elevated_expressway_buffer()
+
+    feats_in = geojson_payload.get("features") or []
+    if not feats_in and not matching_polders:
+        return geojson_payload
 
     try:
-        from shapely.geometry import Polygon, mapping, shape
+        from shapely.geometry import Polygon, box, mapping, shape
         from shapely.ops import unary_union
 
-        polder_union = unary_union([Polygon(p["polygon_wgs84"]) for p in protected_here])
+        polder_union = unary_union([Polygon(p["polygon_wgs84"]) for p in protected_here]) if protected_here else None
         new_features: list[dict[str, Any]] = []
-        clipped_any = False
+        polder_clipped_any = False
+        exp_carved_any = False
 
-        for feat in geojson_payload.get("features") or []:
+        for feat in feats_in:
             geom_raw = feat.get("geometry")
             if not geom_raw:
                 continue
             geom = shape(geom_raw)
             if not geom.is_valid:
                 geom = geom.buffer(0)
-            if geom.intersects(polder_union):
-                clipped = geom.difference(polder_union)
-                clipped_any = True
-            else:
-                clipped = geom
+            orig_area = float(geom.area)
+            clipped = geom
+
+            if polder_union is not None and clipped.intersects(polder_union):
+                clipped = clipped.difference(polder_union)
+                polder_clipped_any = True
+
+            # Fast bbox check before carving elevated expressway mainline carriageway
+            if exp_buf is not None and exp_bbox is not None and not clipped.is_empty:
+                fx0, fy0, fx1, fy1 = clipped.bounds
+                ex0, ey0, ex1, ey1 = exp_bbox
+                if not (fx1 < ex0 or fx0 > ex1 or fy1 < ey0 or fy0 > ey1):
+                    # Clip expressway buffer to this feature's bbox first for <5ms difference speed
+                    local_exp = exp_buf.intersection(box(fx0 - 0.001, fy0 - 0.001, fx1 + 0.001, fy1 + 0.001))
+                    if not local_exp.is_empty and clipped.intersects(local_exp):
+                        clipped = clipped.difference(local_exp)
+                        exp_carved_any = True
+
             if clipped.is_empty:
                 continue
+
             props = dict(feat.get("properties") or {})
-            props["flood_bund_masked"] = clipped_any
-            props["protected_polders"] = ", ".join(p["name"] for p in protected_here)
-            # Re-estimate terrestrial area in km2 proportionally when clipped
-            if clipped_any and geom.area > 0 and props.get("area_km2") is not None:
-                ratio = max(0.0, min(1.0, float(clipped.area / geom.area)))
+            if polder_clipped_any:
+                props["flood_bund_masked"] = True
+                props["protected_polders"] = ", ".join(p["name"] for p in protected_here)
+            if exp_carved_any:
+                props["elevated_expressways_carved"] = True
+            if (polder_clipped_any or exp_carved_any) and orig_area > 0 and props.get("area_km2") is not None:
+                ratio = max(0.0, min(1.0, float(clipped.area / orig_area)))
                 props["area_km2"] = round(float(props["area_km2"]) * ratio, 4)
+
             new_features.append(
                 {
                     "type": "Feature",
@@ -251,16 +320,22 @@ def apply_polder_mask_to_geojson(
                 }
             )
 
-        out = {
+        out: dict[str, Any] = {
             "type": "FeatureCollection",
             "features": new_features,
-            "flood_bund_status": "protected_polders_masked",
-            "engineered_bunds": [p["name"] for p in protected_here],
         }
+        if matching_polders:
+            out["flood_bund_status"] = "protected_polders_masked" if protected_here else "overtop_possible"
+            out["engineered_bunds"] = [p["name"] for p in (protected_here or matching_polders)]
+        if exp_carved_any:
+            out["elevated_expressways_carved"] = True
+            out["expressway_note"] = (
+                "Elevated expressway mainlines (E01–E04/E06) carved out; low-lying interchange ramps & access roads remain unmasked."
+            )
     except Exception:
         out = geojson_payload
 
-    if len(_GEOJSON_MASK_CACHE) >= 16:
+    if len(_GEOJSON_MASK_CACHE) >= 48:
         _GEOJSON_MASK_CACHE.clear()
     _GEOJSON_MASK_CACHE[cache_key] = out
     return out

@@ -87,10 +87,17 @@ def fetch_osm_vectors(cfg: dict[str, Any]) -> dict[str, Path]:
         G = _run_overpass_with_retries(lambda: ox.graph_from_bbox(bbox=bbox, network_type="all", simplify=True), "roads")
         if G is not None:
             _, edges = ox.graph_to_gdfs(G)
-            roads = _ensure_cols(edges.to_crs(crs), ["highway", "name", "length", "geometry"])
+            roads = _ensure_cols(
+                edges.to_crs(crs),
+                ["highway", "name", "ref", "bridge", "embankment", "layer", "length", "geometry"],
+            )
             roads.to_file(roads_path, driver="GPKG")
         else:
-            gpd.GeoDataFrame({"highway": [], "name": [], "length": []}, geometry=[], crs=crs).to_file(roads_path, driver="GPKG")
+            gpd.GeoDataFrame(
+                {"highway": [], "name": [], "ref": [], "bridge": [], "embankment": [], "layer": [], "length": []},
+                geometry=[],
+                crs=crs,
+            ).to_file(roads_path, driver="GPKG")
     outputs["roads"] = roads_path
 
     # 2. Waterways (rivers, streams, canals, drains)

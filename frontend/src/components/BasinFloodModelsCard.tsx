@@ -35,6 +35,21 @@ const STAGE_LABELS: Record<StageKey, { short: string; badge: string; fill: strin
   critical_flood_6m: { short: "Critical Flood", badge: "bg-indigo-500/25 text-indigo-200 border-indigo-400/50", fill: "#4f46e5", stroke: "#312e81" },
 };
 
+let cachedExpresswaysGeoJson: any | null = null;
+async function loadExpresswaysGeoJsonOnce(): Promise<any> {
+  if (cachedExpresswaysGeoJson) return cachedExpresswaysGeoJson;
+  try {
+    const gj = await apiGet("/api/v1/hydrology/expressways");
+    if (gj && Array.isArray(gj.features)) {
+      cachedExpresswaysGeoJson = gj;
+      return gj;
+    }
+  } catch {
+    // non-fatal
+  }
+  return { type: "FeatureCollection", features: [] };
+}
+
 interface Props {
   basinModels: any;
 }
@@ -178,6 +193,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
       try {
         const maplibregl = (await import("maplibre-gl")).default;
         maplibreRef.current = maplibregl;
+        const expresswaysPromise = loadExpresswaysGeoJsonOnce();
         let combinedGj: any = { type: "FeatureCollection", features: [] };
         let bbox: [number, number, number, number] = [79.8, 6.0, 81.8, 9.8];
         let fetchedAheadGns: any[] = [];
@@ -251,6 +267,8 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
           fetchedAheadFilter = gnsRes?.filter_summary || null;
         }
 
+        if (cancelled || !mapContainerRef.current) return;
+        const expresswaysGj = await expresswaysPromise;
         if (cancelled || !mapContainerRef.current) return;
         setModalAheadGns(fetchedAheadGns);
         setModalAheadIsLive(fetchedAheadLive);
@@ -367,6 +385,55 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
             },
           });
 
+          // Elevated Sri Lanka Expressway Mainlines (E01-E04/E06 highway=motorway only; interchange ramps stay unmasked)
+          map.addSource("elevated-expressways", { type: "geojson", data: expresswaysGj });
+          map.addLayer({
+            id: "elevated-expressways-casing",
+            type: "line",
+            source: "elevated-expressways",
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: {
+              "line-color": "#0f172a",
+              "line-width": ["interpolate", ["linear"], ["zoom"], 8, 3.0, 12, 5.5, 15, 8.0],
+              "line-opacity": 0.92,
+            },
+          });
+          map.addLayer({
+            id: "elevated-expressways-deck",
+            type: "line",
+            source: "elevated-expressways",
+            layout: { "line-join": "round", "line-cap": "round" },
+            paint: {
+              "line-color": "#fbbf24",
+              "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.6, 12, 3.0, 15, 4.8],
+              "line-opacity": 0.95,
+            },
+          });
+          map.on("click", "elevated-expressways-deck", (e: any) => {
+            const gnHit = map.queryRenderedFeatures(e.point, { layers: ["ahead-gn-circles"] });
+            if (gnHit && gnHit.length > 0) return;
+            const props = e.features?.[0]?.properties || {};
+            if (activePopupRef.current) {
+              activePopupRef.current.remove();
+            }
+            activePopupRef.current = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "310px" })
+              .setLngLat(e.lngLat)
+              .setHTML(
+                `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:12px;background:#0b1628;color:#f8fafc;line-height:1.45;padding:10px 12px;border-radius:8px">
+                  <div style="font-weight:800;color:#fbbf24;margin-bottom:3px;padding-right:22px">${escapeHtml(props.name || "Elevated Expressway")}</div>
+                  <div style="font-size:11px;color:#e2e8f0;margin-bottom:5px">${escapeHtml(props.design_clearance_note || "Raised embankment/viaduct mainline (~3–8m above floodplain). Low-lying interchange ramps & town access roads remain UNMASKED and may flood.")}</div>
+                  <div style="font-size:10px;color:#93c5fd;border-top:1px solid #334155;padding-top:4px">Verify interchange open/closed status with RDA (1969) / DMC (117).</div>
+                </div>`
+              )
+              .addTo(map);
+          });
+          map.on("mouseenter", "elevated-expressways-deck", () => {
+            map.getCanvas().style.cursor = "pointer";
+          });
+          map.on("mouseleave", "elevated-expressways-deck", () => {
+            map.getCanvas().style.cursor = "";
+          });
+
           // Ahead Flooding GN Divisions with ETA markers
           map.addSource("ahead-gns", { type: "geojson", data: gnPointCollection });
           map.addLayer({
@@ -410,8 +477,8 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
           });
 
           map.on("click", "hand-flood-fill", (e: any) => {
-            const gnHit = map.queryRenderedFeatures(e.point, { layers: ["ahead-gn-circles"] });
-            if (gnHit && gnHit.length > 0) return;
+            const topHit = map.queryRenderedFeatures(e.point, { layers: ["ahead-gn-circles", "elevated-expressways-deck"] });
+            if (topHit && topHit.length > 0) return;
             const props = e.features?.[0]?.properties || {};
             const rangeTxt = props.depth_range_m || fallbackStyle.short;
             const guidance =
@@ -1163,6 +1230,10 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                     <span>GN 1–6h</span>
                     <span className="w-2.5 h-2.5 rounded-full bg-cyan-500 border border-white inline-block ml-1" />
                     <span>GN &gt;6h</span>
+                  </span>
+                  <span className="inline-flex items-center gap-1.5 text-amber-300" title="Mainline raised deck only — low-lying interchange ramps & access roads remain unmasked">
+                    <span className="w-4 h-1 rounded-full bg-amber-400 border border-slate-900 inline-block" />
+                    <span>E01–E04 Elevated Deck</span>
                   </span>
                 </div>
                 <span className="font-mono text-[10px] text-rose-300">

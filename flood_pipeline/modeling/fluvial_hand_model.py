@@ -29,6 +29,7 @@ from preprocessing.terrain_hydro import write_geotiff
 logger = logging.getLogger("flood_pipeline.modeling.fluvial_hand")
 
 _LAND_MASK_GEOJSON = Path(__file__).resolve().parents[2] / "data" / "static" / "sri_lanka_land_mask.geojson"
+_EXPRESSWAYS_GEOJSON = Path(__file__).resolve().parents[2] / "backend" / "data" / "static" / "sri_lanka_expressways_mainline.geojson"
 
 # Engineered Sri Lanka flood-bund protected polders masked at Minor Flood (released at Major/Critical overtopping)
 _PROTECTED_MINOR_POLDERS_WGS84: list[tuple[str, list[tuple[float, float]]]] = [
@@ -66,6 +67,30 @@ def _build_protected_polder_mask(rows: int, cols: int, transform, crs) -> np.nda
         return rast == 1
     except Exception as exc:
         logger.warning("Protected polder rasterization skipped (%s).", exc)
+        return np.zeros((rows, cols), dtype=bool)
+
+
+def _build_elevated_expressway_mask(rows: int, cols: int, transform, crs) -> np.ndarray:
+    """Rasterize Sri Lanka's elevated expressway mainlines (OSM highway=motorway E01-E04/E06, ~20m half-width = 40m deck).
+
+    Applied AFTER hydrological connectivity so floodwater flows freely beneath viaducts/culverts to both sides of
+    the valley while the raised mainline carriageway itself stays dry; low-lying interchange ramps remain unmasked.
+    """
+    if not _EXPRESSWAYS_GEOJSON.exists():
+        return np.zeros((rows, cols), dtype=bool)
+    try:
+        egdf = gpd.read_file(_EXPRESSWAYS_GEOJSON).to_crs(crs)
+        geoms = [
+            (g.buffer(20.0, cap_style=2, join_style=2), 1)
+            for g in egdf.geometry
+            if g is not None and not g.is_empty
+        ]
+        if not geoms:
+            return np.zeros((rows, cols), dtype=bool)
+        rast = rasterize(geoms, out_shape=(rows, cols), transform=transform, fill=0, all_touched=True, dtype=np.uint8)
+        return rast == 1
+    except Exception as exc:
+        logger.warning("Elevated expressway rasterization skipped (%s).", exc)
         return np.zeros((rows, cols), dtype=bool)
 
 # Public safety depth bands (meters)
@@ -328,6 +353,15 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
             float(np.sum(minor_polder_mask)) * cell_area_km2,
         )
 
+    # Elevated expressway mainlines (E01-E04/E06 highway=motorway only; excludes interchange ramps & access roads)
+    expressway_mask = _build_elevated_expressway_mask(hand.shape[0], hand.shape[1], transform, crs)
+    if np.any(expressway_mask):
+        logger.info(
+            "Elevated expressway mainline mask covers %d cells (%.2f km2) — carved post-connectivity.",
+            int(np.sum(expressway_mask)),
+            float(np.sum(expressway_mask)) * cell_area_km2,
+        )
+
     # 5-pixel (~150m) buffered historical flood envelope for High vs Secondary confidence tagging
     obs_flood_buf = binary_dilation(obs_flood, iterations=5) if np.any(obs_flood) else np.zeros_like(obs_flood)
 
@@ -402,6 +436,9 @@ def run_fluvial_hand_model(cfg: dict[str, Any]) -> dict[str, Any]:
         # Suppress engineered bund-protected urban polders during Minor Flood only (released at Major/Critical overtopping)
         if scenario_name == "minor_flood_2m" and np.any(minor_polder_mask):
             depth = np.where(minor_polder_mask, 0.0, depth).astype(np.float32)
+        # Carve elevated expressway mainline carriageway post-connectivity (interchange ramps & access roads remain wet)
+        if np.any(expressway_mask):
+            depth = np.where(expressway_mask, 0.0, depth).astype(np.float32)
         depth_path = write_geotiff(
             proc_dir / f"fluvial_depth_{scenario_name}.tif",
             depth,

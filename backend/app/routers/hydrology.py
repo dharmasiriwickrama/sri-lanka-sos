@@ -19,6 +19,7 @@ from app.services.flood_calibration import (
     compute_ground_truth_calibration,
     get_prepared_hand_flood_footprint,
     get_reach_hand_offset,
+    load_expressways_geojson,
 )
 from app.services.flood_footprints import compute_realistic_flood_footprints
 from pipeline.glofas_ingest import ingest_glofas_7day_discharge, load_glofas_7day_cache
@@ -934,6 +935,19 @@ def glofas_7day_discharge() -> dict[str, Any]:
             "Provides 3-7 day basin-scale lead time; pair with live Sri Lanka Irrigation Dept gauges for localized cloudbursts."
         ),
     }
+
+
+@router.get("/expressways")
+def sri_lanka_elevated_expressways() -> JSONResponse:
+    """Serve lightweight WGS84 Sri Lanka elevated expressway mainlines (OSM highway=motorway E01–E04/E06).
+
+    Explicitly excludes interchange ramps (highway=motorway_link) and connecting town access roads so
+    low-lying interchange approaches remain visible as inundated during floods.
+    """
+    return JSONResponse(
+        content=load_expressways_geojson(),
+        headers={"Cache-Control": "public, max-age=86400, s-maxage=604800"},
+    )
 
 
 @router.get("/basin-models/{basin_key}/geojson")
