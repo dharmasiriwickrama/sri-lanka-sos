@@ -167,8 +167,10 @@ jobs:
     runs-on: ubuntu-24.04
 
     steps:
-      - name: Checkout repository
+      - name: Checkout latest main branch
         uses: actions/checkout@v4
+        with:
+          ref: main
 
       - name: Download all parallel basin artifacts (current run)
         if: ${{ inputs.publish_run_id == '' }}
