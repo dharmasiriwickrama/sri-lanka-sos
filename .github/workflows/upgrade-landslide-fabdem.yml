@@ -4,9 +4,9 @@ on:
   workflow_dispatch:
     inputs:
       chunk_size:
-        description: "Points per Google Earth Engine reduceRegions batch (default: 400)"
+        description: "Points per Google Earth Engine 30m reduceRegions batch (default: 800)"
         required: false
-        default: "400"
+        default: "800"
       skip_retrain:
         description: "Skip RF/XGBoost retraining (only refresh FABDEM Parquets)"
         type: boolean
@@ -23,7 +23,7 @@ concurrency:
 jobs:
   upgrade-fabdem-and-retrain:
     runs-on: ubuntu-24.04
-    timeout-minutes: 35
+    timeout-minutes: 45
 
     steps:
       - name: Checkout repository
@@ -56,7 +56,8 @@ jobs:
           fi
           python -m pipeline.upgrade_landslide_fabdem \
             --ee-project "${GEE_PROJECT_ID}" \
-            --chunk-size "${{ inputs.chunk_size || '400' }}" \
+            --chunk-size "${{ inputs.chunk_size || '800' }}" \
+            --workers 6 \
             ${SKIP_FLAG}
 
       - name: Commit & push FABDEM Parquets + retrained ML landslide ensemble to main
