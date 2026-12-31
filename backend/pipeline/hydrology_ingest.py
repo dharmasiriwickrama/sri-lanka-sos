@@ -1102,6 +1102,7 @@ def ingest_mahaweli_wms_pdf() -> dict[str, Any]:
     fc_rain = _get_forecast_rain_by_district()
 
     pdf_path = settings.raw_dir / "mahaweli_wms_latest.pdf"
+    pdf_path.parent.mkdir(parents=True, exist_ok=True)
     r = httpx.get(MAHAWELI_WMS_PDF_URL, timeout=25.0, follow_redirects=True)
     r.raise_for_status()
     pdf_path.write_bytes(r.content)
@@ -1209,11 +1210,20 @@ def run_all_hydrology_ingestion() -> dict[str, Any]:
     db.commit()
 
     results: dict[str, Any] = {}
+    errors: list[str] = []
     try:
-        results["navy_floodms"] = ingest_navy_floodms()
-        results["rivers"] = ingest_river_gauges()
-        results["irrigation_reservoirs"] = ingest_irrigation_reservoirs()
-        results["mahaweli_wms"] = ingest_mahaweli_wms_pdf()
+        for key, fn, default_val in [
+            ("navy_floodms", ingest_navy_floodms, {"status": "failed"}),
+            ("rivers", ingest_river_gauges, {"status": "failed", "irrigation_gauges_count": 0, "rivernet_status": "error"}),
+            ("irrigation_reservoirs", ingest_irrigation_reservoirs, {"status": "failed", "irrigation_reservoirs_count": 0}),
+            ("mahaweli_wms", ingest_mahaweli_wms_pdf, {"status": "failed", "mahaweli_reservoirs_count": 0}),
+        ]:
+            try:
+                results[key] = fn()
+            except Exception as sub_exc:
+                logger.warning("Hydrology sub-job %s failed (continuing others): %s", key, sub_exc)
+                errors.append(f"{key}: {sub_exc}")
+                results[key] = {**default_val, "error": str(sub_exc)}
 
         now = datetime.now(timezone.utc)
         for slug, name, provider in [
@@ -1224,7 +1234,7 @@ def run_all_hydrology_ingestion() -> dict[str, Any]:
             ("rivernet_telemetry", "RiverNet.lk Automated River Level Telemetry", "RiverNet.lk"),
         ]:
             ds = db.query(Dataset).filter_by(slug=slug).first()
-            fresh = "fresh" if slug != "rivernet_telemetry" else results["rivers"]["rivernet_status"]
+            fresh = "fresh" if slug != "rivernet_telemetry" else results["rivers"].get("rivernet_status", "stale")
             if ds is None:
                 db.add(
                     Dataset(
@@ -1247,13 +1257,14 @@ def run_all_hydrology_ingestion() -> dict[str, Any]:
                 ds.freshness_status = fresh
 
         total_rec = (
-            results["rivers"]["irrigation_gauges_count"]
-            + results["irrigation_reservoirs"]["irrigation_reservoirs_count"]
-            + results["mahaweli_wms"]["mahaweli_reservoirs_count"]
+            int(results["rivers"].get("irrigation_gauges_count", 0))
+            + int(results["irrigation_reservoirs"].get("irrigation_reservoirs_count", 0))
+            + int(results["mahaweli_wms"].get("mahaweli_reservoirs_count", 0))
         )
-        job.status = "success"
+        job.status = "success" if not errors else "partial"
         job.finished_at = now
         job.records_processed = total_rec
+        job.error_message = "; ".join(errors) if errors else None
         job.details_json = json.dumps(results)
         db.commit()
         return results

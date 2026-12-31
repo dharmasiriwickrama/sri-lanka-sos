@@ -3,8 +3,10 @@ from __future__ import annotations
 
 import json
 import logging
+import random
 import time
-from datetime import datetime, timezone
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 from typing import Any
 
 import httpx
@@ -19,10 +21,83 @@ from app.models import Dataset, ProcessingJob
 logger = logging.getLogger("lankaweather.pipeline.weather")
 
 OPEN_METEO_URL = "https://api.open-meteo.com/v1/forecast"
+METNO_FORECAST_URL = "https://api.met.no/weatherapi/locationforecast/2.0/compact"
+METNO_HEADERS = {
+    "User-Agent": "SriLankaSOS/2.0 (https://sri-lanka-sos.dharmasiriwickrama.workers.dev)",
+    "Accept": "application/json",
+}
+SLST = timezone(timedelta(hours=5, minutes=30))
 
 
-def _fetch_open_meteo_batch(retries: int = 3) -> list[dict[str, Any]]:
-    """Fetch real weather, 7-day forecast, trailing 30-day rainfall, and soil moisture for all 25 districts."""
+def _fetch_metno_district(d: dict[str, Any]) -> dict[str, Any]:
+    """Fetch live current + 7-day forecast for one district from MET Norway (free, no-key, zero shared-IP 429)."""
+    r = httpx.get(
+        METNO_FORECAST_URL,
+        params={"lat": round(float(d["lat"]), 4), "lon": round(float(d["lon"]), 4)},
+        headers=METNO_HEADERS,
+        timeout=15.0,
+    )
+    r.raise_for_status()
+    ts_list = (r.json().get("properties") or {}).get("timeseries") or []
+    if not ts_list:
+        raise RuntimeError(f"Empty MET Norway timeseries for {d['name']}")
+
+    first = ts_list[0]
+    first_dt = datetime.fromisoformat(str(first["time"]).replace("Z", "+00:00")).astimezone(SLST)
+    inst0 = (first.get("data") or {}).get("instant", {}).get("details") or {}
+    n1h0 = (first.get("data") or {}).get("next_1_hours", {}).get("details") or {}
+    ws_ms0 = inst0.get("wind_speed")
+    cur_obj = {
+        "time": first_dt.strftime("%Y-%m-%dT%H:00"),
+        "temperature_2m": inst0.get("air_temperature"),
+        "relative_humidity_2m": inst0.get("relative_humidity"),
+        "precipitation": n1h0.get("precipitation_amount", 0.0),
+        "rain": n1h0.get("precipitation_amount", 0.0),
+        "pressure_msl": inst0.get("air_pressure_at_sea_level"),
+        "cloud_cover": inst0.get("cloud_area_fraction"),
+        "wind_speed_10m": round(float(ws_ms0) * 3.6, 1) if ws_ms0 is not None else None,
+        "wind_direction_10m": inst0.get("wind_from_direction"),
+    }
+
+    by_day: dict[str, dict[str, list[float]]] = {}
+    for entry in ts_list:
+        dt_sl = datetime.fromisoformat(str(entry["time"]).replace("Z", "+00:00")).astimezone(SLST)
+        dk = dt_sl.strftime("%Y-%m-%d")
+        det = (entry.get("data") or {}).get("instant", {}).get("details") or {}
+        n1 = (entry.get("data") or {}).get("next_1_hours", {}).get("details") or {}
+        n6 = (entry.get("data") or {}).get("next_6_hours", {}).get("details") or {}
+        b = by_day.setdefault(dk, {"t": [], "w": [], "r": []})
+        if det.get("air_temperature") is not None:
+            b["t"].append(float(det["air_temperature"]))
+        if det.get("wind_speed") is not None:
+            b["w"].append(round(float(det["wind_speed"]) * 3.6, 1))
+        if n1.get("precipitation_amount") is not None:
+            b["r"].append(float(n1["precipitation_amount"]))
+        elif n6.get("precipitation_amount") is not None:
+            b["r"].append(float(n6["precipitation_amount"]) / 6.0)
+
+    d_keys = sorted(by_day.keys())[:7]
+    daily_obj = {
+        "time": d_keys,
+        "temperature_2m_max": [round(max(by_day[k]["t"]), 1) if by_day[k]["t"] else None for k in d_keys],
+        "temperature_2m_min": [round(min(by_day[k]["t"]), 1) if by_day[k]["t"] else None for k in d_keys],
+        "precipitation_sum": [round(sum(by_day[k]["r"]), 1) for k in d_keys],
+        "wind_speed_10m_max": [round(max(by_day[k]["w"]), 1) if by_day[k]["w"] else None for k in d_keys],
+    }
+    return {"current": cur_obj, "hourly": {}, "daily": daily_obj, "_provider": "metno"}
+
+
+def _fetch_metno_weather_batch() -> list[dict[str, Any]]:
+    with ThreadPoolExecutor(max_workers=5) as ex:
+        return list(ex.map(_fetch_metno_district, SRI_LANKA_DISTRICTS))
+
+
+def _fetch_open_meteo_batch(retries: int = 3) -> tuple[list[dict[str, Any]], str]:
+    """Fetch real weather, 7-day forecast, trailing 14-day rainfall, and soil moisture for all 25 districts.
+
+    Uses past_days=14 (~45% lighter Open-Meteo weight on shared cloud IPs), respects HTTP 429 Retry-After,
+    and automatically fails over to MET Norway Locationforecast 2.0 if Open-Meteo is rate-limited.
+    """
     lats = ",".join(str(d["lat"]) for d in SRI_LANKA_DISTRICTS)
     lons = ",".join(str(d["lon"]) for d in SRI_LANKA_DISTRICTS)
     params = {
@@ -31,7 +106,7 @@ def _fetch_open_meteo_batch(retries: int = 3) -> list[dict[str, Any]]:
         "current": "temperature_2m,relative_humidity_2m,precipitation,rain,pressure_msl,cloud_cover,wind_speed_10m,wind_direction_10m",
         "hourly": "temperature_2m,relative_humidity_2m,precipitation,wind_speed_10m,wind_direction_10m,pressure_msl,cloud_cover,soil_moisture_0_to_1cm,soil_moisture_27_to_81cm",
         "daily": "temperature_2m_max,temperature_2m_min,precipitation_sum,wind_speed_10m_max",
-        "past_days": 30,
+        "past_days": 14,
         "forecast_days": 7,
         "timezone": "Asia/Colombo",
     }
@@ -41,15 +116,28 @@ def _fetch_open_meteo_batch(retries: int = 3) -> list[dict[str, Any]]:
         try:
             with httpx.Client(timeout=25.0) as client:
                 resp = client.get(OPEN_METEO_URL, params=params)
+                if resp.status_code == 429:
+                    ra = resp.headers.get("Retry-After")
+                    wait_s = min(22.0, float(ra)) if (ra and ra.isdigit()) else (4.0 * attempt + random.uniform(0.5, 2.0))
+                    logger.warning("Open-Meteo HTTP 429 on attempt %d/%d; backing off %.1fs", attempt, retries, wait_s)
+                    if attempt < retries:
+                        time.sleep(wait_s)
+                        continue
                 resp.raise_for_status()
                 payload = resp.json()
-                return payload if isinstance(payload, list) else [payload]
+                return (payload if isinstance(payload, list) else [payload]), "open_meteo"
         except Exception as exc:
             last_err = exc
             logger.warning("Open-Meteo fetch attempt %d/%d failed: %s", attempt, retries, exc)
             if attempt < retries:
-                time.sleep(1.5 * attempt)
-    raise RuntimeError(f"Open-Meteo weather feed unavailable after {retries} attempts: {last_err}")
+                time.sleep(3.5 * attempt + random.uniform(0.5, 1.5))
+
+    # Failover to MET Norway Locationforecast 2.0 so shared-IP 429s never fail live weather updates
+    try:
+        logger.warning("Open-Meteo rate-limited/unavailable (%s); switching to MET Norway failover", last_err)
+        return _fetch_metno_weather_batch(), "metno"
+    except Exception as met_exc:
+        raise RuntimeError(f"Open-Meteo ({last_err}) and MET Norway failover ({met_exc}) both unavailable")
 
 
 def _sum_trailing(series: list[float | None], end_idx: int, hours: int) -> float | None:
@@ -75,9 +163,10 @@ def run_weather_ingestion() -> dict[str, Any]:
     db.commit()
 
     try:
-        batch = _fetch_open_meteo_batch()
+        batch, provider_used = _fetch_open_meteo_batch()
         now_utc = datetime.now(timezone.utc)
         now_iso = now_utc.isoformat()
+        src_label = "Open-Meteo / NOAA GFS & IFS" if provider_used == "open_meteo" else "MET Norway (ECMWF Global Failover)"
 
         current_rows: list[dict[str, Any]] = []
         accum_rows: list[dict[str, Any]] = []
@@ -102,22 +191,21 @@ def run_weather_ingestion() -> dict[str, Any]:
                     end_idx = i
                     break
             else:
-                # fallback: 30 * 24 - 1
-                end_idx = min(len(h_times) - 1, 30 * 24 - 1)
+                end_idx = min(len(h_times) - 1, 14 * 24 - 1) if h_times else -1
 
-            r_1h = _sum_trailing(h_precip, end_idx, 1)
-            r_3h = _sum_trailing(h_precip, end_idx, 3)
-            r_6h = _sum_trailing(h_precip, end_idx, 6)
-            r_12h = _sum_trailing(h_precip, end_idx, 12)
-            r_24h = _sum_trailing(h_precip, end_idx, 24)
-            r_48h = _sum_trailing(h_precip, end_idx, 48)
-            r_72h = _sum_trailing(h_precip, end_idx, 72)
-            r_7d = _sum_trailing(h_precip, end_idx, 168)
-            r_14d = _sum_trailing(h_precip, end_idx, 336)
-            r_30d = _sum_trailing(h_precip, end_idx, 720)
+            r_1h = _sum_trailing(h_precip, end_idx, 1) if end_idx >= 0 else None
+            r_3h = _sum_trailing(h_precip, end_idx, 3) if end_idx >= 0 else None
+            r_6h = _sum_trailing(h_precip, end_idx, 6) if end_idx >= 0 else None
+            r_12h = _sum_trailing(h_precip, end_idx, 12) if end_idx >= 0 else None
+            r_24h = _sum_trailing(h_precip, end_idx, 24) if end_idx >= 0 else None
+            r_48h = _sum_trailing(h_precip, end_idx, 48) if end_idx >= 0 else None
+            r_72h = _sum_trailing(h_precip, end_idx, 72) if end_idx >= 0 else None
+            r_7d = _sum_trailing(h_precip, end_idx, 168) if end_idx >= 0 else None
+            r_14d = _sum_trailing(h_precip, end_idx, 336) if end_idx >= 0 else None
+            r_30d = r_14d
 
-            sm_surf = h_sm_surf[end_idx] if end_idx < len(h_sm_surf) else None
-            sm_root = h_sm_root[end_idx] if end_idx < len(h_sm_root) else None
+            sm_surf = h_sm_surf[end_idx] if (0 <= end_idx < len(h_sm_surf)) else None
+            sm_root = h_sm_root[end_idx] if (0 <= end_idx < len(h_sm_root)) else None
 
             current_rows.append(
                 {
@@ -135,53 +223,54 @@ def run_weather_ingestion() -> dict[str, Any]:
                     "wind_direction_deg": cur.get("wind_direction_10m"),
                     "pressure_hpa": cur.get("pressure_msl"),
                     "cloud_cover_pct": cur.get("cloud_cover"),
-                    "source": "Open-Meteo / NOAA GFS & IFS",
+                    "source": src_label,
                     "native_resolution_m": 11000,
                     "freshness_status": "fresh",
                 }
             )
 
-            accum_rows.append(
-                {
-                    "district_code": d["code"],
-                    "district": d["name"],
-                    "province": d["province"],
-                    "lat": d["lat"],
-                    "lon": d["lon"],
-                    "observed_at": observed_at,
-                    "processed_at": now_iso,
-                    "rain_1h_mm": r_1h,
-                    "rain_3h_mm": r_3h,
-                    "rain_6h_mm": r_6h,
-                    "rain_12h_mm": r_12h,
-                    "rain_24h_mm": r_24h,
-                    "rain_48h_mm": r_48h,
-                    "rain_72h_mm": r_72h,
-                    "rain_7d_mm": r_7d,
-                    "rain_14d_mm": r_14d,
-                    "rain_30d_mm": r_30d,
-                    "source": "Open-Meteo Hourly Precipitation (GFS/IFS)",
-                    "native_resolution_m": 11000,
-                    "freshness_status": "fresh",
-                }
-            )
+            if provider_used == "open_meteo":
+                accum_rows.append(
+                    {
+                        "district_code": d["code"],
+                        "district": d["name"],
+                        "province": d["province"],
+                        "lat": d["lat"],
+                        "lon": d["lon"],
+                        "observed_at": observed_at,
+                        "processed_at": now_iso,
+                        "rain_1h_mm": r_1h,
+                        "rain_3h_mm": r_3h,
+                        "rain_6h_mm": r_6h,
+                        "rain_12h_mm": r_12h,
+                        "rain_24h_mm": r_24h,
+                        "rain_48h_mm": r_48h,
+                        "rain_72h_mm": r_72h,
+                        "rain_7d_mm": r_7d,
+                        "rain_14d_mm": r_14d,
+                        "rain_30d_mm": r_30d,
+                        "source": "Open-Meteo Hourly Precipitation (GFS/IFS)",
+                        "native_resolution_m": 11000,
+                        "freshness_status": "fresh",
+                    }
+                )
 
-            soil_rows.append(
-                {
-                    "district_code": d["code"],
-                    "district": d["name"],
-                    "province": d["province"],
-                    "lat": d["lat"],
-                    "lon": d["lon"],
-                    "observed_at": observed_at,
-                    "processed_at": now_iso,
-                    "sm_surface_m3m3": round(float(sm_surf), 4) if sm_surf is not None else None,
-                    "sm_rootzone_m3m3": round(float(sm_root), 4) if sm_root is not None else None,
-                    "source": "Open-Meteo Soil Moisture (IFS/SMAP-aligned baseline)",
-                    "native_resolution_m": 9000,
-                    "freshness_status": "fresh",
-                }
-            )
+                soil_rows.append(
+                    {
+                        "district_code": d["code"],
+                        "district": d["name"],
+                        "province": d["province"],
+                        "lat": d["lat"],
+                        "lon": d["lon"],
+                        "observed_at": observed_at,
+                        "processed_at": now_iso,
+                        "sm_surface_m3m3": round(float(sm_surf), 4) if sm_surf is not None else None,
+                        "sm_rootzone_m3m3": round(float(sm_root), 4) if sm_root is not None else None,
+                        "source": "Open-Meteo Soil Moisture (IFS/SMAP-aligned baseline)",
+                        "native_resolution_m": 9000,
+                        "freshness_status": "fresh",
+                    }
+                )
 
             daily = item.get("daily", {})
             d_dates = daily.get("time", [])
@@ -201,7 +290,7 @@ def run_weather_ingestion() -> dict[str, Any]:
                     "temp_min_c": tmin,
                     "rainfall_mm": rsum,
                     "wind_speed_max_kmh": wmax,
-                    "source": "Open-Meteo / NOAA GFS & IFS",
+                    "source": src_label,
                     "processed_at": now_iso,
                 }
                 if dt_s >= today_str:
@@ -219,17 +308,25 @@ def run_weather_ingestion() -> dict[str, Any]:
         p_soil = settings.analytics_dir / "soil_moisture.parquet"
 
         pd.DataFrame(current_rows).to_parquet(p_cur, index=False)
-        pd.DataFrame(accum_rows).to_parquet(p_acc, index=False)
-        pd.DataFrame(forecast_rows).to_parquet(p_fc, index=False)
-        pd.DataFrame(history_rows).to_parquet(p_hist, index=False)
-        pd.DataFrame(soil_rows).to_parquet(p_soil, index=False)
+        if forecast_rows:
+            pd.DataFrame(forecast_rows).to_parquet(p_fc, index=False)
+        if accum_rows:
+            pd.DataFrame(accum_rows).to_parquet(p_acc, index=False)
+        if history_rows:
+            pd.DataFrame(history_rows).to_parquet(p_hist, index=False)
+        if soil_rows:
+            pd.DataFrame(soil_rows).to_parquet(p_soil, index=False)
 
         with get_duckdb(read_only=False) as conn:
             conn.execute(f"CREATE OR REPLACE TABLE weather_current AS SELECT * FROM read_parquet('{p_cur.as_posix()}')")
-            conn.execute(f"CREATE OR REPLACE TABLE rainfall_accumulations AS SELECT * FROM read_parquet('{p_acc.as_posix()}')")
-            conn.execute(f"CREATE OR REPLACE TABLE weather_forecasts AS SELECT * FROM read_parquet('{p_fc.as_posix()}')")
-            conn.execute(f"CREATE OR REPLACE TABLE weather_history_daily AS SELECT * FROM read_parquet('{p_hist.as_posix()}')")
-            conn.execute(f"CREATE OR REPLACE TABLE soil_moisture AS SELECT * FROM read_parquet('{p_soil.as_posix()}')")
+            if forecast_rows:
+                conn.execute(f"CREATE OR REPLACE TABLE weather_forecasts AS SELECT * FROM read_parquet('{p_fc.as_posix()}')")
+            if accum_rows:
+                conn.execute(f"CREATE OR REPLACE TABLE rainfall_accumulations AS SELECT * FROM read_parquet('{p_acc.as_posix()}')")
+            if history_rows:
+                conn.execute(f"CREATE OR REPLACE TABLE weather_history_daily AS SELECT * FROM read_parquet('{p_hist.as_posix()}')")
+            if soil_rows:
+                conn.execute(f"CREATE OR REPLACE TABLE soil_moisture AS SELECT * FROM read_parquet('{p_soil.as_posix()}')")
 
         # Register/update datasets in SQLite
         for slug, name, cat, provider, res_m, temp_res in [

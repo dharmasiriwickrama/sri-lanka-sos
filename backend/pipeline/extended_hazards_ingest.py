@@ -12,6 +12,9 @@ from __future__ import annotations
 import json
 import logging
 import math
+import random
+import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
@@ -645,6 +648,111 @@ def _load_meteo_live_lightning_strikes() -> dict[str, Any]:
     return {"count_60m": 0, "land_strikes_60m": 0, "cg_strikes_60m": 0, "land_cg_strikes_60m": 0, "count_6h": 0, "strikes": []}
 
 
+def _open_meteo_get_with_retry(url: str, params: dict[str, Any], timeout: float = 25.0, retries: int = 3) -> Any:
+    """Call Open-Meteo with HTTP 429 Retry-After handling and jittered backoff."""
+    last_exc: Exception | None = None
+    for attempt in range(1, retries + 1):
+        try:
+            r = httpx.get(url, params=params, timeout=timeout)
+            if r.status_code == 429:
+                ra = r.headers.get("Retry-After")
+                wait_s = min(20.0, float(ra)) if (ra and ra.isdigit()) else (4.0 * attempt + random.uniform(0.5, 2.0))
+                logger.warning("Open-Meteo HTTP 429 (attempt %d/%d); backing off %.1fs", attempt, retries, wait_s)
+                if attempt < retries:
+                    time.sleep(wait_s)
+                    continue
+            r.raise_for_status()
+            return r.json()
+        except Exception as exc:
+            last_exc = exc
+            if attempt < retries:
+                time.sleep(3.0 * attempt + random.uniform(0.5, 1.5))
+    raise RuntimeError(f"Open-Meteo request failed after {retries} attempts: {last_exc}")
+
+
+def _fetch_metno_convective_fallback() -> list[dict[str, Any]]:
+    """Free zero-429 MET Norway failover for 25 districts when Open-Meteo rate-limits Render's shared IP."""
+    slst_tz = timezone(timedelta(hours=5, minutes=30))
+    headers = {
+        "User-Agent": "SriLankaSOS/2.0 (https://sri-lanka-sos.dharmasiriwickrama.workers.dev)",
+        "Accept": "application/json",
+    }
+
+    def _one(d: dict[str, Any]) -> dict[str, Any]:
+        r = httpx.get(
+            "https://api.met.no/weatherapi/locationforecast/2.0/compact",
+            params={"lat": round(float(d["lat"]), 4), "lon": round(float(d["lon"]), 4)},
+            headers=headers,
+            timeout=15.0,
+        )
+        r.raise_for_status()
+        ts_list = ((r.json().get("properties") or {}).get("timeseries") or [])[:30]
+        times, wcodes, pops, capes, cins, lis = [], [], [], [], [], []
+        precs, showers, mid_c, high_c, gusts, dews, fzls = [], [], [], [], [], [], []
+        for entry in ts_list:
+            dt_sl = datetime.fromisoformat(str(entry["time"]).replace("Z", "+00:00")).astimezone(slst_tz)
+            det = (entry.get("data") or {}).get("instant", {}).get("details") or {}
+            n1 = (entry.get("data") or {}).get("next_1_hours") or {}
+            n6 = (entry.get("data") or {}).get("next_6_hours") or {}
+            sym = str((n1.get("summary") or n6.get("summary") or {}).get("symbol_code") or "").lower()
+            p1 = float((n1.get("details") or {}).get("precipitation_amount") or 0.0)
+            if p1 == 0.0 and (n6.get("details") or {}).get("precipitation_amount"):
+                p1 = round(float(n6["details"]["precipitation_amount"]) / 6.0, 2)
+            t_c = float(det.get("air_temperature") or 27.0)
+            rh = float(det.get("relative_humidity") or 75.0)
+            ws_kmh = float(det.get("wind_speed") or 3.0) * 3.6
+            cld = float(det.get("cloud_area_fraction") or 40.0)
+            is_ts = "thunder" in sym
+            wcode = 95 if is_ts else (82 if p1 >= 8.0 else (80 if p1 >= 2.0 else (61 if p1 >= 0.4 else 2)))
+            dew_c = round(t_c - (100.0 - rh) / 5.0, 1)
+            cape_est = 1500.0 if is_ts else (900.0 if p1 >= 5.0 else (500.0 if (p1 >= 1.5 and dew_c >= 23.0) else 250.0))
+            li_est = -4.0 if is_ts else (-2.5 if p1 >= 5.0 else -1.0)
+            pop_est = 85.0 if (is_ts or p1 >= 3.0) else (55.0 if p1 >= 0.5 else 20.0)
+            times.append(dt_sl.strftime("%Y-%m-%dT%H:00"))
+            wcodes.append(wcode)
+            pops.append(pop_est)
+            capes.append(cape_est)
+            cins.append(15.0 if (is_ts or p1 >= 1.5) else 45.0)
+            lis.append(li_est)
+            precs.append(round(p1, 2))
+            showers.append(round(p1 * (0.85 if is_ts or p1 >= 2.0 else 0.4), 2))
+            mid_c.append(round(cld * 0.85, 1))
+            high_c.append(round(cld * 0.75, 1))
+            gusts.append(round(ws_kmh * (1.75 if is_ts else 1.45), 1))
+            dews.append(dew_c)
+            fzls.append(4850.0)
+        cur = {
+            "time": times[0] if times else datetime.now(slst_tz).strftime("%Y-%m-%dT%H:00"),
+            "weather_code": wcodes[0] if wcodes else 0,
+            "precipitation": precs[0] if precs else 0.0,
+            "showers": showers[0] if showers else 0.0,
+            "cape": capes[0] if capes else 250.0,
+            "wind_gusts_10m": gusts[0] if gusts else 15.0,
+            "dew_point_2m": dews[0] if dews else 22.0,
+        }
+        return {
+            "current": cur,
+            "hourly": {
+                "time": times,
+                "weather_code": wcodes,
+                "precipitation_probability": pops,
+                "cape": capes,
+                "convective_inhibition": cins,
+                "lifted_index": lis,
+                "precipitation": precs,
+                "showers": showers,
+                "cloud_cover_mid": mid_c,
+                "cloud_cover_high": high_c,
+                "wind_gusts_10m": gusts,
+                "dew_point_2m": dews,
+                "freezing_level_height": fzls,
+            },
+        }
+
+    with ThreadPoolExecutor(max_workers=5) as ex:
+        return list(ex.map(_one, SRI_LANKA_DISTRICTS))
+
+
 def ingest_lightning_and_flash_flood() -> dict[str, Any]:
     """Physics-gated Lightning/Thunderstorm (CAPE + CIN + LI + convective showers + WMO 95/96/99)
     and Urban Flash Flood (Urban SCS-CN antecedent soil-moisture runoff + 1h/3h peak intensity + urban density)."""
@@ -662,24 +770,27 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
     try:
         lats = ",".join(str(d["lat"]) for d in SRI_LANKA_DISTRICTS)
         lons = ",".join(str(d["lon"]) for d in SRI_LANKA_DISTRICTS)
-        r = httpx.get(
-            OPEN_METEO_FORECAST_URL,
-            params={
-                "latitude": lats,
-                "longitude": lons,
-                "current": "weather_code,precipitation,showers,cape,wind_gusts_10m,dew_point_2m",
-                "hourly": (
-                    "weather_code,precipitation_probability,cape,convective_inhibition,lifted_index,"
-                    "precipitation,showers,cloud_cover_mid,cloud_cover_high,wind_gusts_10m,dew_point_2m,freezing_level_height"
-                ),
-                "forecast_days": 2,
-                "timezone": "Asia/Colombo",
-            },
-            timeout=25.0,
-        )
-        r.raise_for_status()
-        payload = r.json()
-        items_raw = payload if isinstance(payload, list) else [payload]
+        try:
+            payload = _open_meteo_get_with_retry(
+                OPEN_METEO_FORECAST_URL,
+                params={
+                    "latitude": lats,
+                    "longitude": lons,
+                    "current": "weather_code,precipitation,showers,cape,wind_gusts_10m,dew_point_2m",
+                    "hourly": (
+                        "weather_code,precipitation_probability,cape,convective_inhibition,lifted_index,"
+                        "precipitation,showers,cloud_cover_mid,cloud_cover_high,wind_gusts_10m,dew_point_2m,freezing_level_height"
+                    ),
+                    "forecast_days": 2,
+                    "timezone": "Asia/Colombo",
+                },
+                timeout=25.0,
+                retries=3,
+            )
+            items_raw = payload if isinstance(payload, list) else [payload]
+        except Exception as om_exc:
+            logger.warning("Open-Meteo convective feed unavailable (%s); using MET Norway failover + live ground/SIGMET truth", om_exc)
+            items_raw = _fetch_metno_convective_fallback()
 
         # Pull antecedent soil moisture, trailing 24h/72h/7d rain (multi-day saturation) & live river gauges (canal backwater lock)
         soil_map: dict[str, float] = {}
@@ -2477,9 +2588,15 @@ def run_all_extended_hazards() -> dict[str, Any]:
     """Run all extended live hazard ingestion pipelines (ground rainfall + marine tide BEFORE flash flood & lightning)."""
     from pipeline.ground_rainfall_ingest import ingest_unified_ground_rainfall
 
+    def _ground_rain_if_stale() -> dict[str, Any]:
+        sp = settings.analytics_dir / "ground_rain_summary_live.json"
+        if sp.exists() and (time.time() - sp.stat().st_mtime) < 120.0:
+            return {"status": "skipped_fresh_within_120s"}
+        return ingest_unified_ground_rainfall()
+
     out: dict[str, Any] = {}
     for name, fn in [
-        ("ground_rainfall", ingest_unified_ground_rainfall),
+        ("ground_rainfall", _ground_rain_if_stale),
         ("marine_coastal", ingest_marine_and_coastal_hazards),
         ("lightning_flash_flood", ingest_lightning_and_flash_flood),
         ("reservoir_spillway", ingest_reservoir_spillway_risk),

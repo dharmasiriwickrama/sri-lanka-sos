@@ -78,12 +78,12 @@ def _background_startup_warmup() -> None:
     from pipeline.hydrology_ingest import run_all_hydrology_ingestion
 
     for name, fn in [
-        ("weather", run_weather_ingestion),
         ("ground_rainfall", ingest_unified_ground_rainfall),
         ("hydrology", run_all_hydrology_ingestion),
         ("fires", ingest_active_fires_firms),
         ("power_outages", ingest_power_outage_proxy),
         ("earthquakes_tsunami", ingest_earthquakes_and_tsunami),
+        ("weather", run_weather_ingestion),
         ("air_quality", ingest_air_quality),
         ("cyclone", ingest_cyclone_risk),
         ("extended_hazards", run_all_extended_hazards),
@@ -96,6 +96,9 @@ def _background_startup_warmup() -> None:
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    settings.raw_dir.mkdir(parents=True, exist_ok=True)
+    settings.analytics_dir.mkdir(parents=True, exist_ok=True)
+    settings.forecast_dir.mkdir(parents=True, exist_ok=True)
     init_sqlite_db()
     _bootstrap_duckdb_from_parquet()
     start_scheduler()
