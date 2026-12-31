@@ -193,3 +193,33 @@ class SystemConfig(Base):
     key: Mapped[str] = mapped_column(String(120), primary_key=True)
     value_json: Mapped[str] = mapped_column(Text, nullable=False, default="{}")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow, nullable=False)
+
+
+class FloodFieldReport(Base):
+    """Live crowdsourced ground-truth verification ('Is It Flooding Here?') for continuous model calibration."""
+    __tablename__ = "flood_field_reports"
+    __table_args__ = (Index("ix_field_reports_created_district", "created_at", "district"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    gn_code: Mapped[str] = mapped_column(String(64), index=True, nullable=False, default="")
+    gn_division: Mapped[str] = mapped_column(String(140), nullable=False, default="")
+    ds_division: Mapped[str] = mapped_column(String(140), nullable=False, default="")
+    district: Mapped[str] = mapped_column(String(80), index=True, nullable=False, default="")
+    lat: Mapped[float] = mapped_column(Float, nullable=False)
+    lon: Mapped[float] = mapped_column(Float, nullable=False)
+    hand_30m_m: Mapped[float | None] = mapped_column(Float, nullable=True)
+    hazard_type: Mapped[str] = mapped_column(String(40), nullable=False, default="river_flood")
+    depth_class: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
+    depth_label: Mapped[str] = mapped_column(String(80), nullable=False)
+    estimated_depth_m: Mapped[float] = mapped_column(Float, nullable=False, default=0.0)
+    note: Mapped[str] = mapped_column(String(320), nullable=False, default="")
+    reporter_name: Mapped[str] = mapped_column(String(64), nullable=False, default="Citizen Observer")
+    photo_data_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    confirm_count: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    dispute_count: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    matched_reach_key: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    matched_gauge: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    model_predicted_stage: Mapped[str] = mapped_column(String(48), nullable=False, default="Normal")
+    model_gn_flash_level: Mapped[str] = mapped_column(String(32), nullable=False, default="Low")
+    model_agreement: Mapped[str] = mapped_column(String(48), nullable=False, default="true_negative")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True, nullable=False)

@@ -8,6 +8,7 @@ from app.config import settings
 from app.db_sqlite import backup_sqlite_database
 from pipeline.extended_hazards_ingest import run_all_extended_hazards
 from pipeline.geohazards_aq_ingest import ingest_air_quality, ingest_cyclone_risk, ingest_earthquakes_and_tsunami
+from pipeline.glofas_ingest import ingest_glofas_7day_discharge
 from pipeline.ground_rainfall_ingest import ingest_unified_ground_rainfall
 from pipeline.hazards_satellite import ingest_active_fires_firms, ingest_power_outage_proxy
 from pipeline.hydrology_ingest import run_all_hydrology_ingestion
@@ -62,6 +63,14 @@ def start_scheduler() -> BackgroundScheduler | None:
         "interval",
         minutes=30,
         id="hydrology_rivers_reservoirs_refresh",
+        replace_existing=True,
+        max_instances=1,
+    )
+    sched.add_job(
+        ingest_glofas_7day_discharge,
+        "interval",
+        hours=6,
+        id="glofas_7day_discharge_refresh",
         replace_existing=True,
         max_instances=1,
     )

@@ -592,6 +592,62 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                       </div>
                     )}
 
+                    {/* ECMWF GloFAS v4 7-Day Ensemble River Discharge Lead-Time Outlook */}
+                    {c.glofas_7day && (
+                      <div className="rounded-lg border border-slate-800 bg-slate-900/80 px-2.5 py-1.5 space-y-1">
+                        <div className="flex flex-wrap items-center justify-between gap-1.5 text-[10px] font-mono">
+                          <span className="text-slate-300">
+                            7d GloFAS:{" "}
+                            <b className="text-cyan-300">{c.glofas_7day.discharge_today_m3s}</b>
+                            {" → Peak "}
+                            <b className="text-white">{c.glofas_7day.peak_7d_m3s} m³/s</b>
+                            <span className="text-slate-400">
+                              {" "}
+                              ({String(c.glofas_7day.peak_7d_date || "").slice(5)} • {c.glofas_7day.trend_7d})
+                            </span>
+                          </span>
+                          <span
+                            className={`px-1.5 py-0.5 rounded text-[9px] font-semibold ${
+                              String(c.glofas_7day.return_period_outlook || "").includes("20-Yr") ||
+                              String(c.glofas_7day.return_period_outlook || "").includes("5-Yr")
+                                ? "bg-rose-500/20 text-rose-200 border border-rose-400/40"
+                                : String(c.glofas_7day.return_period_outlook || "").includes("2-Yr") ||
+                                  String(c.glofas_7day.return_period_outlook || "").includes("Elevated")
+                                ? "bg-amber-500/20 text-amber-200 border border-amber-400/40"
+                                : "bg-emerald-500/15 text-emerald-300"
+                            }`}
+                            title={`31-yr GloFAS v4 thresholds: Q2=${c.glofas_7day.q2_m3s}, Q5=${c.glofas_7day.q5_m3s}, Q20=${c.glofas_7day.q20_m3s} m³/s (Ens p75 peak: ${c.glofas_7day.ensemble_p75_peak_m3s} m³/s)`}
+                          >
+                            {c.glofas_7day.return_period_outlook} ({c.glofas_7day.pct_of_q2}% Q2)
+                          </span>
+                        </div>
+                        {(c.glofas_7day.daily_series || []).length > 0 && (
+                          <div className="flex items-end gap-1 h-5 pt-0.5">
+                            {(c.glofas_7day.daily_series || []).map((pt: any) => {
+                              const denom = Math.max(Number(c.glofas_7day.q2_m3s || 1), Number(c.glofas_7day.peak_7d_m3s || 1));
+                              const hPct = Math.max(14, Math.min(100, Math.round((Number(pt.q_m3s || 0) / denom) * 100)));
+                              const overQ5 = Number(pt.q_m3s || 0) >= Number(c.glofas_7day.q5_m3s || 999999);
+                              const overQ2 = Number(pt.q_m3s || 0) >= Number(c.glofas_7day.q2_m3s || 999999);
+                              return (
+                                <div
+                                  key={pt.date}
+                                  className="flex-1 flex flex-col justify-end h-full"
+                                  title={`${pt.date}: ${pt.q_m3s} m³/s (p75: ${pt.q_p75_m3s}, max: ${pt.q_max_m3s} m³/s)`}
+                                >
+                                  <div
+                                    style={{ height: `${hPct}%` }}
+                                    className={`w-full rounded-t-sm ${
+                                      overQ5 ? "bg-rose-500" : overQ2 ? "bg-amber-400" : "bg-cyan-500/75"
+                                    }`}
+                                  />
+                                </div>
+                              );
+                            })}
+                          </div>
+                        )}
+                      </div>
+                    )}
+
                     {(c.has_active_alert || (c.ahead_flooding_gns || []).length > 0) && (
                       <div className="rounded-lg border border-rose-500/35 bg-rose-950/35 p-2 space-y-1.5 mt-1">
                         <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-rose-200">
@@ -861,6 +917,12 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                 {selectedCorridor ? (
                   <p className="text-[11px] text-slate-400">
                     {selectedCorridor.total_reaches} continuous 30m FABDEM reaches • {selectedCorridor.route_summary}
+                    {selectedCorridor.glofas_7day && (
+                      <span className="text-cyan-300 font-mono">
+                        {" "}
+                        • 7d GloFAS Peak: {selectedCorridor.glofas_7day.peak_7d_m3s} m³/s ({selectedCorridor.glofas_7day.return_period_outlook})
+                      </span>
+                    )}
                   </p>
                 ) : (
                   <p className="text-[11px] text-slate-400">

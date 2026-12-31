@@ -13,6 +13,7 @@ from fastapi.responses import JSONResponse
 from app.config import settings
 from app.db_duckdb import query_dicts
 from app.services.flood_footprints import compute_realistic_flood_footprints
+from pipeline.glofas_ingest import ingest_glofas_7day_discharge, load_glofas_7day_cache
 from pipeline.hydrology_ingest import run_all_hydrology_ingestion
 
 SLST = timezone(timedelta(hours=5, minutes=30))
@@ -305,10 +306,10 @@ def high_resolution_live_sources() -> dict[str, Any]:
             },
             {
                 "domain": "Global River Discharge Forecast (7-day)",
-                "source": "Google Flood Hub / GloFAS (ECMWF Copernicus Emergency Management Service)",
-                "resolution": "~5 km river reach",
-                "latency": "Daily 7-day ensemble",
-                "status": "Recommended Next Integration",
+                "source": "ECMWF Copernicus GloFAS v4 (0.05° / ~5 km Ensemble River Discharge + 31-Yr Return Periods)",
+                "resolution": "~5 km snapped mainstem river reach",
+                "latency": "Daily 7-day ensemble (cached 6h)",
+                "status": "Integrated Live",
             },
         ]
     }
@@ -414,9 +415,13 @@ _RIVER_CORRIDORS: list[dict[str, Any]] = [
 _STAGE_SEVERITY_RANK = {"Normal": 0, "Alert": 1, "Minor Flood": 2, "Major Flood": 3, "Critical Flood": 4}
 
 
-def _build_river_corridors(basins_out: list[dict[str, Any]]) -> list[dict[str, Any]]:
+def _build_river_corridors(
+    basins_out: list[dict[str, Any]],
+    glofas_map: dict[str, dict[str, Any]] | None = None,
+) -> list[dict[str, Any]]:
     """Aggregate gauge-specific reaches into continuous Full River Corridors (zero extra RAM on Render)."""
     by_key = {b["basin_key"]: b for b in basins_out}
+    glofas_by_key = glofas_map or {}
     corridors: list[dict[str, Any]] = []
     for spec in _RIVER_CORRIDORS:
         reaches = [by_key[k] for k in spec["reach_keys"] if k in by_key]
@@ -505,6 +510,7 @@ def _build_river_corridors(basins_out: list[dict[str, Any]]) -> list[dict[str, A
                 "live_worst_status": worst_status,
                 "bbox_wgs84": [round(west, 4), round(south, 4), round(east, 4), round(north, 4)],
                 "gauges": gauges,
+                "glofas_7day": glofas_by_key.get(spec["corridor_key"]),
                 "combined_scenarios": combined_scenarios,
             }
         )
@@ -681,18 +687,46 @@ def live_30m_basin_models() -> dict[str, Any]:
             }
         )
 
-    corridors_out = _build_river_corridors(basins_out)
+    glofas_bundle = load_glofas_7day_cache()
+    glofas_corridors = glofas_bundle.get("corridors") or {}
+    corridors_out = _build_river_corridors(basins_out, glofas_corridors)
 
     return {
         "count": len(basins_out),
         "corridors_count": len(corridors_out),
         "updated_at_utc": index_data.get("updated_at_utc"),
+        "glofas_updated_at_utc": glofas_bundle.get("updated_at_utc"),
         "methodology": (
             "30m Bare-Earth FABDEM v1.2 HAND + Engineered Flood Bunds + Leopold-Maddock Scaling + "
-            "10-Yr Sentinel-1/JRC CSI Calibration + Ocean/Lagoon Mask + Live Gauge Wave Routing"
+            "10-Yr Sentinel-1/JRC CSI Calibration + Ocean/Lagoon Mask + Live Gauge Wave Routing + ECMWF GloFAS v4 7-Day Ensemble"
         ),
         "river_corridors": corridors_out,
         "basins": basins_out,
+    }
+
+
+@router.get("/glofas-7day")
+def glofas_7day_discharge() -> dict[str, Any]:
+    """ECMWF Copernicus GloFAS v4 7-day ensemble river discharge forecasts & 31-year return-period outlooks."""
+    bundle = load_glofas_7day_cache()
+    if not bundle.get("corridors"):
+        ingest_glofas_7day_discharge(force=True)
+        bundle = load_glofas_7day_cache()
+    corridors = list((bundle.get("corridors") or {}).values())
+    corridors.sort(key=lambda c: float(c.get("pct_of_q2") or 0.0), reverse=True)
+    return {
+        "product_type": "ecmwf_glofas_v4_7day_ensemble_discharge",
+        "is_official_warning": False,
+        "source": bundle.get("source"),
+        "return_period_baseline": bundle.get("return_period_baseline"),
+        "updated_at_utc": bundle.get("updated_at_utc"),
+        "corridors_count": len(corridors),
+        "elevated_corridors_count": sum(1 for c in corridors if c.get("return_period_outlook") != "Normal"),
+        "items": corridors,
+        "disclaimer": (
+            "ECMWF Copernicus GloFAS v4 (~5 km) ensemble discharge forecast benchmarked against 1995-2025 annual maxima. "
+            "Provides 3-7 day basin-scale lead time; pair with live Sri Lanka Irrigation Dept gauges for localized cloudbursts."
+        ),
     }
 
 

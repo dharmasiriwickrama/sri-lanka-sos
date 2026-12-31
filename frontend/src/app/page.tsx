@@ -26,6 +26,7 @@ import { formatFirmsUtcToSLST, formatSriLankaClockNow, formatSriLankaDateTime } 
 import HazardMapModal, { HazardMapKey } from "@/components/HazardMapModal";
 import AffectedDivisionsModal, { AffectedDivisionRow } from "@/components/AffectedDivisionsModal";
 import BasinFloodModelsCard from "@/components/BasinFloodModelsCard";
+import FloodValidationAndReportsCard from "@/components/FloodValidationAndReportsCard";
 
 export default function LankaWeatherLiveDashboard() {
   const [weather, setWeather] = useState<any>(null);
@@ -960,6 +961,9 @@ export default function LankaWeatherLiveDashboard() {
 
           {/* 30m HAND + SENTINEL-1 ML COMPOUND BASIN FLOOD MODELS (RIVER + URBAN FLASH) */}
           <BasinFloodModelsCard basinModels={basinModels} />
+
+          {/* HISTORICAL EVENT HINDCAST SCORECARD & LIVE GROUND VERIFICATION ("IS IT FLOODING HERE?") */}
+          <FloodValidationAndReportsCard />
 
           {/* CARD 3: CYCLONE RISKS */}
           <section className={cardBase} onClick={() => setActiveMapHazard("cyclone")}>

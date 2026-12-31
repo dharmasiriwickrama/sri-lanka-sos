@@ -15,7 +15,7 @@ from fastapi.responses import JSONResponse
 from app.config import settings
 from app.db_sqlite import SessionLocal, init_sqlite_db
 from app.models import ApiKey, ApiUsageLog, Dataset, ProcessingJob
-from app.routers import auth, environmental, extended_hazards, geohazards, geospatial, hazards, hydrology, risk, weather
+from app.routers import auth, environmental, extended_hazards, geohazards, geospatial, hazards, hydrology, risk, validation, weather
 from app.security import hash_api_key, rate_limiter
 from pipeline.geohazards_aq_ingest import ingest_air_quality, ingest_earthquakes_and_tsunami
 from pipeline.hazards_satellite import ingest_active_fires_firms, ingest_power_outage_proxy
@@ -74,12 +74,14 @@ def _background_startup_warmup() -> None:
     """Refresh live feeds asynchronously after startup (isolating each job so one 429 never blocks others)."""
     from pipeline.extended_hazards_ingest import run_all_extended_hazards
     from pipeline.geohazards_aq_ingest import ingest_cyclone_risk
+    from pipeline.glofas_ingest import ingest_glofas_7day_discharge
     from pipeline.ground_rainfall_ingest import ingest_unified_ground_rainfall
     from pipeline.hydrology_ingest import run_all_hydrology_ingestion
 
     for name, fn in [
         ("ground_rainfall", ingest_unified_ground_rainfall),
         ("hydrology", run_all_hydrology_ingestion),
+        ("glofas_7day", ingest_glofas_7day_discharge),
         ("fires", ingest_active_fires_firms),
         ("power_outages", ingest_power_outage_proxy),
         ("earthquakes_tsunami", ingest_earthquakes_and_tsunami),
@@ -184,7 +186,7 @@ async def api_security_and_usage_middleware(request: Request, call_next):
     # Cloudflare CDN & Browser Cache-Control headers for high-concurrency read-only GET endpoints
     if request.method == "GET" and response.status_code == 200 and request.url.path.startswith(settings.api_prefix):
         path = request.url.path
-        if path.endswith("/health") or "/auth/" in path:
+        if path.endswith("/health") or "/auth/" in path or "/validation/field-reports" in path:
             response.headers["Cache-Control"] = "no-store"
         elif path.endswith("/hazards/extended/aviation"):
             # Near-real-time Colombo FIR aircraft emergencies: 30s edge cache
@@ -236,6 +238,7 @@ app.include_router(hazards.router, prefix=settings.api_prefix)
 app.include_router(extended_hazards.router, prefix=settings.api_prefix)
 app.include_router(geohazards.router, prefix=settings.api_prefix)
 app.include_router(hydrology.router, prefix=settings.api_prefix)
+app.include_router(validation.router, prefix=settings.api_prefix)
 app.include_router(geospatial.router, prefix=settings.api_prefix)
 
 
