@@ -1,0 +1,200 @@
+{
+  "basin_key": "kitulgala_deraniyagala_kelani",
+  "name": "Yatiyantota / Deraniyagala / Kitulgala (Upper-Middle Kelani Corridor), Sri Lanka",
+  "bbox_wgs84": [
+    80.21,
+    6.9,
+    80.46,
+    7.01
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Kithulgala (Kelani Ganga)",
+    "baseflow_m": 1.7,
+    "dmc_alert_m": 3.0,
+    "dmc_minor_m": 4.0,
+    "dmc_major_m": 6.0,
+    "scenarios_m": {
+      "minor_flood_2m": 1.0,
+      "major_flood_4m": 3.0,
+      "critical_flood_6m": 4.5
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 4,
+    "levee_crest_burn_m": 3.2,
+    "ocean_water_masked_km2": 0.274,
+    "calibrated_attenuation_m_per_km": 1.35,
+    "hand_vs_sar_jrc_csi": 0.0165,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Yatiyantota / Deraniyagala / Kitulgala (Upper-Middle Kelani Corridor), Sri Lanka",
+    "river_gauge": "Kithulgala (Kelani Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 287.1963,
+        "population_exposed": 95985
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 49.8501,
+        "population_exposed": 6510
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 0.5265,
+        "population_exposed": 249
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.1557,
+        "population_exposed": 51
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.0,
+        "inundated_area_km2": 6.291,
+        "population_exposed": 3745,
+        "buildings_flooded": 170,
+        "estimated_damage_usd": 1194501.0,
+        "estimated_damage_lkr": 358350300.0,
+        "roads_inundated_km": 38.886,
+        "critical_facilities_exposed": 1
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 3.0,
+        "inundated_area_km2": 11.1501,
+        "population_exposed": 8104,
+        "buildings_flooded": 278,
+        "estimated_damage_usd": 4549236.5,
+        "estimated_damage_lkr": 1364770950.0,
+        "roads_inundated_km": 79.042,
+        "critical_facilities_exposed": 5
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 4.5,
+        "inundated_area_km2": 12.5667,
+        "population_exposed": 9130,
+        "buildings_flooded": 315,
+        "estimated_damage_usd": 6595763.5,
+        "estimated_damage_lkr": 1978729050.0,
+        "roads_inundated_km": 91.648,
+        "critical_facilities_exposed": 6
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "Deraniyagala Primary School",
+          "amenity": "school",
+          "depth_m": 0.27
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Mayadunna Maha Vidyalaya - Atulugama",
+          "amenity": "school",
+          "depth_m": 0.3
+        },
+        {
+          "name": "Police Station Deraniyagala",
+          "amenity": "police",
+          "depth_m": 1.1
+        },
+        {
+          "name": "Deraniyagala Primary School",
+          "amenity": "school",
+          "depth_m": 1.31
+        },
+        {
+          "name": "Deraniyagala Divisional Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.19
+        },
+        {
+          "name": "Dehiowita Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.07
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Atulugama Primary School",
+          "amenity": "school",
+          "depth_m": 0.41
+        },
+        {
+          "name": "Mayadunna Maha Vidyalaya - Atulugama",
+          "amenity": "school",
+          "depth_m": 1.05
+        },
+        {
+          "name": "Police Station Deraniyagala",
+          "amenity": "police",
+          "depth_m": 1.88
+        },
+        {
+          "name": "Deraniyagala Primary School",
+          "amenity": "school",
+          "depth_m": 2.08
+        },
+        {
+          "name": "Deraniyagala Divisional Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.96
+        },
+        {
+          "name": "Dehiowita Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 2.04
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0634,
+    "calibrated_threshold": 0.7,
+    "random_forest_roc_auc": 0.8421,
+    "gradient_boosting_roc_auc": 0.8403,
+    "ensemble_roc_auc": 0.845,
+    "ensemble_pr_auc": 0.3664,
+    "ensemble_f1_score": 0.4085,
+    "ensemble_precision": 0.3853,
+    "ensemble_recall": 0.4345,
+    "feature_importances": {
+      "slope_deg": 0.3551,
+      "spi": 0.1497,
+      "twi": 0.0913,
+      "hand_m": 0.0836,
+      "s2_ndwi": 0.0573,
+      "dem_conditioned": 0.0559,
+      "s2_ndvi": 0.0513,
+      "gpm_imerg_extreme_mm": 0.0422,
+      "drainage_density": 0.0366,
+      "flow_accum": 0.0342,
+      "dist_to_river_m": 0.0338,
+      "scs_cn": 0.0053,
+      "worldcover_lulc": 0.0037
+    }
+  },
+  "exported_at_utc": "2026-12-30T23:27:24.163442+00:00"
+}

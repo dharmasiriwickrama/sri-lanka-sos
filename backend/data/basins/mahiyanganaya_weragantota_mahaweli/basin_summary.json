@@ -1,0 +1,170 @@
+{
+  "basin_key": "mahiyanganaya_weragantota_mahaweli",
+  "name": "Mahiyanganaya / Weraganthota (Middle Mahaweli Ganga Corridor), Sri Lanka",
+  "bbox_wgs84": [
+    80.93,
+    7.26,
+    81.07,
+    7.44
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Weraganthota (Mahaweli Ganga)",
+    "baseflow_m": 1.5,
+    "dmc_alert_m": 5.0,
+    "dmc_minor_m": 6.0,
+    "dmc_major_m": 8.0,
+    "scenarios_m": {
+      "minor_flood_2m": 1.0,
+      "major_flood_4m": 3.0,
+      "critical_flood_6m": 4.5
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 55,
+    "levee_crest_burn_m": 3.2,
+    "ocean_water_masked_km2": 8.828,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.1565,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Mahiyanganaya / Weraganthota (Middle Mahaweli Ganga Corridor), Sri Lanka",
+    "river_gauge": "Weraganthota (Mahaweli Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 240.8211,
+        "population_exposed": 75121
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 60.9129,
+        "population_exposed": 5821
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 6.6672,
+        "population_exposed": 607
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.4248,
+        "population_exposed": 93
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.0,
+        "inundated_area_km2": 17.7057,
+        "population_exposed": 3455,
+        "buildings_flooded": 19,
+        "estimated_damage_usd": 118377.36,
+        "estimated_damage_lkr": 35513208.0,
+        "roads_inundated_km": 30.194,
+        "critical_facilities_exposed": 1
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 3.0,
+        "inundated_area_km2": 30.2535,
+        "population_exposed": 5978,
+        "buildings_flooded": 44,
+        "estimated_damage_usd": 624364.19,
+        "estimated_damage_lkr": 187309256.0,
+        "roads_inundated_km": 59.915,
+        "critical_facilities_exposed": 2
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 4.5,
+        "inundated_area_km2": 37.1745,
+        "population_exposed": 7878,
+        "buildings_flooded": 66,
+        "estimated_damage_usd": 1182636.62,
+        "estimated_damage_lkr": 354790988.0,
+        "roads_inundated_km": 82.764,
+        "critical_facilities_exposed": 3
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "Mahiyangana Police Station",
+          "amenity": "police",
+          "depth_m": 0.26
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Mahiyangana Police Station",
+          "amenity": "police",
+          "depth_m": 1.16
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 1.87
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Mahiyangana Base Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.52
+        },
+        {
+          "name": "Mahiyangana Police Station",
+          "amenity": "police",
+          "depth_m": 1.84
+        },
+        {
+          "name": "nan",
+          "amenity": "hospital",
+          "depth_m": 3.23
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.1164,
+    "calibrated_threshold": 0.675,
+    "random_forest_roc_auc": 0.9163,
+    "gradient_boosting_roc_auc": 0.9111,
+    "ensemble_roc_auc": 0.9165,
+    "ensemble_pr_auc": 0.6767,
+    "ensemble_f1_score": 0.5967,
+    "ensemble_precision": 0.6298,
+    "ensemble_recall": 0.567,
+    "feature_importances": {
+      "slope_deg": 0.1739,
+      "s2_ndwi": 0.1377,
+      "scs_cn": 0.1303,
+      "worldcover_lulc": 0.1236,
+      "s2_ndvi": 0.1013,
+      "hand_m": 0.0736,
+      "dem_conditioned": 0.0677,
+      "twi": 0.0587,
+      "spi": 0.0449,
+      "gpm_imerg_extreme_mm": 0.0321,
+      "drainage_density": 0.0216,
+      "flow_accum": 0.0195,
+      "dist_to_river_m": 0.015
+    }
+  },
+  "exported_at_utc": "2026-12-30T23:20:38.402578+00:00"
+}

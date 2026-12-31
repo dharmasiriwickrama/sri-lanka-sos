@@ -1,0 +1,154 @@
+{
+  "basin_key": "giriulla_alawwa_maha_oya",
+  "name": "Badalgama / Giriulla / Alawwa (Middle Maha Oya Corridor), Sri Lanka",
+  "bbox_wgs84": [
+    79.95,
+    7.25,
+    80.16,
+    7.37
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Giriulla (Maha Oya)",
+    "baseflow_m": 1.6,
+    "dmc_alert_m": 5.5,
+    "dmc_minor_m": 6.5,
+    "dmc_major_m": 7.5,
+    "scenarios_m": {
+      "minor_flood_2m": 1.0,
+      "major_flood_4m": 2.0,
+      "critical_flood_6m": 3.2
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 1,
+    "levee_crest_burn_m": 3.2,
+    "ocean_water_masked_km2": 0.879,
+    "calibrated_attenuation_m_per_km": 1.35,
+    "hand_vs_sar_jrc_csi": 0.1226,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Badalgama / Giriulla / Alawwa (Middle Maha Oya Corridor), Sri Lanka",
+    "river_gauge": "Giriulla (Maha Oya)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 285.0354,
+        "population_exposed": 176176
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 21.3057,
+        "population_exposed": 7215
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 4.0464,
+        "population_exposed": 723
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.0,
+        "population_exposed": 0
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.0,
+        "inundated_area_km2": 11.907,
+        "population_exposed": 3725,
+        "buildings_flooded": 593,
+        "estimated_damage_usd": 3754498.5,
+        "estimated_damage_lkr": 1126349550.0,
+        "roads_inundated_km": 42.554,
+        "critical_facilities_exposed": 0
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 2.0,
+        "inundated_area_km2": 22.3128,
+        "population_exposed": 7925,
+        "buildings_flooded": 1458,
+        "estimated_damage_usd": 15307803.0,
+        "estimated_damage_lkr": 4592340900.0,
+        "roads_inundated_km": 91.724,
+        "critical_facilities_exposed": 1
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 3.2,
+        "inundated_area_km2": 30.3291,
+        "population_exposed": 11975,
+        "buildings_flooded": 2376,
+        "estimated_damage_usd": 33728696.0,
+        "estimated_damage_lkr": 10118608800.0,
+        "roads_inundated_km": 137.363,
+        "critical_facilities_exposed": 2
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [],
+      "major_flood_4m": [
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 0.73
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Wickramashila National School's play ground",
+          "amenity": "school",
+          "depth_m": 0.28
+        },
+        {
+          "name": "nan",
+          "amenity": "nan",
+          "depth_m": 1.32
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.024,
+    "calibrated_threshold": 0.675,
+    "random_forest_roc_auc": 0.9402,
+    "gradient_boosting_roc_auc": 0.9271,
+    "ensemble_roc_auc": 0.939,
+    "ensemble_pr_auc": 0.2984,
+    "ensemble_f1_score": 0.3903,
+    "ensemble_precision": 0.2812,
+    "ensemble_recall": 0.6375,
+    "feature_importances": {
+      "worldcover_lulc": 0.1807,
+      "scs_cn": 0.1684,
+      "s2_ndwi": 0.1456,
+      "s2_ndvi": 0.1052,
+      "hand_m": 0.1018,
+      "dist_to_river_m": 0.0902,
+      "slope_deg": 0.0413,
+      "twi": 0.0411,
+      "dem_conditioned": 0.0357,
+      "spi": 0.0252,
+      "drainage_density": 0.0234,
+      "gpm_imerg_extreme_mm": 0.0218,
+      "flow_accum": 0.0197
+    }
+  },
+  "exported_at_utc": "2026-12-30T23:02:08.625857+00:00"
+}

@@ -1,0 +1,330 @@
+{
+  "basin_key": "nawalapitiya_gampola_mahaweli",
+  "name": "Nawalapitiya / Gampola (Upper Mahaweli Ganga Corridor), Sri Lanka",
+  "bbox_wgs84": [
+    80.5,
+    7.03,
+    80.62,
+    7.26
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Nawalapitiya (Mahaweli Ganga)",
+    "baseflow_m": 1.5,
+    "dmc_alert_m": 3.5,
+    "dmc_minor_m": 5.0,
+    "dmc_major_m": 6.0,
+    "scenarios_m": {
+      "minor_flood_2m": 1.5,
+      "major_flood_4m": 2.5,
+      "critical_flood_6m": 3.8
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 90,
+    "levee_crest_burn_m": 3.2,
+    "ocean_water_masked_km2": 2.146,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.0443,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Nawalapitiya / Gampola (Upper Mahaweli Ganga Corridor), Sri Lanka",
+    "river_gauge": "Nawalapitiya (Mahaweli Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 273.2517,
+        "population_exposed": 315130
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 65.5551,
+        "population_exposed": 29352
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 0.4005,
+        "population_exposed": 273
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.0531,
+        "population_exposed": 37
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.5,
+        "inundated_area_km2": 33.0192,
+        "population_exposed": 23791,
+        "buildings_flooded": 523,
+        "estimated_damage_usd": 6815425.0,
+        "estimated_damage_lkr": 2044627500.0,
+        "roads_inundated_km": 106.279,
+        "critical_facilities_exposed": 12
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 2.5,
+        "inundated_area_km2": 39.1626,
+        "population_exposed": 27807,
+        "buildings_flooded": 611,
+        "estimated_damage_usd": 12071458.0,
+        "estimated_damage_lkr": 3621437400.0,
+        "roads_inundated_km": 138.465,
+        "critical_facilities_exposed": 13
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 3.8,
+        "inundated_area_km2": 39.9906,
+        "population_exposed": 29911,
+        "buildings_flooded": 705,
+        "estimated_damage_usd": 18136890.0,
+        "estimated_damage_lkr": 5441067000.0,
+        "roads_inundated_km": 146.836,
+        "critical_facilities_exposed": 13
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "Nagaragiri School",
+          "amenity": "school",
+          "depth_m": 0.52
+        },
+        {
+          "name": "Hemmathagama Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.57
+        },
+        {
+          "name": "Zahira Arabic College",
+          "amenity": "school",
+          "depth_m": 0.38
+        },
+        {
+          "name": "Rural Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.72
+        },
+        {
+          "name": "Peradeniya Hindu College",
+          "amenity": "school",
+          "depth_m": 0.55
+        },
+        {
+          "name": "Pet Care Animal Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.59
+        },
+        {
+          "name": "Jinaraja Girl's College",
+          "amenity": "school",
+          "depth_m": 0.64
+        },
+        {
+          "name": "Saint Andrew's College",
+          "amenity": "school",
+          "depth_m": 0.41
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.57
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.53
+        },
+        {
+          "name": "Police Staton Hemmathagama",
+          "amenity": "police",
+          "depth_m": 0.52
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 0.52
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Nagaragiri School",
+          "amenity": "school",
+          "depth_m": 0.97
+        },
+        {
+          "name": "Hemmathagama Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.02
+        },
+        {
+          "name": "Zahira Arabic College",
+          "amenity": "school",
+          "depth_m": 0.83
+        },
+        {
+          "name": "Rural Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.19
+        },
+        {
+          "name": "Peradeniya Hindu College",
+          "amenity": "school",
+          "depth_m": 1.0
+        },
+        {
+          "name": "Pat care Animal Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.38
+        },
+        {
+          "name": "Pet Care Animal Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.04
+        },
+        {
+          "name": "Jinaraja Girl's College",
+          "amenity": "school",
+          "depth_m": 1.09
+        },
+        {
+          "name": "Saint Andrew's College",
+          "amenity": "school",
+          "depth_m": 0.86
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.03
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.98
+        },
+        {
+          "name": "Police Staton Hemmathagama",
+          "amenity": "police",
+          "depth_m": 0.97
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 0.97
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Nagaragiri School",
+          "amenity": "school",
+          "depth_m": 1.55
+        },
+        {
+          "name": "Hemmathagama Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.6
+        },
+        {
+          "name": "Zahira Arabic College",
+          "amenity": "school",
+          "depth_m": 1.42
+        },
+        {
+          "name": "Rural Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.81
+        },
+        {
+          "name": "Peradeniya Hindu College",
+          "amenity": "school",
+          "depth_m": 1.59
+        },
+        {
+          "name": "Pat care Animal Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.97
+        },
+        {
+          "name": "Pet Care Animal Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.63
+        },
+        {
+          "name": "Jinaraja Girl's College",
+          "amenity": "school",
+          "depth_m": 1.68
+        },
+        {
+          "name": "Saint Andrew's College",
+          "amenity": "school",
+          "depth_m": 1.45
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.63
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.57
+        },
+        {
+          "name": "Police Staton Hemmathagama",
+          "amenity": "police",
+          "depth_m": 1.55
+        },
+        {
+          "name": "nan",
+          "amenity": "police",
+          "depth_m": 1.55
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0578,
+    "calibrated_threshold": 0.6,
+    "random_forest_roc_auc": 0.7679,
+    "gradient_boosting_roc_auc": 0.7453,
+    "ensemble_roc_auc": 0.7628,
+    "ensemble_pr_auc": 0.2219,
+    "ensemble_f1_score": 0.293,
+    "ensemble_precision": 0.2639,
+    "ensemble_recall": 0.3293,
+    "feature_importances": {
+      "slope_deg": 0.2537,
+      "spi": 0.1022,
+      "s2_ndwi": 0.0888,
+      "twi": 0.0839,
+      "dem_conditioned": 0.0746,
+      "s2_ndvi": 0.0722,
+      "hand_m": 0.0673,
+      "gpm_imerg_extreme_mm": 0.0615,
+      "dist_to_river_m": 0.0441,
+      "drainage_density": 0.0428,
+      "worldcover_lulc": 0.0414,
+      "flow_accum": 0.0357,
+      "scs_cn": 0.0318
+    }
+  },
+  "exported_at_utc": "2026-12-30T23:20:38.072714+00:00"
+}

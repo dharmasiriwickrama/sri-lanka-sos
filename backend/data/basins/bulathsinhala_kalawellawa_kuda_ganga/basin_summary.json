@@ -1,0 +1,230 @@
+{
+  "basin_key": "bulathsinhala_kalawellawa_kuda_ganga",
+  "name": "Bulathsinhala / Kalawellawa / Magura (Kuda Ganga - Kalu Corridor), Sri Lanka",
+  "bbox_wgs84": [
+    80.06,
+    6.51,
+    80.25,
+    6.66
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Kalawellawa (Millakanda) (Kalu Ganga)",
+    "baseflow_m": 2.5,
+    "dmc_alert_m": 5.0,
+    "dmc_minor_m": 6.5,
+    "dmc_major_m": 8.0,
+    "scenarios_m": {
+      "minor_flood_2m": 1.5,
+      "major_flood_4m": 3.0,
+      "critical_flood_6m": 4.5
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 0,
+    "levee_crest_burn_m": 3.2,
+    "ocean_water_masked_km2": 0.871,
+    "calibrated_attenuation_m_per_km": 1.0,
+    "hand_vs_sar_jrc_csi": 0.1333,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Bulathsinhala / Kalawellawa / Magura (Kuda Ganga - Kalu Corridor), Sri Lanka",
+    "river_gauge": "Kalawellawa (Millakanda) (Kalu Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 307.9377,
+        "population_exposed": 140707
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 33.9102,
+        "population_exposed": 13540
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 8.6319,
+        "population_exposed": 3413
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.1692,
+        "population_exposed": 21
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.5,
+        "inundated_area_km2": 27.468,
+        "population_exposed": 15154,
+        "buildings_flooded": 2728,
+        "estimated_damage_usd": 22296050.0,
+        "estimated_damage_lkr": 6688815000.0,
+        "roads_inundated_km": 177.927,
+        "critical_facilities_exposed": 5
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 3.0,
+        "inundated_area_km2": 41.3451,
+        "population_exposed": 23669,
+        "buildings_flooded": 4643,
+        "estimated_damage_usd": 64170448.0,
+        "estimated_damage_lkr": 19251134400.0,
+        "roads_inundated_km": 287.508,
+        "critical_facilities_exposed": 6
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 4.5,
+        "inundated_area_km2": 51.3549,
+        "population_exposed": 29815,
+        "buildings_flooded": 6155,
+        "estimated_damage_usd": 110858960.0,
+        "estimated_damage_lkr": 33257688000.0,
+        "roads_inundated_km": 364.107,
+        "critical_facilities_exposed": 7
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "Athulathmudali Maha vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.49
+        },
+        {
+          "name": "Matugama Ananda Shastralaya",
+          "amenity": "school",
+          "depth_m": 0.49
+        },
+        {
+          "name": "Medihelp Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.46
+        },
+        {
+          "name": "St.Mary's College",
+          "amenity": "school",
+          "depth_m": 0.7
+        },
+        {
+          "name": "Culloden Tamil School",
+          "amenity": "school",
+          "depth_m": 0.61
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Athulathmudali Maha vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.17
+        },
+        {
+          "name": "Matugama Ananda Shastralaya",
+          "amenity": "school",
+          "depth_m": 1.19
+        },
+        {
+          "name": "Polegoda Maha Vidayalaya",
+          "amenity": "school",
+          "depth_m": 0.44
+        },
+        {
+          "name": "Medihelp Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.16
+        },
+        {
+          "name": "St.Mary's College",
+          "amenity": "school",
+          "depth_m": 1.4
+        },
+        {
+          "name": "Culloden Tamil School",
+          "amenity": "school",
+          "depth_m": 1.29
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Athulathmudali Maha vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.84
+        },
+        {
+          "name": "Matugama Ananda Shastralaya",
+          "amenity": "school",
+          "depth_m": 1.89
+        },
+        {
+          "name": "Polegoda Maha Vidayalaya",
+          "amenity": "school",
+          "depth_m": 1.11
+        },
+        {
+          "name": "Medihelp Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.85
+        },
+        {
+          "name": "St.Mary's College",
+          "amenity": "school",
+          "depth_m": 2.1
+        },
+        {
+          "name": "Culloden Tamil School",
+          "amenity": "school",
+          "depth_m": 1.96
+        },
+        {
+          "name": "Pelanda Temil Primary School",
+          "amenity": "school",
+          "depth_m": 0.5
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0503,
+    "calibrated_threshold": 0.675,
+    "random_forest_roc_auc": 0.8767,
+    "gradient_boosting_roc_auc": 0.8597,
+    "ensemble_roc_auc": 0.8741,
+    "ensemble_pr_auc": 0.4481,
+    "ensemble_f1_score": 0.4656,
+    "ensemble_precision": 0.4352,
+    "ensemble_recall": 0.5005,
+    "feature_importances": {
+      "dem_conditioned": 0.181,
+      "slope_deg": 0.1765,
+      "s2_ndwi": 0.1234,
+      "s2_ndvi": 0.0948,
+      "hand_m": 0.092,
+      "twi": 0.0787,
+      "spi": 0.0573,
+      "gpm_imerg_extreme_mm": 0.043,
+      "drainage_density": 0.0338,
+      "worldcover_lulc": 0.0337,
+      "dist_to_river_m": 0.0333,
+      "flow_accum": 0.0305,
+      "scs_cn": 0.022
+    }
+  },
+  "exported_at_utc": "2026-12-30T23:27:23.685544+00:00"
+}

@@ -1,0 +1,180 @@
+{
+  "basin_key": "hanwella_avissawella_kelani",
+  "name": "Kaduwela / Hanwella / Glencourse (Middle Kelani Ganga Corridor), Sri Lanka",
+  "bbox_wgs84": [
+    79.97,
+    6.88,
+    80.22,
+    6.99
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Hanwella (Kelani Ganga)",
+    "baseflow_m": 2.0,
+    "dmc_alert_m": 6.5,
+    "dmc_minor_m": 7.5,
+    "dmc_major_m": 9.5,
+    "scenarios_m": {
+      "minor_flood_2m": 1.0,
+      "major_flood_4m": 3.0,
+      "critical_flood_6m": 4.5
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 0,
+    "levee_crest_burn_m": 3.2,
+    "ocean_water_masked_km2": 3.226,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.2061,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Kaduwela / Hanwella / Glencourse (Middle Kelani Ganga Corridor), Sri Lanka",
+    "river_gauge": "Hanwella (Kelani Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 297.1575,
+        "population_exposed": 309269
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 26.1477,
+        "population_exposed": 15659
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 14.9481,
+        "population_exposed": 8170
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.3051,
+        "population_exposed": 118
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.0,
+        "inundated_area_km2": 26.4366,
+        "population_exposed": 17172,
+        "buildings_flooded": 2428,
+        "estimated_damage_usd": 15842389.0,
+        "estimated_damage_lkr": 4752716700.0,
+        "roads_inundated_km": 194.907,
+        "critical_facilities_exposed": 1
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 3.0,
+        "inundated_area_km2": 46.9674,
+        "population_exposed": 33519,
+        "buildings_flooded": 5419,
+        "estimated_damage_usd": 82791968.0,
+        "estimated_damage_lkr": 24837590400.0,
+        "roads_inundated_km": 371.382,
+        "critical_facilities_exposed": 2
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 4.5,
+        "inundated_area_km2": 55.224,
+        "population_exposed": 42066,
+        "buildings_flooded": 7169,
+        "estimated_damage_usd": 137656800.0,
+        "estimated_damage_lkr": 41297040000.0,
+        "roads_inundated_km": 463.337,
+        "critical_facilities_exposed": 5
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "Play Ground",
+          "amenity": "hospital",
+          "depth_m": 0.43
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Kumarathunga Munidasa Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.47
+        },
+        {
+          "name": "Play Ground",
+          "amenity": "hospital",
+          "depth_m": 1.33
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Rajasinghe National College",
+          "amenity": "school",
+          "depth_m": 0.41
+        },
+        {
+          "name": "Kumarathunga Munidasa Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.14
+        },
+        {
+          "name": "Special Task Force Post Aturugiriya",
+          "amenity": "police",
+          "depth_m": 0.74
+        },
+        {
+          "name": "Sithawaka",
+          "amenity": "nan",
+          "depth_m": 0.4
+        },
+        {
+          "name": "Play Ground",
+          "amenity": "hospital",
+          "depth_m": 2.0
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.049,
+    "calibrated_threshold": 0.75,
+    "random_forest_roc_auc": 0.943,
+    "gradient_boosting_roc_auc": 0.9325,
+    "ensemble_roc_auc": 0.9423,
+    "ensemble_pr_auc": 0.5869,
+    "ensemble_f1_score": 0.5646,
+    "ensemble_precision": 0.5052,
+    "ensemble_recall": 0.6398,
+    "feature_importances": {
+      "hand_m": 0.2048,
+      "dem_conditioned": 0.2007,
+      "slope_deg": 0.1697,
+      "twi": 0.0918,
+      "scs_cn": 0.064,
+      "worldcover_lulc": 0.0527,
+      "s2_ndwi": 0.0361,
+      "spi": 0.0343,
+      "gpm_imerg_extreme_mm": 0.0341,
+      "dist_to_river_m": 0.0316,
+      "s2_ndvi": 0.0303,
+      "flow_accum": 0.0301,
+      "drainage_density": 0.0198
+    }
+  },
+  "exported_at_utc": "2026-12-30T23:27:24.041690+00:00"
+}

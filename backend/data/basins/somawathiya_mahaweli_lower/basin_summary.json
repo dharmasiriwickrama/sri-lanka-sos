@@ -1,0 +1,137 @@
+{
+  "basin_key": "somawathiya_mahaweli_lower",
+  "name": "Somawathiya / Sungavila (Lower Mahaweli Floodplain Corridor), Sri Lanka",
+  "bbox_wgs84": [
+    81.08,
+    8.0,
+    81.23,
+    8.17
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Manampitiya (Mahaweli Ganga)",
+    "baseflow_m": 2.0,
+    "dmc_alert_m": 3.0,
+    "dmc_minor_m": 4.3,
+    "dmc_major_m": 6.0,
+    "scenarios_m": {
+      "minor_flood_2m": 1.3,
+      "major_flood_4m": 3.0,
+      "critical_flood_6m": 4.2
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 34,
+    "levee_crest_burn_m": 3.2,
+    "ocean_water_masked_km2": 4.639,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.2929,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Somawathiya / Sungavila (Lower Mahaweli Floodplain Corridor), Sri Lanka",
+    "river_gauge": "Manampitiya (Mahaweli Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 223.6896,
+        "population_exposed": 11988
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 52.974,
+        "population_exposed": 1351
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 32.3172,
+        "population_exposed": 367
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 3.0096,
+        "population_exposed": 1
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.3,
+        "inundated_area_km2": 52.6572,
+        "population_exposed": 201,
+        "buildings_flooded": 0,
+        "estimated_damage_usd": 0.0,
+        "estimated_damage_lkr": 0.0,
+        "roads_inundated_km": 9.806,
+        "critical_facilities_exposed": 0
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 3.0,
+        "inundated_area_km2": 101.682,
+        "population_exposed": 712,
+        "buildings_flooded": 10,
+        "estimated_damage_usd": 125735.57,
+        "estimated_damage_lkr": 37720671.0,
+        "roads_inundated_km": 20.613,
+        "critical_facilities_exposed": 0
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 4.2,
+        "inundated_area_km2": 127.8765,
+        "population_exposed": 962,
+        "buildings_flooded": 14,
+        "estimated_damage_usd": 250445.88,
+        "estimated_damage_lkr": 75133762.0,
+        "roads_inundated_km": 24.522,
+        "critical_facilities_exposed": 0
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [],
+      "major_flood_4m": [],
+      "critical_flood_6m": []
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.2014,
+    "calibrated_threshold": 0.625,
+    "random_forest_roc_auc": 0.9652,
+    "gradient_boosting_roc_auc": 0.9669,
+    "ensemble_roc_auc": 0.9673,
+    "ensemble_pr_auc": 0.876,
+    "ensemble_f1_score": 0.8079,
+    "ensemble_precision": 0.778,
+    "ensemble_recall": 0.8402,
+    "feature_importances": {
+      "worldcover_lulc": 0.2161,
+      "scs_cn": 0.2123,
+      "s2_ndwi": 0.147,
+      "s2_ndvi": 0.1436,
+      "hand_m": 0.0942,
+      "dem_conditioned": 0.0581,
+      "slope_deg": 0.0321,
+      "gpm_imerg_extreme_mm": 0.0284,
+      "drainage_density": 0.0245,
+      "twi": 0.0152,
+      "dist_to_river_m": 0.0125,
+      "spi": 0.009,
+      "flow_accum": 0.0071
+    }
+  },
+  "exported_at_utc": "2026-12-30T23:20:39.011133+00:00"
+}

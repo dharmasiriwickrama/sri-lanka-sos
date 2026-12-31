@@ -1,0 +1,159 @@
+{
+  "basin_key": "akuressa_pitabeddara_nilwala",
+  "name": "Akuressa / Pitabeddara / Urawa (Upper-Middle Nilwala Corridor), Sri Lanka",
+  "bbox_wgs84": [
+    80.45,
+    6.08,
+    80.6,
+    6.25
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Pitabeddara (Nilwala Ganga)",
+    "baseflow_m": 0.9,
+    "dmc_alert_m": 4.0,
+    "dmc_minor_m": 5.0,
+    "dmc_major_m": 6.5,
+    "scenarios_m": {
+      "minor_flood_2m": 1.0,
+      "major_flood_4m": 2.5,
+      "critical_flood_6m": 3.8
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 7,
+    "levee_crest_burn_m": 3.2,
+    "ocean_water_masked_km2": 0.74,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.1154,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Akuressa / Pitabeddara / Urawa (Upper-Middle Nilwala Corridor), Sri Lanka",
+    "river_gauge": "Pitabeddara (Nilwala Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 282.3165,
+        "population_exposed": 93180
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 26.7552,
+        "population_exposed": 7439
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 4.5684,
+        "population_exposed": 1347
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.0459,
+        "population_exposed": 16
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 1.0,
+        "inundated_area_km2": 17.6427,
+        "population_exposed": 7533,
+        "buildings_flooded": 787,
+        "estimated_damage_usd": 5302141.0,
+        "estimated_damage_lkr": 1590642300.0,
+        "roads_inundated_km": 116.404,
+        "critical_facilities_exposed": 0
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 2.5,
+        "inundated_area_km2": 28.9962,
+        "population_exposed": 13051,
+        "buildings_flooded": 1271,
+        "estimated_damage_usd": 17635452.0,
+        "estimated_damage_lkr": 5290635600.0,
+        "roads_inundated_km": 195.505,
+        "critical_facilities_exposed": 1
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 3.8,
+        "inundated_area_km2": 32.2227,
+        "population_exposed": 15450,
+        "buildings_flooded": 1665,
+        "estimated_damage_usd": 29087430.0,
+        "estimated_damage_lkr": 8726229000.0,
+        "roads_inundated_km": 224.78,
+        "critical_facilities_exposed": 3
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [],
+      "major_flood_4m": [
+        {
+          "name": "PHI Office Godapitiya",
+          "amenity": "clinic",
+          "depth_m": 0.67
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "PHI Office Godapitiya",
+          "amenity": "clinic",
+          "depth_m": 1.36
+        },
+        {
+          "name": "MR/SADATH MAHA VIDYALAYA",
+          "amenity": "school",
+          "depth_m": 0.78
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.66
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0337,
+    "calibrated_threshold": 0.7,
+    "random_forest_roc_auc": 0.8525,
+    "gradient_boosting_roc_auc": 0.8135,
+    "ensemble_roc_auc": 0.8436,
+    "ensemble_pr_auc": 0.2877,
+    "ensemble_f1_score": 0.3524,
+    "ensemble_precision": 0.4437,
+    "ensemble_recall": 0.2923,
+    "feature_importances": {
+      "slope_deg": 0.1681,
+      "dem_conditioned": 0.1121,
+      "spi": 0.0945,
+      "s2_ndwi": 0.0933,
+      "worldcover_lulc": 0.0895,
+      "scs_cn": 0.0785,
+      "s2_ndvi": 0.0772,
+      "hand_m": 0.0722,
+      "twi": 0.065,
+      "gpm_imerg_extreme_mm": 0.0484,
+      "drainage_density": 0.0361,
+      "flow_accum": 0.0343,
+      "dist_to_river_m": 0.0307
+    }
+  },
+  "exported_at_utc": "2026-12-30T23:02:07.929600+00:00"
+}
