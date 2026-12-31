@@ -71,18 +71,29 @@ def landslide_susceptibility(district: str | None = Query(default=None)) -> dict
 
 @router.get("/landslide/monitoring")
 def landslide_monitoring(district: str | None = Query(default=None)) -> dict[str, Any]:
+    import json
+    from app.config import settings
+
     rows = get_district_landslide_monitoring()
     if district:
         rows = [r for r in rows if r["district"].lower() == district.strip().lower()]
     rows.sort(key=lambda x: (x["dynamic_risk_score"] is not None, x["dynamic_risk_score"] or 0.0), reverse=True)
+    gr_summary: dict[str, Any] = {"active_gauges": 0, "nbro_warning_count": 0, "nbro_active_warnings": []}
+    gr_p = settings.analytics_dir / "ground_rain_summary_live.json"
+    if gr_p.exists():
+        try:
+            gr_summary = json.loads(gr_p.read_text(encoding="utf-8"))
+        except Exception:
+            pass
     return {
         "product_type": "dynamic_landslide_risk_indicator",
-        "model_engine": "RandomForest + XGBoost Ensemble",
+        "model_engine": "RandomForest + XGBoost Ensemble (Ground-Gauge Calibrated)",
         "is_official_warning": False,
         "official_authority": "National Building Research Organisation (NBRO) — Sri Lanka",
+        "ground_rain_summary": gr_summary,
         "disclaimer": (
-            "Dynamic ML risk indicator (Random Forest + XGBoost) combining terrain features, trailing 48h/7d rainfall, "
-            "and soil moisture. NOT an official NBRO landslide warning or evacuation order."
+            "Dynamic ML risk indicator (Random Forest + XGBoost) combining terrain features, live NBRO & Met Dept ground rain gauges, "
+            "trailing 48h/7d rainfall, and soil moisture. NOT an official NBRO landslide warning or evacuation order."
         ),
         "count": len(rows),
         "items": rows,

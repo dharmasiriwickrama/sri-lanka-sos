@@ -767,6 +767,16 @@ def ingest_river_gauges() -> dict[str, Any]:
     except Exception:
         pass
 
+    # Load unified live upper-catchment ground rainfall per river basin (NBRO 251 + Met Dept 114 ARG + 24 Synoptic + Navy/Irrig)
+    basin_ground_rain: dict[str, dict[str, Any]] = {}
+    try:
+        for br in query_dicts("SELECT * FROM basin_ground_rainfall_live"):
+            bk = str(br.get("basin") or "").strip().lower()
+            if bk:
+                basin_ground_rain[bk] = br
+    except Exception:
+        pass
+
     arcgis_features: list[dict[str, Any]] = []
     try:
         r_g = httpx.get(
@@ -899,14 +909,23 @@ def ingest_river_gauges() -> dict[str, Any]:
             rain = _to_float(tr.get("station_rain_mm"))
 
         # Physically-bounded SCS-CN antecedent soil-moisture runoff + hydrograph momentum + spillway routing
+        # Coupled with live upper-catchment ground rainfall (NBRO + Met Dept ARGs + Synoptic)
+        bg = basin_ground_rain.get(basin.lower(), {})
+        basin_p90_24h = float(bg.get("p90_rain_24h_mm") or 0.0)
+        basin_max_24h = float(bg.get("max_rain_24h_mm") or 0.0)
+        basin_gauges_n = int(bg.get("active_gauges") or 0)
+        basin_nbro_warns = int(bg.get("nbro_warning_gauges") or 0)
+        basin_wettest_st = str(bg.get("wettest_station") or "")
+
         stage_now = _classify_river_stage(level, alert, minor, major)
         sm_val = sm_by_dist.get(dist, 0.30)
         cn = max(65.0, min(92.0, 62.0 + sm_val * 68.0))
         s_ret = (25400.0 / cn) - 254.0
         ia = 0.2 * s_ret
-        eff_rain_24 = r24_fc + (rain or 0.0) * 0.25
+        obs_catchment_rain = max(float(rain or 0.0), basin_p90_24h)
+        eff_rain_24 = r24_fc + obs_catchment_rain * 0.30
         runoff_24_mm = ((eff_rain_24 - ia) ** 2 / (eff_rain_24 - ia + s_ret)) if eff_rain_24 > ia else 0.0
-        eff_rain_72 = r72_fc + (rain or 0.0) * 0.25
+        eff_rain_72 = r72_fc + obs_catchment_rain * 0.30
         runoff_72_mm = ((eff_rain_72 - ia) ** 2 / (eff_rain_72 - ia + s_ret)) if eff_rain_72 > ia else 0.0
 
         # Add direct downstream stage contribution from upstream spilling reservoirs + fresh open gates
@@ -944,6 +963,11 @@ def ingest_river_gauges() -> dict[str, Any]:
             "rate_of_rise_m_per_hr": round(rate_hr, 4),
             "peak_7d_m": peak_7d_m,
             "navy_open_gates_in_district": open_gates_dist,
+            "basin_ground_rain_24h_mm": round(basin_p90_24h, 1),
+            "basin_ground_rain_max_mm": round(basin_max_24h, 1),
+            "basin_ground_gauges": basin_gauges_n,
+            "basin_nbro_warnings": basin_nbro_warns,
+            "basin_wettest_station": basin_wettest_st or None,
             "forecast_rain_24h_mm": r24_fc,
             "forecast_rain_72h_mm": r72_fc,
             "scs_runoff_24h_mm": round(runoff_24_mm, 1),

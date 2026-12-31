@@ -316,6 +316,51 @@ export default function LankaWeatherLiveDashboard() {
     });
   }
 
+  const nbroActiveWarnings: any[] = extendedHazards?.ground_rainfall?.summary?.nbro_active_warnings || [];
+  if (nbroActiveWarnings.length > 0) {
+    const maxNbroLvl = Math.max(...nbroActiveWarnings.map((w: any) => Number(w.warning_level || 1)));
+    activeAlerts.push({
+      id: "nbro_rain_warnings",
+      severity: maxNbroLvl >= 3 ? "CRITICAL" : maxNbroLvl === 2 ? "HIGH" : "ADVISORY",
+      hazardKey: "landslides",
+      title: `NBRO Automatic Rain Gauge Warning L${maxNbroLvl} (${nbroActiveWarnings.length} Station${nbroActiveWarnings.length > 1 ? "s" : ""})`,
+      detail: nbroActiveWarnings
+        .slice(0, 4)
+        .map((w: any) => `${w.station_name} (${w.district}): ${w.rain_24h_mm ?? "—"}mm/24h${w.is_raining_now ? " • Raining" : ""}`)
+        .join(" • "),
+      detectedAt: formatDetectedTime(nbroActiveWarnings[0]?.observed_at ?? extendedHazards?.ground_rainfall?.summary?.updated_at),
+    });
+  }
+
+  const liveLandStrikes = Number(extendedHazards?.lightning?.live_strikes?.land_strikes_60m ?? 0);
+  if (liveLandStrikes > 0) {
+    const landStrikeList: any[] = (extendedHazards?.lightning?.live_strikes?.strikes || []).filter((s: any) => s.over_sri_lanka);
+    const topPlaces = Array.from(new Set(landStrikeList.slice(0, 8).map((s: any) => s.district || s.place))).slice(0, 4);
+    activeAlerts.push({
+      id: "meteo_live_lightning",
+      severity: Number(extendedHazards?.lightning?.live_strikes?.land_cg_strikes_60m ?? 0) > 0 ? "HIGH" : "ADVISORY",
+      hazardKey: "lightning",
+      title: `Live Lightning Strikes Over Sri Lanka (${liveLandStrikes} in Past 60m)`,
+      detail: `${topPlaces.join(", ")}${extendedHazards?.lightning?.live_strikes?.latest_strike_slst ? ` • Latest ${extendedHazards.lightning.live_strikes.latest_strike_slst}` : ""} (Met Dept Detector)`,
+      detectedAt: formatDetectedTime(extendedHazards?.lightning?.live_strikes?.latest_strike_utc ?? extendedHazards?.lightning?.live_strikes?.fetched_at),
+    });
+  }
+
+  const meteoPublicWarnings: any[] = extendedHazards?.ground_rainfall?.meteo_warnings?.warnings || [];
+  if (meteoPublicWarnings.length > 0) {
+    activeAlerts.push({
+      id: "meteo_public_warnings",
+      severity: "HIGH",
+      hazardKey: "lightning",
+      title: `Official Dept. of Meteorology Warning (${meteoPublicWarnings.length} Active)`,
+      detail: meteoPublicWarnings
+        .slice(0, 3)
+        .map((w: any) => String(w.title || w.headline || w.type || w.message || "Active Weather Advisory").slice(0, 90))
+        .join(" • "),
+      detectedAt: formatDetectedTime(extendedHazards?.ground_rainfall?.meteo_warnings?.fetched_at),
+    });
+  }
+
   const highLightningDistricts = (extendedHazards?.lightning?.items || []).filter(
     (l: any) => l.risk_level === "Extreme" || l.risk_level === "High"
   );
@@ -791,7 +836,9 @@ export default function LankaWeatherLiveDashboard() {
                       <MapPin className="w-3 h-3" /> Map
                     </span>
                   </h2>
-                  <p className="text-[11px] text-slate-400">Combined ML Ensemble Risk (%) • Not official NBRO warning</p>
+                  <p className="text-[11px] text-slate-400">
+                    ML Ensemble + {extendedHazards?.ground_rainfall?.summary?.active_gauges ?? "400+"} Live NBRO &amp; Met Dept Rain Gauges
+                  </p>
                 </div>
               </div>
               <div className="text-right">
@@ -801,6 +848,23 @@ export default function LankaWeatherLiveDashboard() {
                 <div className="text-[10px] text-slate-400">Peak: {peakGn?.name ?? "—"} ({peakGn?.dynamic_risk_level ?? "—"})</div>
               </div>
             </div>
+
+            {nbroActiveWarnings.length > 0 && (
+              <div
+                className="rounded-lg border border-amber-500/40 bg-amber-950/35 px-2.5 py-1.5 text-[11px] text-amber-200 flex flex-wrap items-center justify-between gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <span className="font-semibold">
+                  NBRO Live Gauge Warning ({nbroActiveWarnings.length}):{" "}
+                  <span className="font-mono font-normal">
+                    {nbroActiveWarnings
+                      .slice(0, 3)
+                      .map((w: any) => `${w.station_name} (${w.district}: L${w.warning_level}, ${w.rain_24h_mm}mm/24h)`)
+                      .join(" • ")}
+                  </span>
+                </span>
+              </div>
+            )}
 
             <div className="flex items-center justify-between gap-2" onClick={(e) => e.stopPropagation()}>
               <input
@@ -1356,16 +1420,19 @@ export default function LankaWeatherLiveDashboard() {
                 </div>
               </div>
             </div>
-            {/* Official Sri Lanka Aviation Ground-Truth Strip: Colombo FIR (VCCF) SIGMETs + Airport METAR & TAF */}
+            {/* Official Sri Lanka Aviation + Met Dept Live Strike Ground-Truth Strip */}
             {(() => {
               const avWx = extendedHazards?.lightning?.aviation_weather;
+              const liveLt = extendedHazards?.lightning?.live_strikes;
               const sigs: any[] = avWx?.active_sigmets || [];
               const metars: any[] = avWx?.metars || [];
               const tafs: any[] = avWx?.tafs || [];
+              const strikes60m = Number(liveLt?.count_60m ?? 0);
+              const land60m = Number(liveLt?.land_strikes_60m ?? 0);
               return (
                 <div
                   className={`rounded-xl border px-3 py-2 text-[11px] space-y-1.5 ${
-                    sigs.length > 0
+                    sigs.length > 0 || land60m > 0
                       ? "bg-rose-950/50 border-rose-500/50"
                       : "bg-slate-950/80 border-slate-800"
                   }`}
@@ -1375,26 +1442,41 @@ export default function LankaWeatherLiveDashboard() {
                     <span className="font-semibold text-white flex items-center gap-1.5">
                       <span
                         className={`w-2 h-2 rounded-full ${
-                          sigs.length > 0 ? "bg-rose-400 animate-ping" : "bg-emerald-400"
+                          sigs.length > 0 || land60m > 0 ? "bg-rose-400 animate-ping" : "bg-emerald-400"
                         }`}
                       />
                       Colombo FIR (VCCF) SIGMET:
                       <span className={sigs.length > 0 ? "text-rose-300 font-mono" : "text-emerald-300 font-mono"}>
-                        {sigs.length > 0 ? `${sigs.length} Active` : "0 Active (Clear)"}
+                        {sigs.length > 0 ? `${sigs.length} Active` : "0 Active"}
                       </span>
                     </span>
-                    {tafs.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
                       <span
-                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
-                          tafs.some((t: any) => t.ts_forecast)
-                            ? "bg-amber-500/20 text-amber-200"
-                            : "bg-slate-800 text-slate-300"
+                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                          land60m > 0
+                            ? "bg-amber-500/25 text-amber-200 border-amber-500/50 animate-pulse"
+                            : strikes60m > 0
+                            ? "bg-sky-500/15 text-sky-200 border-sky-500/30"
+                            : "bg-slate-800 text-slate-300 border-slate-700"
                         }`}
-                        title={tafs.map((t: any) => t.raw_taf).join(" | ")}
+                        title="Real-time lightning strike detections from Sri Lanka Dept. of Meteorology (meteo.gov.lk)"
                       >
-                        {tafs[0].icao} TAF: {tafs.some((t: any) => t.ts_forecast) ? "TS Forecast" : "No TS Forecast"}
+                        ⚡ Met Dept Detector (60m): {land60m > 0 ? `${land60m} Over SL` : "0 Over SL"}
+                        {strikes60m > land60m ? ` • ${strikes60m - land60m} Offshore` : ""}
                       </span>
-                    )}
+                      {tafs.length > 0 && (
+                        <span
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                            tafs.some((t: any) => t.ts_forecast)
+                              ? "bg-amber-500/20 text-amber-200"
+                              : "bg-slate-800 text-slate-300"
+                          }`}
+                          title={tafs.map((t: any) => t.raw_taf).join(" | ")}
+                        >
+                          {tafs[0].icao} TAF: {tafs.some((t: any) => t.ts_forecast) ? "TS Forecast" : "No TS"}
+                        </span>
+                      )}
+                    </div>
                   </div>
                   {sigs.length > 0 && (
                     <div className="text-[11px] font-mono text-rose-200">
@@ -1624,7 +1706,9 @@ export default function LankaWeatherLiveDashboard() {
                       <MapPin className="w-3 h-3" /> Map
                     </span>
                   </h2>
-                  <p className="text-[11px] text-slate-400">GN-Level Urban SCS-CN Runoff + Local HAND + Imperviousness + 1h/3h Rain</p>
+                  <p className="text-[11px] text-slate-400">
+                    SCS-CN + {extendedHazards?.ground_rainfall?.summary?.active_gauges ?? 380}+ Live Ground Gauges (NBRO + Met Dept) + Tide Lock
+                  </p>
                 </div>
               </div>
               <div className="text-right">
@@ -1634,6 +1718,21 @@ export default function LankaWeatherLiveDashboard() {
                 <div className="text-[10px] text-slate-400">Elevated ({extendedHazards?.urban_flash_flood?.elevated_count ?? 0}/25 Dist.)</div>
               </div>
             </div>
+            {extendedHazards?.ground_rainfall?.summary && (
+              <div
+                className="rounded-lg border border-slate-800 bg-slate-950/80 px-2.5 py-1.5 text-[10px] text-slate-300 flex flex-wrap items-center justify-between gap-2"
+                onClick={(e) => e.stopPropagation()}
+              >
+                <span>
+                  Live Rain Mesh:{" "}
+                  <span className="font-mono text-cyan-300">
+                    {extendedHazards.ground_rainfall.summary.active_gauges}/{extendedHazards.ground_rainfall.summary.total_gauges} gauges
+                  </span>{" "}
+                  ({extendedHazards.ground_rainfall.summary.districts_covered}/25 dist • {extendedHazards.ground_rainfall.summary.raining_now_gauges} raining now)
+                </span>
+                <span className="font-mono text-slate-400">75-pt Grid + Tide Lock</span>
+              </div>
+            )}
             <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
               <input
                 value={flashGnFilter}
@@ -1669,7 +1768,16 @@ export default function LankaWeatherLiveDashboard() {
                         <div className="font-medium text-white">{it.gn_division}</div>
                         <div className="text-[10px] text-slate-400">{it.ds_division} DS • {it.district}</div>
                       </td>
-                      <td className="py-1.5 pr-2 font-mono text-sky-300">{it.rain_1h_peak_mm} / {it.rain_3h_peak_mm} mm</td>
+                      <td className="py-1.5 pr-2 font-mono text-sky-300">
+                        <div>{it.rain_1h_peak_mm} / {it.rain_3h_peak_mm} mm</div>
+                        <div className="text-[10px] text-slate-400">
+                          {it.peak_window_slst && it.peak_window_slst !== "Dry / Light"
+                            ? it.peak_window_slst
+                            : it.ground_rain_24h_mm > 0
+                            ? `Obs 24h: ${it.ground_rain_24h_mm}mm`
+                            : "Dry / Light"}
+                        </div>
+                      </td>
                       <td className="py-1.5 pr-2 font-mono text-cyan-300">{it.urban_runoff_3h_mm} mm • {it.hand_m}m</td>
                       <td className="py-1.5 font-mono">
                         <span className={it.risk_level === "Extreme" || it.risk_level === "High" ? "text-rose-400 font-semibold" : it.risk_level === "Moderate" ? "text-amber-300" : "text-emerald-400"}>

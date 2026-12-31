@@ -182,14 +182,37 @@ def _score_batch_ml(feature_rows: list[dict[str, float]]) -> list[dict[str, floa
     return out
 
 
-_GN_RISK_CACHE: dict[str, Any] = {"observed_at": None, "items": []}
+_GN_RISK_CACHE: dict[str, Any] = {"observed_at": None, "ground_updated_at": None, "items": []}
+
+
+def _load_active_ground_rain_gauges() -> tuple[list[dict[str, Any]], str]:
+    """Load QC-filtered active Sri Lanka ground rain gauges (NBRO + Met Dept ARG/3h + Irrigation/Navy)."""
+    try:
+        rows = query_dicts(
+            """
+            SELECT station_name, source, district, basin, lat, lon,
+                   rain_15m_mm, rain_1h_mm, rain_3h_mm, rain_24h_mm, rain_72h_mm,
+                   nbro_warning_level, is_raining_now, updated_at
+            FROM ground_rain_gauges_live
+            WHERE is_active = TRUE AND lat IS NOT NULL AND lon IS NOT NULL
+            """
+        )
+        upd = str(rows[0].get("updated_at") or "") if rows else ""
+        return rows, upd
+    except Exception:
+        return [], ""
 
 
 def _compute_all_gn_ml_risks_cached() -> list[dict[str, Any]]:
-    """Vectorized RF + XGBoost scoring across ALL ~14,043 official Sri Lanka GN divisions (cached per weather cycle)."""
+    """Vectorized RF + XGBoost scoring across ALL ~14,043 official Sri Lanka GN divisions (cached per weather + ground rain cycle)."""
     weather_rows = query_dicts("SELECT * FROM weather_current")
     obs_key = weather_rows[0]["observed_at"] if weather_rows else "none"
-    if _GN_RISK_CACHE["observed_at"] == obs_key and _GN_RISK_CACHE["items"]:
+    ground_gauges, ground_upd = _load_active_ground_rain_gauges()
+    if (
+        _GN_RISK_CACHE["observed_at"] == obs_key
+        and _GN_RISK_CACHE["ground_updated_at"] == ground_upd
+        and _GN_RISK_CACHE["items"]
+    ):
         return _GN_RISK_CACHE["items"]
 
     gn_parquet = settings.analytics_dir / "sri_lanka_gn_master.parquet"
@@ -273,6 +296,65 @@ def _compute_all_gn_ml_risks_cached() -> list[dict[str, Any]]:
 
     df_gn["observed_at"] = df_gn["district"].map(lambda d: accums.get(d, {}).get("observed_at"))
 
+    # Assimilate ~380-400 real Sri Lanka ground rain gauges (NBRO 251 + Met Dept 114 ARG + 24 Synoptic + Navy/Irrig)
+    # directly at every GN coordinate via 4-nearest IDW + official NBRO Warning 1/2/3 proximity triggers
+    ground_r24_arr = np.full(n, np.nan, dtype=float)
+    nearest_gauge_name = [""] * n
+    nearest_gauge_km = np.full(n, np.nan, dtype=float)
+    nbro_warn_lvl_arr = np.zeros(n, dtype=int)
+    nbro_warn_station = [""] * n
+    nbro_warn_mm = np.zeros(n, dtype=float)
+
+    if ground_gauges:
+        from scipy.spatial import cKDTree
+
+        g_pts = np.asarray([[float(g["lat"]), float(g["lon"])] for g in ground_gauges], dtype=float)
+        g_r24 = np.asarray([float(g["rain_24h_mm"]) if g.get("rain_24h_mm") is not None else np.nan for g in ground_gauges], dtype=float)
+        g_names = [str(g.get("station_name") or "") for g in ground_gauges]
+        valid_r24 = np.isfinite(g_r24)
+        gn_xy_all = df_gn[["lat", "lon"]].to_numpy(dtype=float)
+
+        if valid_r24.sum() >= 4:
+            vp = g_pts[valid_r24]
+            vr = g_r24[valid_r24]
+            vn = [nm for nm, ok in zip(g_names, valid_r24) if ok]
+            gtree = cKDTree(vp)
+            gdists, gidxs = gtree.query(gn_xy_all, k=4)
+            gw = 1.0 / (gdists + 0.015) ** 1.6
+            gw = gw / gw.sum(axis=1, keepdims=True)
+            g_idw_24 = (vr[gidxs] * gw).sum(axis=1)
+            near_deg = gdists[:, 0]
+            # Within ~24 km (0.22 deg) blend ground truth heavily (up to 85%); near <=15 km never undercut live gauge rain
+            alpha = np.clip(1.0 - (near_deg / 0.22), 0.0, 0.85)
+            has_near = near_deg <= 0.22
+            ground_r24_arr = np.where(has_near, np.round(g_idw_24, 1), np.nan)
+            nearest_gauge_km = np.round(near_deg * 111.0, 1)
+            nearest_gauge_name = [vn[int(gidxs[i, 0])] if has_near[i] else "" for i in range(n)]
+
+            r24_model = pd.to_numeric(df_gn["rain_24h_mm"], errors="coerce").fillna(0.0).to_numpy(dtype=float)
+            r48_model = pd.to_numeric(df_gn["rain_48h_mm"], errors="coerce").fillna(0.0).to_numpy(dtype=float)
+            r7d_model = pd.to_numeric(df_gn["rain_7d_mm"], errors="coerce").fillna(0.0).to_numpy(dtype=float)
+            blended_24 = np.where(has_near, (1.0 - alpha) * r24_model + alpha * g_idw_24, r24_model)
+            # Never dilute a localized hill-country storm recorded within 15 km of an active gauge
+            blended_24 = np.where(near_deg <= 0.135, np.maximum(blended_24, g_idw_24), blended_24)
+            excess_24 = np.maximum(0.0, blended_24 - r24_model)
+            df_gn["rain_24h_mm"] = np.round(blended_24, 2)
+            df_gn["rain_48h_mm"] = np.round(r48_model + excess_24, 2)
+            df_gn["rain_7d_mm"] = np.round(r7d_model + excess_24, 2)
+
+        # Direct official NBRO Warning 1/2/3 gauge trigger within 11 km (0.10 deg)
+        w_gauges = [g for g in ground_gauges if int(g.get("nbro_warning_level") or 0) > 0]
+        if w_gauges:
+            w_pts = np.asarray([[float(g["lat"]), float(g["lon"])] for g in w_gauges], dtype=float)
+            wtree = cKDTree(w_pts)
+            wdists, widxs = wtree.query(gn_xy_all, k=1)
+            for i in range(n):
+                if wdists[i] <= 0.10:
+                    wg = w_gauges[int(widxs[i])]
+                    nbro_warn_lvl_arr[i] = int(wg.get("nbro_warning_level") or 0)
+                    nbro_warn_station[i] = str(wg.get("station_name") or "")
+                    nbro_warn_mm[i] = float(wg.get("rain_24h_mm") or 0.0)
+
     def col_or_med(df_col: str, med_key: str) -> np.ndarray:
         if df_col in df_gn.columns:
             return pd.to_numeric(df_gn[df_col], errors="coerce").fillna(medians[med_key]).to_numpy(dtype=float)
@@ -317,6 +399,11 @@ def _compute_all_gn_ml_risks_cached() -> list[dict[str, Any]]:
     d_xgb = bundle["dynamic_xgb"].predict_proba(X_dynamic)[:, 1]
     d_raw = 0.5 * (d_rf + d_xgb)
     d_ens = np.asarray(_coupled_dynamic_risk(s_ens, d_raw, slope_arr, r48_arr, r7d_arr, sm_arr), dtype=float)
+    # Escalate sloped GNs (>= 8 deg) within 11 km of an official live NBRO Warning 1/2/3 gauge
+    sloped_mask = slope_arr >= 8.0
+    d_ens = np.where(sloped_mask & (nbro_warn_lvl_arr == 1), np.maximum(d_ens, 0.45), d_ens)
+    d_ens = np.where(sloped_mask & (nbro_warn_lvl_arr == 2), np.maximum(d_ens, 0.65), d_ens)
+    d_ens = np.where(sloped_mask & (nbro_warn_lvl_arr >= 3), np.maximum(d_ens, 0.82), d_ens)
 
     # 24h Forecast Dynamic Landslide Risk + NBRO Official 24h Rainfall Thresholds (75 / 100 / 150 mm) + API
     r24_arr = np.clip(pd.to_numeric(df_gn["rain_24h_mm"], errors="coerce").fillna(0.0).to_numpy(dtype=float), 0.0, 1500.0)
@@ -324,12 +411,19 @@ def _compute_all_gn_ml_risks_cached() -> list[dict[str, Any]]:
     r48_fc = np.clip(r24_arr + fc24_arr, 0.0, 2000.0)
     r7d_fc = np.clip(r7d_arr + fc24_arr, 0.0, 4000.0)
     d_ens_24h = np.asarray(_coupled_dynamic_risk(s_ens, d_raw, slope_arr, r48_fc, r7d_fc, np.clip(sm_arr + fc24_arr * 0.0008, 0.05, 0.65)), dtype=float)
+    d_ens_24h = np.maximum(d_ens_24h, d_ens)
     api_arr = np.round(r24_arr + 0.65 * np.maximum(0.0, r48_arr - r24_arr) + 0.25 * np.maximum(0.0, r7d_arr - r48_arr), 1)
     peak_24h_arr = np.maximum(r24_arr, fc24_arr)
 
-    def _nbro_tier(p24: float, slp: float) -> str:
+    def _nbro_tier(p24: float, slp: float, w_lvl: int, w_st: str, w_mm: float) -> str:
         if slp < 8.0:
             return "Flat Terrain (Low Slide Potential)"
+        if w_lvl >= 3:
+            return f"NBRO Gauge Warning 3 Active ({w_st}: {w_mm:.0f}mm/24h)"
+        if w_lvl == 2:
+            return f"NBRO Gauge Warning 2 Active ({w_st}: {w_mm:.0f}mm/24h)"
+        if w_lvl == 1:
+            return f"NBRO Gauge Warning 1 Active ({w_st}: {w_mm:.0f}mm/24h)"
         if p24 >= 150.0:
             return "NBRO Level 3 Threshold (≥150mm/24h)"
         if p24 >= 100.0:
@@ -356,7 +450,15 @@ def _compute_all_gn_ml_risks_cached() -> list[dict[str, Any]]:
         classify_level(float(v)) if hl else None for v, hl in zip(d_ens_24h, has_live)
     ]
     df_gn["api_index_mm"] = api_arr
-    df_gn["nbro_threshold_tier"] = [_nbro_tier(float(p), float(s)) for p, s in zip(peak_24h_arr, slope_arr)]
+    df_gn["ground_rain_24h_mm"] = ground_r24_arr
+    df_gn["nearest_gauge_name"] = nearest_gauge_name
+    df_gn["nearest_gauge_km"] = nearest_gauge_km
+    df_gn["nbro_gauge_warning_level"] = nbro_warn_lvl_arr
+    df_gn["nbro_gauge_station"] = nbro_warn_station
+    df_gn["nbro_threshold_tier"] = [
+        _nbro_tier(float(p), float(s), int(wl), str(ws), float(wm))
+        for p, s, wl, ws, wm in zip(peak_24h_arr, slope_arr, nbro_warn_lvl_arr, nbro_warn_station, nbro_warn_mm)
+    ]
 
     df_gn = df_gn.sort_values(
         by=["dynamic_risk_score", "static_susceptibility_score"], ascending=[False, False], na_position="last"
@@ -382,6 +484,11 @@ def _compute_all_gn_ml_risks_cached() -> list[dict[str, Any]]:
                 "rain_48h_mm": None if pd.isna(row.rain_48h_mm) else float(row.rain_48h_mm),
                 "rain_7d_mm": None if pd.isna(row.rain_7d_mm) else float(row.rain_7d_mm),
                 "forecast_rain_24h_mm": None if pd.isna(row.forecast_rain_24h_mm) else float(row.forecast_rain_24h_mm),
+                "ground_rain_24h_mm": None if pd.isna(row.ground_rain_24h_mm) else float(row.ground_rain_24h_mm),
+                "nearest_gauge_name": row.nearest_gauge_name or None,
+                "nearest_gauge_km": None if pd.isna(row.nearest_gauge_km) else float(row.nearest_gauge_km),
+                "nbro_gauge_warning_level": int(row.nbro_gauge_warning_level),
+                "nbro_gauge_station": row.nbro_gauge_station or None,
                 "api_index_mm": None if pd.isna(row.api_index_mm) else float(row.api_index_mm),
                 "nbro_threshold_tier": row.nbro_threshold_tier,
                 "sm_rootzone_m3m3": None if pd.isna(row.sm_rootzone_m3m3) else float(row.sm_rootzone_m3m3),
@@ -396,17 +503,18 @@ def _compute_all_gn_ml_risks_cached() -> list[dict[str, Any]]:
                 "dynamic_risk_24h_forecast": None if pd.isna(row.dynamic_risk_24h_forecast) else float(row.dynamic_risk_24h_forecast),
                 "dynamic_risk_24h_level": row.dynamic_risk_24h_level,
                 "observed_at": row.observed_at,
-                "source_resolution_m": 11000,
-                "coarse_source_downscaled": True,
+                "source_resolution_m": 5000 if not pd.isna(row.ground_rain_24h_mm) else 11000,
+                "coarse_source_downscaled": pd.isna(row.ground_rain_24h_mm),
                 "is_official_warning": False,
                 "resolution_warning": (
-                    f"GN '{row.name}' combines local terrain with ~9-11 km satellite/NWP rainfall & soil moisture grids. "
-                    "Modelled RF+XGBoost risk estimate only; NOT an official NBRO landslide warning."
+                    f"GN '{row.name}' fuses live NBRO/Met Dept ground rain gauges with local terrain & ~9 km NWP rainfall. "
+                    "Modelled RF+XGBoost risk estimate; always follow official NBRO & DMC advisories."
                 ),
             }
         )
 
     _GN_RISK_CACHE["observed_at"] = obs_key
+    _GN_RISK_CACHE["ground_updated_at"] = ground_upd
     _GN_RISK_CACHE["items"] = items
     return items
 
@@ -435,10 +543,14 @@ def get_gn_division_ml_risks(
 
 
 def get_district_landslide_monitoring() -> list[dict[str, Any]]:
-    """Compute district-level static susceptibility & dynamic landslide risk using the trained RF + XGBoost ML models."""
+    """Compute district-level static susceptibility & dynamic landslide risk fused with live NBRO/Met Dept ground gauges."""
     weather = {r["district"]: r for r in query_dicts("SELECT * FROM weather_current")}
     accums = {r["district"]: r for r in query_dicts("SELECT * FROM rainfall_accumulations")}
     soils = {r["district"]: r for r in query_dicts("SELECT * FROM soil_moisture")}
+    ground_gauges, _ = _load_active_ground_rain_gauges()
+    g_by_dist: dict[str, list[dict[str, Any]]] = {}
+    for gg in ground_gauges:
+        g_by_dist.setdefault(str(gg.get("district") or ""), []).append(gg)
     ditwah_counts = {
         r["district"]: r
         for r in query_dicts(
@@ -467,22 +579,51 @@ def get_district_landslide_monitoring() -> list[dict[str, Any]]:
         sm = soils.get(name, {})
         dw = ditwah_counts.get(name, {})
 
+        r24_model = acc.get("rain_24h_mm")
         r48 = acc.get("rain_48h_mm")
         r7d = acc.get("rain_7d_mm")
         sm_root = sm.get("sm_rootzone_m3m3")
         has_live = r48 is not None and r7d is not None
 
+        dg = g_by_dist.get(name, [])
+        dg_r24 = [float(x["rain_24h_mm"]) for x in dg if x.get("rain_24h_mm") is not None]
+        g_p90 = round(float(np.percentile(dg_r24, 90)), 1) if dg_r24 else None
+        g_max = round(float(max(dg_r24)), 1) if dg_r24 else None
+        nbro_w_cnt = sum(1 for x in dg if int(x.get("nbro_warning_level") or 0) > 0)
+        nbro_w_max = max((int(x.get("nbro_warning_level") or 0) for x in dg), default=0)
+
+        eff_r24 = max(float(r24_model or 0.0), float(g_p90 or 0.0)) if (r24_model is not None or g_p90 is not None) else None
+        excess_24 = max(0.0, float(g_p90 or 0.0) - float(r24_model or 0.0))
+        eff_r48 = (float(r48) + excess_24) if r48 is not None else eff_r24
+        eff_r7d = (float(r7d) + excess_24) if r7d is not None else eff_r24
+
         feat = dict(medians)
         feat["Raw_Slope_Value"] = float(dw.get("avg_slope_deg") or d["mean_slope_deg"])
         feat["Raw_SRTM_Elevation"] = float(dw.get("avg_elev_m") or d["mean_elev_m"])
         feat["Raw_NDVI"] = float(dw.get("avg_ndvi") or 0.72)
-        feat["Raw_IMERG_48hr"] = float(r48) if r48 is not None else float(medians.get("Raw_IMERG_48hr", 0.0))
-        feat["Raw_IMERG_7day"] = float(r7d) if r7d is not None else float(medians.get("Raw_IMERG_7day", 0.0))
+        feat["Raw_IMERG_48hr"] = float(eff_r48) if eff_r48 is not None else float(medians.get("Raw_IMERG_48hr", 0.0))
+        feat["Raw_IMERG_7day"] = float(eff_r7d) if eff_r7d is not None else float(medians.get("Raw_IMERG_7day", 0.0))
         feat["Raw_SMAP_Moisture"] = float(sm_root) if sm_root is not None else float(medians.get("Raw_SMAP_Moisture", 0.35))
         feat["Calculated_E_Wind_Factor"] = _wind_exposure_factor(w.get("wind_direction_deg"), 180.0)
 
         feature_rows.append(feat)
-        meta_rows.append({"d": d, "acc": acc, "sm": sm, "dw": dw, "has_live": has_live})
+        meta_rows.append(
+            {
+                "d": d,
+                "acc": acc,
+                "sm": sm,
+                "dw": dw,
+                "has_live": has_live or (g_p90 is not None),
+                "eff_r24": round(eff_r24, 1) if eff_r24 is not None else None,
+                "eff_r48": round(eff_r48, 1) if eff_r48 is not None else None,
+                "eff_r7d": round(eff_r7d, 1) if eff_r7d is not None else None,
+                "g_count": len(dg),
+                "g_p90": g_p90,
+                "g_max": g_max,
+                "nbro_w_cnt": nbro_w_cnt,
+                "nbro_w_max": nbro_w_max,
+            }
+        )
 
     ml_scores = _score_batch_ml(feature_rows)
     rows: list[dict[str, Any]] = []
@@ -496,6 +637,9 @@ def get_district_landslide_monitoring() -> list[dict[str, Any]]:
 
         static_susc = sc["ml_static_score"]
         dynamic_score = sc["ml_dynamic_score"] if has_live else None
+        if dynamic_score is not None and meta["nbro_w_max"] > 0:
+            w_floor = 0.42 if meta["nbro_w_max"] == 1 else 0.62 if meta["nbro_w_max"] == 2 else 0.80
+            dynamic_score = round(max(dynamic_score, w_floor), 4)
 
         rows.append(
             {
@@ -512,10 +656,15 @@ def get_district_landslide_monitoring() -> list[dict[str, Any]]:
                 "ml_dynamic_xgb_prob": sc["ml_dynamic_xgb_prob"] if has_live else None,
                 "dynamic_risk_score": dynamic_score,
                 "dynamic_risk_level": classify_level(dynamic_score) if dynamic_score is not None else None,
-                "model_engine": "RandomForest + XGBoost Ensemble",
-                "rain_24h_mm": acc.get("rain_24h_mm"),
-                "rain_48h_mm": acc.get("rain_48h_mm"),
-                "rain_7d_mm": acc.get("rain_7d_mm"),
+                "model_engine": "RandomForest + XGBoost Ensemble (Ground-Gauge Calibrated)",
+                "rain_24h_mm": meta["eff_r24"],
+                "rain_48h_mm": meta["eff_r48"],
+                "rain_7d_mm": meta["eff_r7d"],
+                "ground_rain_24h_p90_mm": meta["g_p90"],
+                "ground_rain_24h_max_mm": meta["g_max"],
+                "active_ground_gauges": meta["g_count"],
+                "nbro_warning_gauges": meta["nbro_w_cnt"],
+                "nbro_max_warning_level": meta["nbro_w_max"],
                 "sm_rootzone_m3m3": sm.get("sm_rootzone_m3m3"),
                 "historical_ditwah_landslides": int(dw.get("historical_landslides", 0) or 0),
                 "mean_slope_deg": dw.get("avg_slope_deg") or d["mean_slope_deg"],

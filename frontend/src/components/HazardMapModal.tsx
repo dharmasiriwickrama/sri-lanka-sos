@@ -480,11 +480,16 @@ function buildGeoJsonForHazard(hazard: HazardMapKey, data: HazardMapModalProps["
       const color = sc >= 65 ? "#ef4444" : sc >= 35 ? "#f59e0b" : "#38bdf8";
       const rows: [string, string][] = [
         ["GN / DS / District", `${it.gn_division} • ${it.ds_division} DS • ${it.district}`],
-        ["Drainage Risk", `${it.risk_level} (${sc}/100)`],
+        ["Drainage Risk", `${it.risk_level} (${sc}/100)${it.confirmed_on_ground ? " — CONFIRMED FLOODING" : ""}`],
         ["Flood Mechanism", String(it.flash_flood_mechanism ?? "Short-Duration Runoff")],
+        ["Peak Window (SLST)", String(it.peak_window_slst ?? "Next 24h")],
         ["Peak 1h / 3h / 72h Rain", `${it.rain_1h_peak_mm ?? 0} / ${it.rain_3h_peak_mm ?? 0} / ${it.rain_72h_mm ?? 0} mm`],
+        ["Observed Ground Rain (24h / 1h)", `${it.ground_rain_24h_mm ?? 0} / ${it.ground_rain_1h_mm ?? 0} mm (NBRO + Met Dept)`],
         ["SCS Runoff / HAND", `${it.urban_runoff_3h_mm ?? 0} mm • HAND ${it.hand_m ?? "—"} m • Slope ${it.slope_deg ?? "—"}°`],
-        ["Backwater / Valley Funnel", `${it.backwater_factor ?? 1.0}× • ${it.valley_funnel_factor ?? 1.0}×${it.recurring_hotspot ? " (Known Hotspot)" : ""}`],
+        [
+          "Backwater / Tide / Valley",
+          `${it.backwater_factor ?? 1.0}× • ${it.coastal_tide_factor ?? 1.0}× • ${it.valley_funnel_factor ?? 1.0}×${it.recurring_hotspot ? " (Hotspot)" : ""}`,
+        ],
         ["Last Detected", formatSriLankaDateTime(it.last_detected_at)],
       ];
       features.push({
@@ -1004,6 +1009,55 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
             paint: { "line-color": "#facc15", "line-width": 2.5, "line-dasharray": [3, 2] },
           });
           map.on("click", "vccf-sigmet-fill", (e) => {
+            openPopupForFeature(e.features?.[0], e.lngLat);
+          });
+        }
+
+        // Render Real-Time Sri Lanka Met Dept Lightning Strike Detections (past 60 min)
+        const liveStrikes: any[] = currentData.extendedHazards?.lightning?.live_strikes?.strikes || [];
+        const strikeFeatures = liveStrikes
+          .filter((s: any) => s.lat != null && s.lon != null)
+          .slice(0, 200)
+          .map((s: any) => {
+            const isCg = String(s.strike_type || "").toUpperCase() === "CG";
+            const sRows: [string, string][] = [
+              ["Detector Source", "Sri Lanka Dept. of Meteorology (Live)"],
+              ["Strike Type", isCg ? "Cloud-to-Ground (CG — High Danger)" : "Intra-Cloud (IC)"],
+              ["Peak Current", `${s.intensity_ka ?? "—"} kA`],
+              ["Time (SLST)", `${s.timestamp_slst || "—"} (${s.age_min ?? "—"}m ago)`],
+              ["Location", `${s.place || s.district || "Offshore"}${s.over_sri_lanka ? " (Sri Lanka Land)" : " (Offshore)"}`],
+            ];
+            return {
+              type: "Feature" as const,
+              geometry: { type: "Point" as const, coordinates: [Number(s.lon), Number(s.lat)] },
+              properties: {
+                color: isCg ? "#facc15" : "#38bdf8",
+                radius: isCg ? 6.5 : 4.5,
+                title: `⚡ Live ${isCg ? "CG" : "IC"} Lightning Strike`,
+                subtitle: `${s.place || s.district || "Offshore"} • ${s.timestamp_slst || ""}`,
+                metrics_json: JSON.stringify(sRows.map(([label, value]) => ({ label, value }))),
+                html: popupHtml(`⚡ Live ${isCg ? "CG" : "IC"} Strike`, `${s.place || s.district || "Offshore"}`, sRows),
+              },
+            };
+          });
+        if (strikeFeatures.length > 0) {
+          map.addSource("meteo-live-strikes", {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: strikeFeatures },
+          });
+          map.addLayer({
+            id: "meteo-live-strikes-layer",
+            type: "circle",
+            source: "meteo-live-strikes",
+            paint: {
+              "circle-radius": ["get", "radius"],
+              "circle-color": ["get", "color"],
+              "circle-opacity": 0.95,
+              "circle-stroke-width": 1.5,
+              "circle-stroke-color": "#111827",
+            },
+          });
+          map.on("click", "meteo-live-strikes-layer", (e) => {
             openPopupForFeature(e.features?.[0], e.lngLat);
           });
         }

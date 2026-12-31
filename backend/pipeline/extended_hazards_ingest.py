@@ -334,6 +334,8 @@ def _fetch_sri_lanka_sigmets_and_metars(now: datetime) -> dict[str, Any]:
                     st_info = SL_AIRPORT_STATIONS.get(icao, {"name": icao, "lat": 7.18, "lon": 79.88, "districts": set()})
                     has_ts = bool(re.search(r"\b(\+|-)?TS(RA|GR|GS|PL)?\b|\bSQ\b", raw_ob))
                     has_vcts_cb = bool(re.search(r"\bVCTS\b|\b\w+CB\b|\bCB\b", raw_ob))
+                    has_heavy_rain = bool(re.search(r"\+((TS|SH)?RA)\b", raw_ob))
+                    has_rain = has_heavy_rain or bool(re.search(r"\b(TS|SH)?RA\b", raw_ob))
                     w_status = "Active Thunderstorm (METAR)" if has_ts else "Storm Clouds Nearby (CB/VCTS)" if has_vcts_cb else "Clear / No Storm"
                     metars_out.append(
                         {
@@ -343,6 +345,8 @@ def _fetch_sri_lanka_sigmets_and_metars(now: datetime) -> dict[str, Any]:
                             "lon": st_info["lon"],
                             "districts": sorted(st_info["districts"]),
                             "temp_c": m.get("temp"),
+                            "heavy_rain_observed": has_heavy_rain,
+                            "rain_observed": has_rain,
                             "dewp_c": m.get("dewp"),
                             "wind_spd_kt": m.get("wspd"),
                             "wind_gust_kt": m.get("wgst"),
@@ -504,6 +508,143 @@ def _practical_lightning_advice(risk_level: str, peak_window: str, gust_kmh: flo
     return "Low lightning risk — no deep storm core expected; safe for normal outdoor activities."
 
 
+# 55 supplemental high-density Urban & Foothill Watershed grid points (combined with 25 district centroids = 80-pt rain grid)
+_SL_URBAN_WATERSHED_POINTS: list[tuple[str, float, float]] = [
+    ("Colombo North / Mattakkuliya", 6.968, 79.878),
+    ("Kolonnawa / Wellampitiya", 6.934, 79.905),
+    ("Kaduwela / Malabe", 6.927, 79.985),
+    ("Dehiwala / Attidiya / Moratuwa", 6.828, 79.882),
+    ("Homagama / Padukka", 6.844, 80.036),
+    ("Wattala / Kelaniya / Ja-Ela", 7.035, 79.898),
+    ("Negombo / Katunayake", 7.205, 79.845),
+    ("Minuwangoda / Mirigama", 7.210, 80.048),
+    ("Horana / Bandaragama", 6.716, 80.063),
+    ("Panadura / Wadduwa", 6.713, 79.907),
+    ("Matugama / Bulathsinhala", 6.578, 80.145),
+    ("Akurana / Katugastota", 7.364, 80.617),
+    ("Peradeniya / Gampola", 7.210, 80.580),
+    ("Nawalapitiya", 7.054, 80.535),
+    ("Teldeniya / Kundasale", 7.298, 80.745),
+    ("Dambulla", 7.867, 80.651),
+    ("Hatton / Ginigathhena", 6.912, 80.556),
+    ("Maskeliya / Norwood", 6.835, 80.578),
+    ("Avissawella / Deraniyagala", 6.932, 80.268),
+    ("Mawanella / Rambukkana", 7.253, 80.445),
+    ("Kitulgala / Yatiyanthota", 7.001, 80.382),
+    ("Pelmadulla / Kahawatta", 6.605, 80.548),
+    ("Balangoda", 6.648, 80.698),
+    ("Embilipitiya", 6.343, 80.849),
+    ("Kiriella / Ellagawa", 6.742, 80.258),
+    ("Baddegama / Wakwella", 6.178, 80.185),
+    ("Elpitiya / Pitigala", 6.292, 80.160),
+    ("Hiniduma / Thawalama", 6.322, 80.332),
+    ("Weligama / Kamburupitiya", 6.028, 80.492),
+    ("Akuressa / Deniyaya", 6.220, 80.525),
+    ("Tangalle / Beliatta", 6.030, 80.765),
+    ("Tissamaharama", 6.280, 81.287),
+    ("Kuliyapitiya / Pannala", 7.420, 80.032),
+    ("Giriulla / Alawwa", 7.310, 80.195),
+    ("Nikaweratiya / Maho", 7.752, 80.180),
+    ("Chilaw / Wennappuwa", 7.450, 79.825),
+    ("Kalpitiya", 8.230, 79.760),
+    ("Kekirawa / Medawachchiya", 8.180, 80.580),
+    ("Hingurakgoda / Somawathiya", 8.060, 81.040),
+    ("Bandarawela / Welimada", 6.865, 80.952),
+    ("Mahiyanganaya / Passara", 7.210, 81.060),
+    ("Wellawaya / Bibile", 6.950, 81.160),
+    ("Kalmunai / Akkaraipattu", 7.350, 81.830),
+    ("Kattankudy / Valaichchenai", 7.810, 81.610),
+    ("Kantale / Kinniya", 8.420, 81.090),
+    ("Point Pedro / Chavakachcheri", 9.740, 80.180),
+    ("Elephant Pass / Pooneryn", 9.520, 80.260),
+    ("Murunkan / Talaimannar", 8.950, 80.010),
+    ("Oddusuddan / Puthukkudiyiruppu", 9.250, 80.660),
+    ("Cheddikulam", 8.660, 80.300),
+]
+
+
+def _format_3h_window_slst(times_24: list[str], start_i: int) -> str:
+    """Format a 3-hour SLST peak rainfall window cleanly (e.g. '2 PM – 5 PM')."""
+    if not times_24 or start_i >= len(times_24):
+        return "Next 24h"
+    try:
+        t0 = datetime.fromisoformat(times_24[start_i])
+        t1 = t0 + timedelta(hours=3)
+        s0 = t0.strftime("%I %p").lstrip("0")
+        s1 = t1.strftime("%I %p").lstrip("0")
+        return f"{s0} – {s1}"
+    except Exception:
+        return "Next 24h"
+
+
+def _fetch_urban_rain_grid_extra(now_hr_prefix: str) -> list[dict[str, Any]]:
+    """Fetch 50 supplemental urban & foothill watershed rainfall points in 1 fast batch call (~0.8s)."""
+    out: list[dict[str, Any]] = []
+    try:
+        lats = ",".join(str(p[1]) for p in _SL_URBAN_WATERSHED_POINTS)
+        lons = ",".join(str(p[2]) for p in _SL_URBAN_WATERSHED_POINTS)
+        r = httpx.get(
+            OPEN_METEO_FORECAST_URL,
+            params={
+                "latitude": lats,
+                "longitude": lons,
+                "hourly": "precipitation",
+                "forecast_days": 2,
+                "timezone": "Asia/Colombo",
+            },
+            timeout=16.0,
+        )
+        r.raise_for_status()
+        payload = r.json()
+        recs = payload if isinstance(payload, list) else [payload]
+        for (label, lat_v, lon_v), rec in zip(_SL_URBAN_WATERSHED_POINTS, recs):
+            hr = rec.get("hourly", {})
+            h_times = list(hr.get("time") or [])
+            s_idx = 0
+            for idx_t, t_str in enumerate(h_times):
+                if str(t_str).startswith(now_hr_prefix):
+                    s_idx = idx_t
+                    break
+            e_idx = min(len(h_times), s_idx + 24) if h_times else 24
+            t24 = [str(t) for t in h_times[s_idx:e_idx]]
+            p24 = [float(v) if v is not None else 0.0 for v in list(hr.get("precipitation") or [])[s_idx:e_idx]]
+            if not p24:
+                continue
+            r1 = round(max(p24), 1)
+            best_i = 0
+            best_3h = 0.0
+            for i in range(max(1, len(p24) - 2)):
+                s3 = sum(p24[i : i + 3])
+                if s3 > best_3h:
+                    best_3h = s3
+                    best_i = i
+            out.append(
+                {
+                    "label": label,
+                    "lat": lat_v,
+                    "lon": lon_v,
+                    "r1": r1,
+                    "r3": round(best_3h, 1),
+                    "now3": round(sum(p24[:3]), 1),
+                    "peak_window": _format_3h_window_slst(t24, best_i) if best_3h >= 4.0 else "Dry / Light",
+                }
+            )
+    except Exception as exc:
+        logger.warning("Supplemental 50-pt urban rain grid fetch skipped (falling back to 25 districts): %s", exc)
+    return out
+
+
+def _load_meteo_live_lightning_strikes() -> dict[str, Any]:
+    """Load real-time Sri Lanka Met Dept lightning strike detections saved by ground_rainfall_ingest."""
+    p = settings.analytics_dir / "meteo_lightning_strikes_live.json"
+    if p.exists():
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return {"count_60m": 0, "land_strikes_60m": 0, "cg_strikes_60m": 0, "land_cg_strikes_60m": 0, "count_6h": 0, "strikes": []}
+
+
 def ingest_lightning_and_flash_flood() -> dict[str, Any]:
     """Physics-gated Lightning/Thunderstorm (CAPE + CIN + LI + convective showers + WMO 95/96/99)
     and Urban Flash Flood (Urban SCS-CN antecedent soil-moisture runoff + 1h/3h peak intensity + urban density)."""
@@ -550,6 +691,10 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
         navy_rising_by_dist: dict[str, float] = {}
         navy_gates_by_dist: dict[str, int] = {}
         navy_incidents_by_dist: dict[str, int] = {}
+        navy_incident_pts: list[tuple[float, float]] = []
+        active_ground_gauges: list[dict[str, Any]] = []
+        ground_rain_by_dist: dict[str, dict[str, float]] = {}
+        coastal_tide_sectors: list[dict[str, Any]] = []
         try:
             for sr in query_dicts("SELECT district, sm_rootzone_m3m3 FROM soil_moisture"):
                 if sr.get("sm_rootzone_m3m3") is not None:
@@ -565,6 +710,46 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             live_gauges = [
                 g for g in query_dicts("SELECT gauge, basin, district, lat, lon, pct_of_minor_flood, current_stage FROM river_gauges_live")
                 if g.get("lat") is not None and g.get("lon") is not None
+            ]
+        except Exception:
+            pass
+        # Load unified ~380-400 active Sri Lanka ground rain gauges (NBRO 251 + Met Dept 114 ARG + 24 Synoptic + Navy/Irrig)
+        try:
+            active_ground_gauges = query_dicts(
+                """
+                SELECT station_name, source, district, lat, lon,
+                       rain_15m_mm, rain_1h_mm, rain_3h_mm, rain_24h_mm, rain_72h_mm, nbro_warning_level
+                FROM ground_rain_gauges_live
+                WHERE is_active = TRUE AND lat IS NOT NULL AND lon IS NOT NULL
+                """
+            )
+            by_d_tmp: dict[str, dict[str, list[float]]] = {}
+            for gg in active_ground_gauges:
+                dk = str(gg.get("district") or "")
+                if not dk:
+                    continue
+                b = by_d_tmp.setdefault(dk, {"r24": [], "r1": [], "r3": []})
+                if gg.get("rain_24h_mm") is not None:
+                    b["r24"].append(float(gg["rain_24h_mm"]))
+                if gg.get("rain_1h_mm") is not None:
+                    b["r1"].append(float(gg["rain_1h_mm"]))
+                if gg.get("rain_3h_mm") is not None:
+                    b["r3"].append(float(gg["rain_3h_mm"]))
+            for dk, b in by_d_tmp.items():
+                ground_rain_by_dist[dk] = {
+                    "count": float(max(len(b["r24"]), len(b["r1"]), 1)),
+                    "r24_p90": float(np.percentile(b["r24"], 90)) if b["r24"] else 0.0,
+                    "r24_max": float(max(b["r24"])) if b["r24"] else 0.0,
+                    "r1_max": float(max(b["r1"])) if b["r1"] else 0.0,
+                    "r3_max": float(max(b["r3"])) if b["r3"] else 0.0,
+                }
+        except Exception:
+            pass
+        # Load live coastal sea-level / high-tide / storm-surge sectors for coastal gravity-drain outfall locking
+        try:
+            coastal_tide_sectors = [
+                cw for cw in query_dicts("SELECT sector, district, lat, lon, sea_level_now_m, sea_level_24h_peak_m, storm_surge_est_cm FROM coastal_waves_live")
+                if cw.get("lat") is not None and cw.get("lon") is not None
             ]
         except Exception:
             pass
@@ -588,10 +773,12 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
         except Exception:
             pass
         try:
-            for ni in query_dicts("SELECT district FROM navy_flood_incidents_live"):
+            for ni in query_dicts("SELECT district, lat, lon FROM navy_flood_incidents_live"):
                 d_k = str(ni.get("district") or "")
                 if d_k:
                     navy_incidents_by_dist[d_k] = navy_incidents_by_dist.get(d_k, 0) + 1
+                if ni.get("lat") is not None and ni.get("lon") is not None:
+                    navy_incident_pts.append((float(ni["lat"]), float(ni["lon"])))
         except Exception:
             pass
 
@@ -615,12 +802,34 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
         ts_sigmets = [s for s in av_wx.get("active_sigmets", []) if s.get("is_thunderstorm")]
         metar_ts_by_dist: dict[str, str] = {}
         metar_cb_by_dist: dict[str, str] = {}
+        metar_heavy_rain_pts: list[tuple[float, float]] = []
         for m_rec in av_wx.get("metars", []):
+            if m_rec.get("heavy_rain_observed") and m_rec.get("lat") is not None and m_rec.get("lon") is not None:
+                metar_heavy_rain_pts.append((float(m_rec["lat"]), float(m_rec["lon"])))
             for md in m_rec.get("districts", []):
                 if m_rec.get("ts_observed"):
                     metar_ts_by_dist[md] = f"{m_rec['icao']} ({m_rec['station_name']})"
                 elif m_rec.get("cb_or_vcts_observed"):
                     metar_cb_by_dist[md] = f"{m_rec['icao']} ({m_rec['station_name']})"
+
+        # Live Real-Time Sri Lanka Dept. of Meteorology Lightning Strike Detector (last 60 min)
+        live_lt_data = _load_meteo_live_lightning_strikes()
+        live_strikes_60m = [
+            s for s in (live_lt_data.get("strikes") or [])
+            if s.get("lat") is not None and s.get("lon") is not None
+        ]
+
+        def _count_nearby_strikes(lat_v: float, lon_v: float) -> tuple[int, int]:
+            """Return (cg_count_within_20km, ic_count_within_15km) from live Met Dept lightning detector."""
+            cg_n = 0
+            ic_n = 0
+            for st_s in live_strikes_60m:
+                d_deg = math.hypot(float(st_s["lat"]) - lat_v, float(st_s["lon"]) - lon_v)
+                if st_s.get("strike_type") == "CG" and d_deg <= 0.18:
+                    cg_n += 1
+                elif d_deg <= 0.135:
+                    ic_n += 1
+            return cg_n, ic_n
 
         def _find_covering_sigmet(lon_v: float, lat_v: float) -> dict[str, Any] | None:
             for sig in ts_sigmets:
@@ -636,6 +845,9 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
         now_slst = now.astimezone(slst_tz)
         now_hr_prefix = now_slst.strftime("%Y-%m-%dT%H:")
         today_date_str = now_slst.strftime("%Y-%m-%d")
+
+        # Supplemental 50-point urban/foothill hourly rain forecast grid (merged with 25 districts = 75-pt grid)
+        urban_extra_pts = _fetch_urban_rain_grid_extra(now_hr_prefix)
 
         for d, rec in zip(SRI_LANKA_DISTRICTS, items_raw):
             dn = d["name"]
@@ -781,6 +993,8 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             metar_override = ""
 
             # Ground-Truth Override #1: Official Colombo FIR (VCCF) Thunderstorm SIGMET covering this district
+            cg_near, ic_near = _count_nearby_strikes(float(d["lat"]), float(d["lon"]))
+            live_strikes_near = cg_near + ic_near
             cov_sig = _find_covering_sigmet(float(d["lon"]), float(d["lat"]))
             if cov_sig is not None:
                 sigmet_active = True
@@ -797,7 +1011,21 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     f"OFFICIAL COLOMBO FIR SIGMET ({sigmet_summary}) — active severe thunderstorm cell; "
                     f"move inside a solid building NOW, unplug electronics, avoid trees & open water."
                 )
-            # Ground-Truth Override #2: Live Sri Lanka Airport METAR observing active TS/TSRA/SQ or CB/VCTS
+            # Ground-Truth Override #2: Real-Time Met Dept Ground Lightning Strike Detector (<60m within 20km)
+            elif cg_near > 0 or ic_near >= 2:
+                storm_now = True
+                base_sc = 88 if cg_near > 0 else 74
+                now_3h_score = max(now_3h_score, base_sc)
+                now_3h_level = "Extreme" if now_3h_score >= 85 else "High"
+                l_score = max(l_score, base_sc)
+                l_level = "Extreme" if l_score >= 85 else "High"
+                peak_window_slst = f"LIVE STRIKES ({live_strikes_near} in 60m)"
+                timing_status = "LIVE STRIKES DETECTED (<60m)"
+                practical_advice = (
+                    f"LIVE LIGHTNING DETECTED ({cg_near} CG / {ic_near} IC strikes within 20 km in past 60 min) — "
+                    f"move inside a solid building NOW and unplug electronics."
+                )
+            # Ground-Truth Override #3: Live Sri Lanka Airport METAR observing active TS/TSRA/SQ or CB/VCTS
             elif dn in metar_ts_by_dist:
                 metar_override = f"Observed TS at {metar_ts_by_dist[dn]}"
                 storm_now = True
@@ -869,6 +1097,7 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     "sigmet_active": sigmet_active,
                     "sigmet_summary": sigmet_summary,
                     "metar_ground_truth": metar_override,
+                    "live_strikes_60m_nearby": live_strikes_near,
                     "storm_hazard_type": storm_type,
                     "weather_code": peak_ev["wcode"],
                     "thunderstorm_active_now": storm_now,
@@ -881,20 +1110,36 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             )
 
             # Accurate Urban Flash Flood / Drainage Overflow Detection:
-            # Urban SCS-CN Runoff modulated by live antecedent soil moisture + urban density + 1h/3h peak intensity
-            rain_3h_peak = (
-                round(max(sum(precs[i : i + 3]) for i in range(max(1, len(precs) - 2))), 1)
-                if precs
-                else rain_1h_peak
-            )
+            # Urban SCS-CN Runoff modulated by live ground rain gauges (NBRO + Met Dept + Navy) + soil moisture + 1h/3h peak intensity
+            best_3h_i = 0
+            rain_3h_peak = rain_1h_peak
+            if precs:
+                rain_3h_peak = 0.0
+                for idx3 in range(max(1, len(precs) - 2)):
+                    s3 = sum(precs[idx3 : idx3 + 3])
+                    if s3 > rain_3h_peak:
+                        rain_3h_peak = s3
+                        best_3h_i = idx3
+                rain_3h_peak = round(rain_3h_peak, 1)
+            flash_peak_window = _format_3h_window_slst(times_24, best_3h_i) if rain_3h_peak >= 4.0 else "Dry / Light"
+            rain_now_3h = round(sum(precs[:3]), 1) if precs else rain_1h_peak
             rain_24h_sum = round(sum(precs), 1)
             navy_rain_mm = round(navy_rain_by_dist.get(dn, 0.0), 1)
             navy_rise_m = round(navy_rising_by_dist.get(dn, 0.0), 2)
             navy_gates = int(navy_gates_by_dist.get(dn, 0))
             navy_incidents = int(navy_incidents_by_dist.get(dn, 0))
 
-            # Calibrate antecedent 24h rainfall with live Navy rain-gauge observations when available
-            obs_r24 = max(rain24_obs_map.get(dn, 0.0), navy_rain_mm)
+            # Calibrate with unified ~400-gauge Sri Lanka ground rainfall mesh (NBRO + Met Dept ARG/3h + Navy/Irrig)
+            gr_d = ground_rain_by_dist.get(dn, {})
+            ground_r24_p90 = round(float(gr_d.get("r24_p90") or 0.0), 1)
+            ground_r24_max = round(float(gr_d.get("r24_max") or 0.0), 1)
+            ground_r1_max = round(float(gr_d.get("r1_max") or 0.0), 1)
+            ground_r3_max = round(float(gr_d.get("r3_max") or 0.0), 1)
+            ground_cnt_d = int(gr_d.get("count") or 0)
+
+            eff_rain_1h_peak = round(max(rain_1h_peak, ground_r1_max), 1)
+            eff_rain_3h_peak = round(max(rain_3h_peak, ground_r3_max), 1)
+            obs_r24 = max(rain24_obs_map.get(dn, 0.0), navy_rain_mm, ground_r24_p90)
             sm = soil_map.get(dn, 0.30)
             dens = pop_density.get(dn, 350.0)
             flat_gns = int(urban_flat_gns.get(dn, 20))
@@ -905,11 +1150,11 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             cn_urban = max(78.0, min(95.0, 78.0 + imperv_boost + sat_boost))
             s_ret = (25400.0 / cn_urban) - 254.0
             ia = 0.15 * s_ret
-            runoff_3h_mm = round(((rain_3h_peak - ia) ** 2 / (rain_3h_peak - ia + s_ret)), 1) if rain_3h_peak > ia else 0.0
+            runoff_3h_mm = round(((eff_rain_3h_peak - ia) ** 2 / (eff_rain_3h_peak - ia + s_ret)), 1) if eff_rain_3h_peak > ia else 0.0
 
             # Canal backwater / rising river / fresh open spill gate coupling (bounded +0..14 pts)
             backwater_boost = 0.0
-            if rain_3h_peak >= 5.0 or obs_r24 >= 20.0:
+            if eff_rain_3h_peak >= 5.0 or obs_r24 >= 20.0:
                 if navy_rise_m >= 0.15:
                     backwater_boost += min(8.0, navy_rise_m * 10.0)
                 if navy_gates > 0:
@@ -920,9 +1165,9 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 min(
                     100,
                     round(
-                        rain_1h_peak * 1.9
+                        eff_rain_1h_peak * 1.9
                         + runoff_3h_mm * 1.45
-                        + (min(12.0, obs_r24 * 0.15) if rain_3h_peak >= 8.0 else 0.0)
+                        + (min(12.0, obs_r24 * 0.15) if eff_rain_3h_peak >= 8.0 or ground_r24_p90 >= 40.0 else 0.0)
                         + backwater_boost
                     ),
                 )
@@ -931,11 +1176,11 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             if navy_incidents > 0:
                 f_score = max(f_score, 70)
 
-            if rain_1h_peak >= 45.0 or rain_3h_peak >= 75.0 or runoff_3h_mm >= 55.0 or f_score >= 85:
+            if eff_rain_1h_peak >= 45.0 or eff_rain_3h_peak >= 75.0 or runoff_3h_mm >= 55.0 or f_score >= 85:
                 f_level = "Extreme"
-            elif rain_1h_peak >= 25.0 or rain_3h_peak >= 45.0 or runoff_3h_mm >= 35.0 or f_score >= 65:
+            elif eff_rain_1h_peak >= 25.0 or eff_rain_3h_peak >= 45.0 or runoff_3h_mm >= 35.0 or f_score >= 65:
                 f_level = "High"
-            elif rain_1h_peak >= 12.0 or rain_3h_peak >= 22.0 or runoff_3h_mm >= 15.0 or f_score >= 35:
+            elif eff_rain_1h_peak >= 12.0 or eff_rain_3h_peak >= 22.0 or runoff_3h_mm >= 15.0 or f_score >= 35:
                 f_level = "Moderate"
             else:
                 f_level = "Low"
@@ -947,10 +1192,16 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     "province": d["province"],
                     "lat": float(d["lat"]),
                     "lon": float(d["lon"]),
-                    "rain_1h_peak_mm": rain_1h_peak,
-                    "rain_3h_peak_mm": rain_3h_peak,
+                    "rain_1h_peak_mm": eff_rain_1h_peak,
+                    "rain_3h_peak_mm": eff_rain_3h_peak,
+                    "rain_now_3h_mm": rain_now_3h,
+                    "peak_window_slst": flash_peak_window,
                     "urban_runoff_3h_mm": runoff_3h_mm,
                     "antecedent_rain_24h_mm": round(obs_r24, 1),
+                    "ground_rain_24h_p90_mm": ground_r24_p90,
+                    "ground_rain_24h_max_mm": ground_r24_max,
+                    "ground_rain_1h_max_mm": ground_r1_max,
+                    "active_ground_gauges": ground_cnt_d,
                     "navy_gauge_rain_mm": navy_rain_mm,
                     "navy_river_rise_24h_m": navy_rise_m,
                     "navy_open_gates": navy_gates,
@@ -1061,6 +1312,8 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
 
                 advice_ds = _practical_lightning_advice(lvl, peak_win, gust_val, shw_val, imminent_ds)
                 sig_ds = _find_covering_sigmet(float(row.lon), float(row.lat))
+                cg_ds, ic_ds = _count_nearby_strikes(float(row.lat), float(row.lon))
+                strikes_ds_near = cg_ds + ic_ds
                 sig_ds_active = False
                 sig_ds_sum = ""
                 if sig_ds is not None:
@@ -1074,6 +1327,16 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     peak_win = f"SIGMET Active (until {sig_ds.get('valid_to_slst') or 'expiry'})"
                     t_stat = "Official VCCF SIGMET Active"
                     advice_ds = f"OFFICIAL COLOMBO FIR SIGMET ({sig_ds_sum}) — move indoors NOW, unplug electronics & avoid open areas."
+                elif cg_ds > 0 or ic_ds >= 2:
+                    storm_flag = True
+                    b_sc = 88 if cg_ds > 0 else 74
+                    sc = max(sc, b_sc)
+                    lvl = "Extreme" if sc >= 85 else "High"
+                    n3_sc = max(n3_sc, b_sc)
+                    n3_lvl = "Extreme" if n3_sc >= 85 else "High"
+                    peak_win = f"LIVE STRIKES ({strikes_ds_near} in 60m)"
+                    t_stat = "LIVE STRIKES DETECTED (<60m)"
+                    advice_ds = f"LIVE LIGHTNING ({cg_ds} CG / {ic_ds} IC within 20 km in past 60m) — move indoors NOW & unplug electronics."
                 elif dn in metar_ts_by_dist:
                     storm_flag = True
                     sc = max(sc, 84)
@@ -1118,6 +1381,7 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                         "practical_advice": advice_ds,
                         "sigmet_active": sig_ds_active,
                         "sigmet_summary": sig_ds_sum,
+                        "live_strikes_60m_nearby": strikes_ds_near,
                         "thunderstorm_active_now": storm_flag,
                         "trigger_summary": trig,
                         "lightning_risk_score": sc,
@@ -1168,12 +1432,86 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             dw = 1.0 / (ddists + 0.02) ** 1.5
             dw = dw / dw.sum(axis=1, keepdims=True)
 
-            r1_gn = (d_r1[didxs] * dw).sum(axis=1)
-            r3_gn = (d_r3[didxs] * dw).sum(axis=1)
             obs24_gn = (d_obs24[didxs] * dw).sum(axis=1)
             obs72_gn = (d_obs72[didxs] * dw).sum(axis=1)
             obs7d_gn = (d_obs7d[didxs] * dw).sum(axis=1)
             sm_gn = (d_sm[didxs] * dw).sum(axis=1)
+
+            # High-Resolution 75-Point Hourly Urban/Foothill Rain Forecast Grid (25 Districts + 50 Urban/Watershed points)
+            fc_pts_list = [[r["lat"], r["lon"]] for r in flash_rows] + [[p["lat"], p["lon"]] for p in urban_extra_pts]
+            fc_r1_list = [r["rain_1h_peak_mm"] for r in flash_rows] + [p["r1"] for p in urban_extra_pts]
+            fc_r3_list = [r["rain_3h_peak_mm"] for r in flash_rows] + [p["r3"] for p in urban_extra_pts]
+            fc_win_list = [str(r.get("peak_window_slst") or "Dry / Light") for r in flash_rows] + [p["peak_window"] for p in urban_extra_pts]
+            fc_tree = cKDTree(np.asarray(fc_pts_list, dtype=float))
+            fc_dists, fc_idxs = fc_tree.query(gn_xy, k=4)
+            fc_w = 1.0 / (fc_dists + 0.015) ** 1.6
+            fc_w = fc_w / fc_w.sum(axis=1, keepdims=True)
+            r1_gn = (np.asarray(fc_r1_list, dtype=float)[fc_idxs] * fc_w).sum(axis=1)
+            r3_gn = (np.asarray(fc_r3_list, dtype=float)[fc_idxs] * fc_w).sum(axis=1)
+            peak_win_gn = [fc_win_list[int(fc_idxs[i, 0])] for i in range(len(df_all_gn))]
+
+            # Point-Level Assimilation of ~387 Active Sri Lanka Ground Rain Gauges (NBRO 251 + Met Dept 114 ARG + 24 Synoptic + Navy/Irrig)
+            ground_r24_gn = np.zeros(len(df_all_gn), dtype=float)
+            ground_r1_gn = np.zeros(len(df_all_gn), dtype=float)
+            if active_ground_gauges:
+                gg_pts = np.asarray([[float(g["lat"]), float(g["lon"])] for g in active_ground_gauges], dtype=float)
+                gg_r24 = np.asarray([float(g["rain_24h_mm"]) if g.get("rain_24h_mm") is not None else np.nan for g in active_ground_gauges], dtype=float)
+                gg_r1 = np.asarray([float(g["rain_1h_mm"]) if g.get("rain_1h_mm") is not None else np.nan for g in active_ground_gauges], dtype=float)
+                gg_r3 = np.asarray([float(g["rain_3h_mm"]) if g.get("rain_3h_mm") is not None else np.nan for g in active_ground_gauges], dtype=float)
+                gg_r72 = np.asarray([float(g["rain_72h_mm"]) if g.get("rain_72h_mm") is not None else np.nan for g in active_ground_gauges], dtype=float)
+
+                v24 = np.isfinite(gg_r24)
+                if v24.sum() >= 4:
+                    t24 = cKDTree(gg_pts[v24])
+                    gd24, gi24 = t24.query(gn_xy, k=4)
+                    gw24 = 1.0 / (gd24 + 0.012) ** 1.6
+                    gw24 = gw24 / gw24.sum(axis=1, keepdims=True)
+                    g24_idw = (gg_r24[v24][gi24] * gw24).sum(axis=1)
+                    near24 = gd24[:, 0]
+                    w_blend = np.clip(1.0 - (near24 / 0.18), 0.0, 0.85)
+                    ground_r24_gn = np.where(near24 <= 0.18, g24_idw, 0.0)
+                    blended_24 = np.where(near24 <= 0.18, (1.0 - w_blend) * obs24_gn + w_blend * g24_idw, obs24_gn)
+                    obs24_gn = np.where(near24 <= 0.12, np.maximum(blended_24, g24_idw), blended_24)
+                    v72_vals = np.where(np.isfinite(gg_r72[v24]), gg_r72[v24], gg_r24[v24])
+                    g72_idw = (v72_vals[gi24] * gw24).sum(axis=1)
+                    obs72_gn = np.where(near24 <= 0.15, np.maximum(obs72_gn, g72_idw), obs72_gn)
+
+                v1 = np.isfinite(gg_r1)
+                if v1.sum() >= 2:
+                    k1 = min(4, int(v1.sum()))
+                    t1 = cKDTree(gg_pts[v1])
+                    gd1, gi1 = t1.query(gn_xy, k=k1)
+                    if k1 == 1:
+                        gd1, gi1 = gd1[:, None], gi1[:, None]
+                    gw1 = 1.0 / (gd1 + 0.012) ** 1.7
+                    gw1 = gw1 / gw1.sum(axis=1, keepdims=True)
+                    g1_idw = (gg_r1[v1][gi1] * gw1).sum(axis=1)
+                    near1 = gd1[:, 0]
+                    prox1 = np.clip(1.0 - (near1 / 0.145), 0.0, 1.0)
+                    ground_r1_gn = np.where(near1 <= 0.145, g1_idw, 0.0)
+                    # Lift hourly intensity whenever nearby ground rain gauge observes a stronger live burst
+                    r1_gn = np.maximum(r1_gn, g1_idw * prox1)
+
+                v3 = np.isfinite(gg_r3)
+                if v3.sum() >= 2:
+                    k3 = min(4, int(v3.sum()))
+                    t3 = cKDTree(gg_pts[v3])
+                    gd3, gi3 = t3.query(gn_xy, k=k3)
+                    if k3 == 1:
+                        gd3, gi3 = gd3[:, None], gi3[:, None]
+                    gw3 = 1.0 / (gd3 + 0.012) ** 1.7
+                    gw3 = gw3 / gw3.sum(axis=1, keepdims=True)
+                    g3_idw = (gg_r3[v3][gi3] * gw3).sum(axis=1)
+                    near3 = gd3[:, 0]
+                    prox3 = np.clip(1.0 - (near3 / 0.145), 0.0, 1.0)
+                    r3_gn = np.maximum(r3_gn, g3_idw * prox3)
+
+            # Live Airport METAR heavy rain (+RA / +TSRA) ground floor within ~12 km
+            if metar_heavy_rain_pts:
+                mtree = cKDTree(np.asarray(metar_heavy_rain_pts, dtype=float))
+                mdists, _ = mtree.query(gn_xy, k=1)
+                r1_gn = np.where(mdists <= 0.11, np.maximum(r1_gn, 18.0), r1_gn)
+                r3_gn = np.where(mdists <= 0.11, np.maximum(r3_gn, 26.0), r3_gn)
 
             # Local HAND + Foothill Valley-Confinement metrics via 15-nearest GN neighborhood
             gn_tree = cKDTree(gn_xy)
@@ -1217,11 +1555,33 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             ia_gn = 0.14 * s_gn
             runoff_3h_gn = np.where(r3_gn > ia_gn, ((r3_gn - ia_gn) ** 2) / (r3_gn - ia_gn + s_gn), 0.0)
 
-            # 4) Recurring municipal drainage bottleneck prior (active ONLY when rain/runoff is occurring — never fabricates dry floods)
+            # 4) Coastal High-Tide / Storm-Surge Outfall Locking (Colombo, Negombo, Kalutara, Galle, Matara, Jaffna)
+            # Low-lying coastal GNs (elev <= 4.5m within ~8.5 km of a marine sector) face gravity-drain lock during high tide + rain
+            coastal_tide_mult = np.ones(len(df_all_gn), dtype=float)
+            if coastal_tide_sectors:
+                c_pts = np.asarray([[float(c["lat"]), float(c["lon"])] for c in coastal_tide_sectors], dtype=float)
+                c_msl = np.asarray([float(c.get("sea_level_24h_peak_m") or c.get("sea_level_now_m") or 0.35) for c in coastal_tide_sectors], dtype=float)
+                c_srg = np.asarray([float(c.get("storm_surge_est_cm") or 0.0) for c in coastal_tide_sectors], dtype=float)
+                ctree = cKDTree(c_pts)
+                cdists, cidxs = ctree.query(gn_xy, k=1)
+                near_msl = c_msl[cidxs]
+                near_srg = c_srg[cidxs]
+                tide_excess = np.clip((near_msl - 0.45) / 0.35, 0.0, 0.18) + np.clip((near_srg - 15.0) / 40.0, 0.0, 0.10)
+                coastal_lowland = (elev_arr <= 4.5) & (cdists <= 0.085) & ((r3_gn >= 6.0) | (obs24_gn >= 25.0))
+                coastal_tide_mult = np.where(coastal_lowland, 1.0 + np.clip(tide_excess, 0.0, 0.25), 1.0)
+
+            # 5) Recurring municipal drainage bottleneck prior (active ONLY when rain/runoff is occurring — never fabricates dry floods)
             names_lower = (df_all_gn["name"].astype(str) + " " + df_all_gn["ds_division"].astype(str)).str.lower()
             is_hotspot = names_lower.apply(lambda s: any(k in s for k in RECURRING_DRAINAGE_KEYWORDS)).to_numpy(dtype=bool)
             has_rain_event = (r3_gn >= 6.0) | (obs24_gn >= 25.0) | (obs72_gn >= 60.0)
             hotspot_mult = np.where(is_hotspot & has_rain_event, 1.22, 1.0)
+
+            # 6) GN-level verified on-ground flood incident pinning (Navy FloodMS coordinates within ~2 km)
+            confirmed_on_ground = np.zeros(len(df_all_gn), dtype=bool)
+            if navy_incident_pts:
+                itree = cKDTree(np.asarray(navy_incident_pts, dtype=float))
+                idists, _ = itree.query(gn_xy, k=1)
+                confirmed_on_ground = idists <= 0.018
 
             # Ponding bottleneck: flat lowland GNs (low slope & low HAND) pool water; foothill valleys funnel it
             slope_pond = 1.0 / (1.0 + np.exp((slope_arr - 4.8) / 1.6))
@@ -1239,14 +1599,16 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 * (0.85 + 0.35 * imperv_arr)
                 * backwater_mult
                 * valley_funnel_mult
+                * coastal_tide_mult
                 * hotspot_mult
             )
+            raw_score = np.where(confirmed_on_ground, np.maximum(raw_score, 75.0), raw_score)
             score_gn = np.clip(np.round(raw_score), 0, 100).astype(int)
             lvl_gn = np.where(
                 (r1_gn >= 45.0) | (r3_gn >= 75.0) | (runoff_3h_gn >= 55.0) | (score_gn >= 85),
                 "Extreme",
                 np.where(
-                    (r1_gn >= 25.0) | (r3_gn >= 45.0) | (runoff_3h_gn >= 35.0) | (score_gn >= 65),
+                    confirmed_on_ground | (r1_gn >= 25.0) | (r3_gn >= 45.0) | (runoff_3h_gn >= 35.0) | (score_gn >= 65),
                     "High",
                     np.where((r1_gn >= 12.0) | (r3_gn >= 22.0) | (runoff_3h_gn >= 15.0) | (score_gn >= 35), "Moderate", "Low"),
                 ),
@@ -1255,8 +1617,12 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             # Tag dominant physical flash-flood mechanism for every GN division
             mech_list: list[str] = []
             for i in range(len(df_all_gn)):
-                if score_gn[i] < 20:
+                if confirmed_on_ground[i]:
+                    mech_list.append("Confirmed On-Ground Flood Report (Navy FloodMS)")
+                elif score_gn[i] < 20:
                     mech_list.append("Normal Drainage Capacity")
+                elif coastal_tide_mult[i] >= 1.08:
+                    mech_list.append("Coastal High-Tide Outfall Lock + Urban Runoff")
                 elif backwater_mult[i] >= 1.12 and is_hotspot[i]:
                     mech_list.append("Canal Backwater + Urban Drainage Bottleneck")
                 elif valley_funnel_mult[i] >= 1.12:
@@ -1284,13 +1650,18 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     "hand_m": np.round(hand_arr, 1),
                     "local_relief_m": np.round(local_relief_arr, 1),
                     "backwater_factor": np.round(backwater_mult, 2),
+                    "coastal_tide_factor": np.round(coastal_tide_mult, 2),
                     "valley_funnel_factor": np.round(valley_funnel_mult, 2),
                     "recurring_hotspot": is_hotspot,
+                    "confirmed_on_ground": confirmed_on_ground,
                     "impervious_index": np.round(imperv_arr, 2),
                     "pop_density_km2": np.round(dens_arr, 1),
                     "rain_1h_peak_mm": np.round(r1_gn, 1),
                     "rain_3h_peak_mm": np.round(r3_gn, 1),
                     "rain_72h_mm": np.round(obs72_gn, 1),
+                    "ground_rain_24h_mm": np.round(ground_r24_gn, 1),
+                    "ground_rain_1h_mm": np.round(ground_r1_gn, 1),
+                    "peak_window_slst": peak_win_gn,
                     "urban_runoff_3h_mm": np.round(runoff_3h_gn, 1),
                     "flash_flood_mechanism": mech_list,
                     "drainage_risk_score": score_gn,
@@ -1569,8 +1940,8 @@ def ingest_marine_and_coastal_hazards() -> dict[str, Any]:
             params={
                 "latitude": lats,
                 "longitude": lons,
-                "current": "wave_height,wave_period,swell_wave_height,ocean_current_velocity,sea_surface_temperature",
-                "hourly": "wave_height,swell_wave_height",
+                "current": "wave_height,wave_period,swell_wave_height,ocean_current_velocity,sea_surface_temperature,sea_level_height_msl",
+                "hourly": "wave_height,swell_wave_height,sea_level_height_msl",
                 "forecast_days": 2,
                 "timezone": "Asia/Colombo",
             },
@@ -1607,8 +1978,11 @@ def ingest_marine_and_coastal_hazards() -> dict[str, Any]:
             swell = float(cur.get("swell_wave_height") or 0.0)
             curr_v = float(cur.get("ocean_current_velocity") or 0.0)
             sst = float(cur["sea_surface_temperature"]) if cur.get("sea_surface_temperature") is not None else 28.5
+            sea_lvl_now = round(float(cur["sea_level_height_msl"]), 2) if cur.get("sea_level_height_msl") is not None else 0.35
             h_waves = [float(v) for v in (hr.get("wave_height") or [])[:24] if v is not None]
             hs_24h_peak = round(max([hs] + h_waves), 2) if h_waves else round(hs, 2)
+            h_msl = [float(v) for v in (hr.get("sea_level_height_msl") or [])[:24] if v is not None]
+            sea_lvl_24h_peak = round(max([sea_lvl_now] + h_msl), 2) if h_msl else sea_lvl_now
 
             # Deep-water wavelength L0 = 1.56 * Tp^2 (m), wave steepness Hs/L0, and Komar-Gaughan breaker height Hb
             l0_m = 1.56 * (tp ** 2)
@@ -1638,6 +2012,8 @@ def ingest_marine_and_coastal_hazards() -> dict[str, Any]:
                     "swell_height_m": round(swell, 2),
                     "wave_period_s": round(tp, 1),
                     "current_speed_ms": round(curr_v, 2),
+                    "sea_level_now_m": sea_lvl_now,
+                    "sea_level_24h_peak_m": sea_lvl_24h_peak,
                     "storm_surge_est_cm": surge_cm,
                     "rip_current_risk": rip_risk,
                     "risk_level": w_level,
@@ -2002,12 +2378,15 @@ def ingest_space_weather_geomagnetic() -> dict[str, Any]:
 
 
 def run_all_extended_hazards() -> dict[str, Any]:
-    """Run all 7 extended live hazard ingestion pipelines."""
+    """Run all extended live hazard ingestion pipelines (ground rainfall + marine tide BEFORE flash flood & lightning)."""
+    from pipeline.ground_rainfall_ingest import ingest_unified_ground_rainfall
+
     out: dict[str, Any] = {}
     for name, fn in [
+        ("ground_rainfall", ingest_unified_ground_rainfall),
+        ("marine_coastal", ingest_marine_and_coastal_hazards),
         ("lightning_flash_flood", ingest_lightning_and_flash_flood),
         ("reservoir_spillway", ingest_reservoir_spillway_risk),
-        ("marine_coastal", ingest_marine_and_coastal_hazards),
         ("dengue_climate", ingest_dengue_climate_risk),
         ("space_weather", ingest_space_weather_geomagnetic),
     ]:

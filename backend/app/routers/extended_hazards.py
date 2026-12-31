@@ -50,18 +50,30 @@ def _safe_query(sql: str) -> list[dict[str, Any]]:
         return []
 
 
+def _read_analytics_json(filename: str, default: dict[str, Any]) -> dict[str, Any]:
+    p = settings.analytics_dir / filename
+    if p.exists():
+        try:
+            return json.loads(p.read_text(encoding="utf-8"))
+        except Exception:
+            pass
+    return default
+
+
 @router.get("/lightning")
 def lightning_risk() -> dict[str, Any]:
     rows = _safe_query("SELECT * FROM lightning_risk_live ORDER BY lightning_risk_score DESC")
     ds_rows = _safe_query("SELECT * FROM lightning_risk_ds_live ORDER BY lightning_risk_score DESC, cape_24h_peak_jkg DESC")
     st = _ds_meta("lightning_urban_flash_flood")
-    av_wx: dict[str, Any] = {"sigmet_count": 0, "ts_sigmet_count": 0, "active_sigmets": [], "metars": [], "tafs": []}
-    av_path = settings.analytics_dir / "sri_lanka_sigmet_metar_live.json"
-    if av_path.exists():
-        try:
-            av_wx = json.loads(av_path.read_text(encoding="utf-8"))
-        except Exception:
-            pass
+    av_wx = _read_analytics_json(
+        "sri_lanka_sigmet_metar_live.json",
+        {"sigmet_count": 0, "ts_sigmet_count": 0, "active_sigmets": [], "metars": [], "tafs": []},
+    )
+    live_strikes = _read_analytics_json(
+        "meteo_lightning_strikes_live.json",
+        {"count_60m": 0, "land_strikes_60m": 0, "cg_strikes_60m": 0, "land_cg_strikes_60m": 0, "count_6h": 0, "strikes": []},
+    )
+    meteo_warnings = _read_analytics_json("meteo_public_warnings_live.json", {"count": 0, "warnings": []})
     return {
         "product_type": "lightning_severe_thunderstorm_risk_ds_level",
         "is_official_warning": False,
@@ -80,9 +92,11 @@ def lightning_risk() -> dict[str, Any]:
         "ds_active_now_3h_count": sum(1 for r in ds_rows if r.get("now_3h_risk_level") in ("High", "Extreme")),
         "ds_items": ds_rows,
         "aviation_weather": av_wx,
+        "live_strikes": live_strikes,
+        "meteo_warnings": meteo_warnings,
         "disclaimer": (
             "Coincident hour-by-hour Cloud-to-Ground lightning & squall screening (~9 km ECMWF/GFS downscaled to 339 DS divisions) "
-            "fused with official Colombo FIR (VCCF) SIGMETs & live Katunayake/Ratmalana/Mattala airport METAR/TAF ground truth."
+            "fused with live Sri Lanka Met Dept lightning strike detections, official Colombo FIR (VCCF) SIGMETs & airport METAR/TAF ground truth."
         ),
     }
 
@@ -112,6 +126,10 @@ def urban_flash_flood_risk() -> dict[str, Any]:
     gn_total = int(gn_stats[0]["total"]) if gn_stats else 0
     gn_elev = int(gn_stats[0]["elevated"] or 0) if gn_stats else 0
     st = _ds_meta("lightning_urban_flash_flood")
+    gr_summary = _read_analytics_json(
+        "ground_rain_summary_live.json",
+        {"total_gauges": 0, "active_gauges": 0, "nbro_warning_count": 0, "nbro_active_warnings": [], "sources": []},
+    )
     return {
         "product_type": "urban_flash_flood_drainage_overflow_gn_level",
         "is_official_warning": False,
@@ -123,7 +141,11 @@ def urban_flash_flood_risk() -> dict[str, Any]:
         "gn_total": gn_total,
         "gn_elevated_count": gn_elev,
         "gn_items": gn_rows,
-        "disclaimer": "14,043-GN Urban SCS-CN runoff, local HAND drainage bottleneck & 1h/3h intense rainfall screening. NOT an official municipal flood warning.",
+        "ground_rain_summary": gr_summary,
+        "disclaimer": (
+            "14,043-GN Urban SCS-CN runoff fused with ~380+ live ground rain gauges (NBRO + Met Dept ARG/3h + Navy/Irrig), "
+            "75-pt hourly rain grid, coastal high-tide outfall lock, river backwater & local HAND. NOT an official municipal flood warning."
+        ),
     }
 
 
@@ -299,6 +321,51 @@ def colombo_fir_airspace_emergencies() -> dict[str, Any]:
         }
 
 
+@router.get("/ground-rainfall")
+def unified_ground_rainfall(
+    district: str | None = Query(default=None),
+    basin: str | None = Query(default=None),
+    only_warnings: bool = Query(default=False),
+    limit: int = Query(default=200, ge=1, le=500),
+) -> dict[str, Any]:
+    """Unified Sri Lanka ground rain gauge mesh (NBRO 251 + Met Dept 114 ARG + 24 Synoptic + Irrigation/Navy) + Met Dept public warnings."""
+    summary = _read_analytics_json(
+        "ground_rain_summary_live.json",
+        {"total_gauges": 0, "active_gauges": 0, "districts_covered": 0, "nbro_warning_count": 0, "nbro_active_warnings": [], "sources": []},
+    )
+    meteo_warnings = _read_analytics_json("meteo_public_warnings_live.json", {"count": 0, "warnings": []})
+    basins = _safe_query("SELECT * FROM basin_ground_rainfall_live ORDER BY max_nbro_warning_level DESC, p90_rain_24h_mm DESC")
+
+    clauses = ["is_active = TRUE"]
+    params: list[Any] = []
+    if district:
+        clauses.append("LOWER(district) = LOWER(?)")
+        params.append(district.strip())
+    if basin:
+        clauses.append("LOWER(basin) LIKE LOWER(?)")
+        params.append(f"%{basin.strip()}%")
+    if only_warnings:
+        clauses.append("nbro_warning_level > 0")
+    where_sql = f"WHERE {' AND '.join(clauses)}"
+    try:
+        gauges = query_dicts(
+            f"SELECT * FROM ground_rain_gauges_live {where_sql} ORDER BY nbro_warning_level DESC, rain_24h_mm DESC NULLS LAST, rain_1h_mm DESC NULLS LAST LIMIT ?",
+            params + [limit],
+        )
+    except Exception:
+        gauges = []
+
+    return {
+        "product_type": "unified_sri_lanka_ground_rainfall_mesh",
+        "is_official_warning": False,
+        "summary": summary,
+        "meteo_warnings": meteo_warnings,
+        "basin_summary": basins,
+        "count": len(gauges),
+        "gauges": gauges,
+    }
+
+
 @router.get("/all")
 def all_extended_hazards() -> dict[str, Any]:
     """Single-call bundle returning all extended live hazards for the dashboard."""
@@ -311,6 +378,7 @@ def all_extended_hazards() -> dict[str, Any]:
         "dengue": dengue_climate_risk(q=None, district=None, limit=350),
         "space_weather": space_weather_storms(),
         "aviation": colombo_fir_airspace_emergencies(),
+        "ground_rainfall": unified_ground_rainfall(district=None, basin=None, only_warnings=False, limit=40),
     }
 
 

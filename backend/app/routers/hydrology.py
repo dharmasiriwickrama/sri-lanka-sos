@@ -361,6 +361,14 @@ def live_30m_basin_models() -> dict[str, Any]:
         navy_incidents = query_dicts("SELECT * FROM navy_flood_incidents_live")
     except Exception:
         navy_incidents = []
+    basin_ground_map: dict[str, dict[str, Any]] = {}
+    try:
+        for bgr in query_dicts("SELECT * FROM basin_ground_rainfall_live"):
+            bk_g = str(bgr.get("basin") or "").strip().lower()
+            if bk_g:
+                basin_ground_map[bk_g] = bgr
+    except Exception:
+        pass
 
     basins_out: list[dict[str, Any]] = []
     for item in index_data.get("basins", []):
@@ -406,6 +414,16 @@ def live_30m_basin_models() -> dict[str, Any]:
         if proj_stage_str in ("Alert", "Minor Flood", "Major Flood") and proj_rise_m >= 0.0 and scenarios:
             projected_24h_scenario = min(scenarios, key=lambda s: abs(float(s["stage_rise_m"]) - max(0.3, proj_rise_m)))
 
+        # Match unified live ground rain summary for this river basin (NBRO + Met Dept ARGs + Synoptic)
+        matched_basin_name = str(matched.get("basin") or "").strip().lower() if matched else ""
+        bg_row = basin_ground_map.get(matched_basin_name)
+        if bg_row is None:
+            bname_low = str(bundle.get("name") or "").lower()
+            for k_bg, v_bg in basin_ground_map.items():
+                if k_bg != "other" and k_bg.split()[0] in bname_low:
+                    bg_row = v_bg
+                    break
+
         basins_out.append(
             {
                 "basin_key": bkey,
@@ -421,6 +439,11 @@ def live_30m_basin_models() -> dict[str, Any]:
                 "delta_24h_m": matched.get("delta_24h_m", 0.0) if matched else 0.0,
                 "rate_of_rise_m_per_hr": matched.get("rate_of_rise_m_per_hr", 0.0) if matched else 0.0,
                 "live_station_rain_mm": matched.get("station_rain_mm") if matched else None,
+                "basin_ground_rain_p90_mm": float(bg_row["p90_rain_24h_mm"]) if bg_row else None,
+                "basin_ground_rain_max_mm": float(bg_row["max_rain_24h_mm"]) if bg_row else None,
+                "basin_ground_gauges": int(bg_row["active_gauges"]) if bg_row else 0,
+                "basin_nbro_warnings": int(bg_row["nbro_warning_gauges"]) if bg_row else 0,
+                "basin_wettest_station": str(bg_row["wettest_station"]) if bg_row else None,
                 "navy_open_gates_in_district": matched.get("navy_open_gates_in_district", 0) if matched else 0,
                 "active_navy_incidents_in_basin": len(basin_incidents),
                 "upstream_routed_rise_m": matched.get("upstream_routed_rise_m", 0.0) if matched else 0.0,

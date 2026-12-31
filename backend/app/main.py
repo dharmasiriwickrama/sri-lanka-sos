@@ -35,6 +35,8 @@ def _bootstrap_duckdb_from_parquet() -> None:
             ("weather_history_daily", settings.analytics_dir / "weather_history_daily.parquet"),
             ("weather_forecasts", settings.forecast_dir / "weather_forecasts.parquet"),
             ("rainfall_accumulations", settings.analytics_dir / "rainfall_accumulations.parquet"),
+            ("ground_rain_gauges_live", settings.analytics_dir / "ground_rain_gauges_live.parquet"),
+            ("basin_ground_rainfall_live", settings.analytics_dir / "basin_ground_rainfall_live.parquet"),
             ("soil_moisture", settings.analytics_dir / "soil_moisture.parquet"),
             ("ditwah_landslides_clean", settings.analytics_dir / "ditwah_landslides_clean.parquet"),
             ("sri_lanka_gn_master", settings.analytics_dir / "sri_lanka_gn_master.parquet"),
@@ -72,10 +74,12 @@ def _background_startup_warmup() -> None:
     """Refresh live feeds asynchronously after startup (isolating each job so one 429 never blocks others)."""
     from pipeline.extended_hazards_ingest import run_all_extended_hazards
     from pipeline.geohazards_aq_ingest import ingest_cyclone_risk
+    from pipeline.ground_rainfall_ingest import ingest_unified_ground_rainfall
     from pipeline.hydrology_ingest import run_all_hydrology_ingestion
 
     for name, fn in [
         ("weather", run_weather_ingestion),
+        ("ground_rainfall", ingest_unified_ground_rainfall),
         ("hydrology", run_all_hydrology_ingestion),
         ("fires", ingest_active_fires_firms),
         ("power_outages", ingest_power_outage_proxy),
