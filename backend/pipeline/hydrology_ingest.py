@@ -180,7 +180,9 @@ def _apply_upstream_wave_routing(latest_by_gauge: dict[str, dict[str, Any]]) -> 
             up_stage = str(up.get("current_stage") or "Normal")
             excess = max(0.0, float(up_lvl) - float(up_alert)) if (up_lvl is not None and up_alert) else 0.0
 
-            if up_delta >= 0.20 or up_stage in ("Alert", "Minor Flood", "Major Flood"):
+            up_frac_alert = (float(up_lvl) / float(up_alert)) if (up_lvl is not None and up_alert and float(up_alert) > 0) else 0.0
+            is_significant_surge = (up_delta >= 0.50 and up_frac_alert >= 0.55) or (up_delta >= 1.0 and float(up_lvl or 0) > 0)
+            if up_stage in ("Alert", "Minor Flood", "Major Flood") or is_significant_surge:
                 routed = round(min(2.5, max(0.0, up_delta) * gain + excess * 0.40 * gain), 2)
                 if routed > 0.0:
                     trigger_desc = f"+{up_delta:.2f}m rise" if up_delta >= 0.20 else f"{up_stage} ({up_lvl}m)"
@@ -728,7 +730,7 @@ def ingest_river_gauges() -> dict[str, Any]:
     try:
         for sp in query_dicts(
             "SELECT reservoir, district, receiving_river_basin, storage_pct, spill_m3s, est_downstream_rise_m, spill_status, last_detected_at "
-            "FROM reservoir_spillway_live WHERE (spill_risk_score >= 80 OR spill_m3s > 0 OR est_downstream_rise_m > 0)"
+            "FROM reservoir_spillway_live WHERE spill_m3s >= 25.0"
         ):
             # Enforce strict recency check so stale dam reports never inflate downstream river rises
             sp_dt_s = str(sp.get("last_detected_at") or "").strip()
@@ -750,11 +752,25 @@ def ingest_river_gauges() -> dict[str, Any]:
             r_sp = float(sp.get("est_downstream_rise_m") or 0.0)
             entry["spill_m3s"] += q_sp
             entry["max_rise_m"] = max(entry["max_rise_m"], r_sp)
-            tag = f"{sp['reservoir']} ({q_sp:.0f} m³/s)" if q_sp > 0 else f"{sp['reservoir']} ({sp['storage_pct']}%)"
+            tag = f"{sp['reservoir']} ({q_sp:.0f} m³/s)"
             if len(entry["reservoirs"]) < 3:
                 entry["reservoirs"].append(tag)
     except Exception:
         pass
+    _headwater_no_downstream_spill = {
+        "nawalapitiya",
+        "peradeniya",
+        "thaldena",
+        "norwood",
+        "deraniyagala",
+        "kitulgala",
+        "rathnapura",
+        "ratnapura",
+        "thawalama",
+        "urawa",
+        "holombuwa",
+        "glencourse",
+    }
     latest_by_gauge: dict[str, dict[str, Any]] = {}
 
     # Load Sri Lanka Navy FloodMS 7-day hydrograph trends & fresh open spill gate counts
@@ -945,13 +961,22 @@ def ingest_river_gauges() -> dict[str, Any]:
         eff_rain_72 = r72_fc + obs_catchment_rain * 0.30
         runoff_72_mm = ((eff_rain_72 - ia) ** 2 / (eff_rain_72 - ia + s_ret)) if eff_rain_72 > ia else 0.0
 
-        # Add direct downstream stage contribution from upstream spilling reservoirs + fresh open gates
-        basin_spill = spill_by_basin.get(basin.lower(), {})
+        # Add direct downstream stage contribution ONLY to downstream gauges (never headwaters above dams!)
+        # and attenuate steady existing spills on falling/steady rivers so steady flow isn't double-counted.
+        is_headwater = g_key in _headwater_no_downstream_spill
+        basin_spill = {} if is_headwater else spill_by_basin.get(basin.lower(), {})
         upstream_spill_m3s = round(float(basin_spill.get("spill_m3s") or 0.0), 1)
         upstream_res_list = ", ".join(basin_spill.get("reservoirs") or [])
-        gate_rise_m = min(0.8, open_gates_dist * 0.12)
-        spillway_stage_rise_m = round(min(2.2, max(float(basin_spill.get("max_rise_m") or 0.0), gate_rise_m)), 2)
-        spill_active = bool(basin_spill) or (dist in spilling_dists) or (open_gates_dist > 0)
+        gate_rise_m = 0.0 if is_headwater else min(0.8, open_gates_dist * 0.12)
+        raw_spill_rise = max(float(basin_spill.get("max_rise_m") or 0.0), gate_rise_m)
+        if delta_24h_m <= -0.10 and open_gates_dist == 0:
+            # River is actively falling: steady operational spills are already in channel unless major emergency spill (>=250 m3/s)
+            spillway_stage_rise_m = round(min(1.2, raw_spill_rise * 0.35), 2) if upstream_spill_m3s >= 250.0 else 0.0
+        elif delta_24h_m < 0.15 and open_gates_dist == 0:
+            spillway_stage_rise_m = round(min(1.4, raw_spill_rise * 0.40), 2) if upstream_spill_m3s >= 120.0 else 0.0
+        else:
+            spillway_stage_rise_m = round(min(2.0, raw_spill_rise), 2)
+        spill_active = (spillway_stage_rise_m > 0.0) or (not is_headwater and open_gates_dist > 0)
 
         momentum_24_m = max(0.0, min(1.2, delta_24h_m * 0.35))
         est_rise_24_m = round(min(4.5, runoff_24_mm * 0.018 + spillway_stage_rise_m + momentum_24_m), 2)

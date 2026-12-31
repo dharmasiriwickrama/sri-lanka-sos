@@ -517,6 +517,35 @@ def _build_river_corridors(
     return corridors
 
 
+def _is_real_flood_alert(matched: dict[str, Any] | None) -> bool:
+    """True ONLY when overbank flooding is active or genuinely imminent (prevents baseflow/receding false alarms)."""
+    if not matched:
+        return False
+    live_st = str(matched.get("current_stage") or "Normal")
+    proj_st = str(matched.get("projected_stage_24h") or "Normal")
+    trend = str(matched.get("hydrograph_trend") or "Steady")
+    routed_r = float(matched.get("upstream_routed_rise_m") or 0.0)
+    wl = float(matched["water_level_m"]) if matched.get("water_level_m") is not None else None
+    alert_m = float(matched["alert_level_m"]) if matched.get("alert_level_m") else None
+    minor_m = float(matched["minor_flood_m"]) if matched.get("minor_flood_m") else None
+
+    # 1. Actual live overbank flooding right now
+    if live_st in ("Minor Flood", "Major Flood", "Critical Flood"):
+        return True
+    # 2. Live Alert stage AND actively rising/peaking (or projected to reach Minor/Major Flood)
+    if live_st == "Alert" and (trend in ("Rising", "Peaking") or proj_st in ("Minor Flood", "Major Flood")):
+        return True
+    # 3. 24h forecast genuinely crosses Minor/Major Flood (overbank inundation)
+    if proj_st in ("Minor Flood", "Major Flood"):
+        return True
+    # 4. Upstream flood wave will ACTUALLY push local gauge to Alert AND >=85% of Minor Flood
+    if routed_r >= 0.25 and wl is not None and alert_m is not None:
+        arriving_lvl = wl + routed_r
+        if arriving_lvl >= alert_m and (minor_m is None or arriving_lvl >= 0.85 * minor_m):
+            return True
+    return False
+
+
 def _match_live_gauge(gauge_label: str, live_gauges: list[dict[str, Any]]) -> dict[str, Any] | None:
     """Fuzzy-match a basin's reference gauge name against live Irrigation Dept / Navy gauges."""
     stop = {"ganga", "river", "basin", "catchment", "reservoir", "drainage", "lagoon", "street", "upper", "lower"}
@@ -623,11 +652,7 @@ def live_30m_basin_models() -> dict[str, Any]:
                     break
 
         routed_rise_m = float(matched.get("upstream_routed_rise_m") or 0.0) if matched else 0.0
-        is_alert_active = (
-            live_stage_str in ("Alert", "Minor Flood", "Major Flood")
-            or proj_stage_str in ("Alert", "Minor Flood", "Major Flood")
-            or routed_rise_m >= 0.20
-        )
+        is_alert_active = _is_real_flood_alert(matched)
         alert_stage_key = (
             (active_scenario or {}).get("scenario")
             or (projected_24h_scenario or {}).get("scenario")
@@ -767,9 +792,7 @@ def basin_model_affected_gns(
         live_gauges = []
     matched = _match_live_gauge(str(bundle.get("river_gauge", {}).get("name", "")), live_gauges)
     live_st = str(matched.get("current_stage") or "Normal") if matched else "Normal"
-    proj_st = str(matched.get("projected_stage_24h") or "Normal") if matched else "Normal"
-    routed_r = float(matched.get("upstream_routed_rise_m") or 0.0) if matched else 0.0
-    is_alert = live_st in ("Alert", "Minor Flood", "Major Flood") or proj_st in ("Alert", "Minor Flood", "Major Flood") or routed_r >= 0.20
+    is_alert = _is_real_flood_alert(matched)
 
     gns = _compute_ahead_flooding_gns(
         bundle["bbox_wgs84"], matched, safe_key, bundle["name"], stage, is_live_alert=is_alert, limit=limit
@@ -813,8 +836,7 @@ def river_corridor_affected_gns(
         matched = _match_live_gauge(str(bundle.get("river_gauge", {}).get("name", "")), live_gauges)
         live_st = str(matched.get("current_stage") or "Normal") if matched else "Normal"
         proj_st = str(matched.get("projected_stage_24h") or "Normal") if matched else "Normal"
-        routed_r = float(matched.get("upstream_routed_rise_m") or 0.0) if matched else 0.0
-        is_alert = live_st in ("Alert", "Minor Flood", "Major Flood") or proj_st in ("Alert", "Minor Flood", "Major Flood") or routed_r >= 0.20
+        is_alert = _is_real_flood_alert(matched)
         if is_alert:
             any_alert = True
         if stage == "live_per_reach" and not is_alert:
