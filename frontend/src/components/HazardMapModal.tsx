@@ -422,15 +422,16 @@ function buildGeoJsonForHazard(hazard: HazardMapKey, data: HazardMapModalProps["
     const ltList = data.extendedHazards?.lightning?.ds_items || data.extendedHazards?.lightning?.items || [];
     for (const it of ltList.slice(0, 350)) {
       const sc = Number(it.lightning_risk_score ?? 0);
-      const color = sc >= 70 ? "#ef4444" : sc >= 42 ? "#f59e0b" : "#38bdf8";
+      const color = it.sigmet_active ? "#dc2626" : sc >= 68 ? "#ef4444" : sc >= 40 ? "#f59e0b" : "#38bdf8";
       const labelTitle = it.ds_division ? `${it.ds_division} DS (${it.district})` : `${it.district} — Lightning`;
       const rows: [string, string][] = [
         ["DS / District", `${it.ds_division ?? "—"} • ${it.district}`],
-        ["CG Strike Risk", `${it.risk_level} (${sc}/100) • Flux ${it.est_cg_flashes_km2_hr ?? 0}/km²h`],
-        ["Trigger Status", String(it.trigger_summary ?? "—")],
-        ["CAPE / CIN / LI", `${it.cape_24h_peak_jkg ?? "—"} / ${it.cin_jkg ?? 0} J/kg • LI ${it.min_lifted_index ?? "—"}`],
-        ["Dew Pt / Gusts / Cloud", `${it.dew_point_c ?? "—"}°C • ${it.wind_gusts_kmh ?? 0} km/h • ${it.deep_cloud_pct ?? 0}%`],
-        ["Elev / Source Res.", `${it.mean_elev_m ?? "—"} m • ~9 km ECMWF downscaled`],
+        ["Peak Window (SLST)", String(it.peak_window_slst ?? "Clear (Next 24h)")],
+        ["Next-3h / Today Risk", `${it.now_3h_risk_level ?? "Low"} (<3h) • ${it.risk_level} (${sc}/100 Today)`],
+        ["Rain / Squall Gusts", `${it.convective_rain_peak_mm ?? 0} mm/h • ${Math.round(Number(it.wind_gusts_kmh ?? 0))} km/h`],
+        ["Safety Advice", String(it.practical_advice ?? it.trigger_summary ?? "—")],
+        ...(it.sigmet_active ? ([["Official VCCF SIGMET", String(it.sigmet_summary || "Active")]] as [string, string][]) : []),
+        ["Technical (CAPE/CIN/LI)", `${it.cape_24h_peak_jkg ?? "—"} / ${it.cin_jkg ?? 0} J/kg • LI ${it.min_lifted_index ?? "—"}`],
         ["Last Detected", formatSriLankaDateTime(it.last_detected_at)],
       ];
       features.push({
@@ -438,7 +439,7 @@ function buildGeoJsonForHazard(hazard: HazardMapKey, data: HazardMapModalProps["
         geometry: { type: "Point", coordinates: [Number(it.lon), Number(it.lat)] },
         properties: {
           color,
-          radius: sc >= 70 ? 8 : sc >= 42 ? 6.5 : 5.5,
+          radius: it.sigmet_active ? 9.5 : sc >= 68 ? 8 : sc >= 40 ? 6.5 : 5.5,
           title: labelTitle,
           subtitle: `${it.province} Province`,
           metrics_json: JSON.stringify(rows.map(([label, value]) => ({ label, value }))),
@@ -957,6 +958,54 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
           const bounds = new maplibregl.LngLatBounds([79.4, 5.8], [82.0, 10.0]);
           cycs.forEach((c: any) => bounds.extend([Number(c.lon), Number(c.lat)]));
           map.fitBounds(bounds, { padding: 70, maxZoom: 7 });
+        }
+      }
+
+      // Render Official Colombo FIR (VCCF) SIGMET Storm Polygons directly on the Lightning map
+      if (hazard === "lightning") {
+        const activeSigs: any[] = currentData.extendedHazards?.lightning?.aviation_weather?.active_sigmets || [];
+        const sigFeatures: any[] = [];
+        for (const sig of activeSigs) {
+          for (const ring of sig.rings || []) {
+            if (!Array.isArray(ring) || ring.length < 4) continue;
+            const sRows: [string, string][] = [
+              ["Official Alert", `${sig.fir_id || "VCCF"} SIGMET ${sig.series_id || ""}`],
+              ["Hazard", String(sig.summary || sig.hazard || "TS")],
+              ["Valid Until", String(sig.valid_to_slst || sig.valid_to_utc || "—")],
+              ["Raw SIGMET", String(sig.raw_sigmet || "").slice(0, 220)],
+            ];
+            sigFeatures.push({
+              type: "Feature",
+              geometry: { type: "Polygon", coordinates: [ring] },
+              properties: {
+                title: `Official ${sig.fir_id || "VCCF"} SIGMET`,
+                subtitle: String(sig.summary || ""),
+                metrics_json: JSON.stringify(sRows.map(([label, value]) => ({ label, value }))),
+                html: popupHtml(`Official ${sig.fir_id || "VCCF"} SIGMET`, String(sig.summary || ""), sRows),
+              },
+            });
+          }
+        }
+        if (sigFeatures.length > 0) {
+          map.addSource("vccf-sigmets", {
+            type: "geojson",
+            data: { type: "FeatureCollection", features: sigFeatures },
+          });
+          map.addLayer({
+            id: "vccf-sigmet-fill",
+            type: "fill",
+            source: "vccf-sigmets",
+            paint: { "fill-color": "#ef4444", "fill-opacity": 0.24 },
+          });
+          map.addLayer({
+            id: "vccf-sigmet-outline",
+            type: "line",
+            source: "vccf-sigmets",
+            paint: { "line-color": "#facc15", "line-width": 2.5, "line-dasharray": [3, 2] },
+          });
+          map.on("click", "vccf-sigmet-fill", (e) => {
+            openPopupForFeature(e.features?.[0], e.lngLat);
+          });
         }
       }
 

@@ -55,6 +55,13 @@ def lightning_risk() -> dict[str, Any]:
     rows = _safe_query("SELECT * FROM lightning_risk_live ORDER BY lightning_risk_score DESC")
     ds_rows = _safe_query("SELECT * FROM lightning_risk_ds_live ORDER BY lightning_risk_score DESC, cape_24h_peak_jkg DESC")
     st = _ds_meta("lightning_urban_flash_flood")
+    av_wx: dict[str, Any] = {"sigmet_count": 0, "ts_sigmet_count": 0, "active_sigmets": [], "metars": [], "tafs": []}
+    av_path = settings.analytics_dir / "sri_lanka_sigmet_metar_live.json"
+    if av_path.exists():
+        try:
+            av_wx = json.loads(av_path.read_text(encoding="utf-8"))
+        except Exception:
+            pass
     return {
         "product_type": "lightning_severe_thunderstorm_risk_ds_level",
         "is_official_warning": False,
@@ -72,9 +79,10 @@ def lightning_risk() -> dict[str, Any]:
         "ds_high_count": sum(1 for r in ds_rows if r.get("risk_level") in ("High", "Extreme")),
         "ds_active_now_3h_count": sum(1 for r in ds_rows if r.get("now_3h_risk_level") in ("High", "Extreme")),
         "ds_items": ds_rows,
+        "aviation_weather": av_wx,
         "disclaimer": (
             "Coincident hour-by-hour Cloud-to-Ground lightning & squall screening (~9 km ECMWF/GFS downscaled to 339 DS divisions) "
-            "with Sri Lanka peak time windows & Next-3h nowcast. Follow Dept. of Meteorology Sri Lanka & DMC (117) advisories."
+            "fused with official Colombo FIR (VCCF) SIGMETs & live Katunayake/Ratmalana/Mattala airport METAR/TAF ground truth."
         ),
     }
 

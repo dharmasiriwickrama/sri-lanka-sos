@@ -33,6 +33,16 @@ OPEN_METEO_MARINE_URL = "https://marine-api.open-meteo.com/v1/marine"
 NOAA_SWPC_KP_URL = "https://services.swpc.noaa.gov/products/noaa-planetary-k-index.json"
 NOAA_SWPC_XRAY_URL = "https://services.swpc.noaa.gov/json/goes/primary/xrays-6-hour.json"
 NOAA_SWPC_MAG_URL = "https://services.swpc.noaa.gov/json/rtsw/rtsw_mag_1m.json"
+AVIATION_ISIGMET_URL = "https://aviationweather.gov/api/data/isigmet"
+AVIATION_METAR_URL = "https://aviationweather.gov/api/data/metar"
+AVIATION_TAF_URL = "https://aviationweather.gov/api/data/taf"
+
+# Official Sri Lanka Aviation Met Watch Stations (Dept. of Meteorology / AASL)
+SL_AIRPORT_STATIONS: dict[str, dict[str, Any]] = {
+    "VCBI": {"name": "Katunayake (BIA)", "lat": 7.1808, "lon": 79.8841, "districts": {"Gampaha", "Colombo"}},
+    "VCCC": {"name": "Ratmalana", "lat": 6.8220, "lon": 79.8862, "districts": {"Colombo", "Kalutara"}},
+    "VCRI": {"name": "Mattala (MRIA)", "lat": 6.2845, "lon": 81.1241, "districts": {"Hambantota", "Monaragala"}},
+}
 
 SL_COASTAL_SECTORS: list[dict[str, Any]] = [
     {"sector": "Colombo Port / West", "district": "Colombo", "coast": "West", "lat": 6.94, "lon": 79.80, "shipping_lane": "High (Main E-W Lane / Port)"},
@@ -192,6 +202,200 @@ def _save_duckdb_table(table_name: str, parquet_name: str, rows: list[dict[str, 
     df.to_parquet(p, index=False)
     with get_duckdb(read_only=False) as conn:
         conn.execute(f"CREATE OR REPLACE TABLE {table_name} AS SELECT * FROM read_parquet('{p.as_posix()}')")
+
+
+def _point_in_polygon(lon: float, lat: float, ring: list[list[float]]) -> bool:
+    """Pure-Python ray-casting point-in-polygon check for SIGMET storm polygons (zero extra RAM/deps)."""
+    if len(ring) < 3:
+        return False
+    inside = False
+    n = len(ring)
+    j = n - 1
+    for i in range(n):
+        xi, yi = ring[i][0], ring[i][1]
+        xj, yj = ring[j][0], ring[j][1]
+        if ((yi > lat) != (yj > lat)) and (lon < (xj - xi) * (lat - yi) / ((yj - yi) or 1e-12) + xi):
+            inside = not inside
+        j = i
+    return inside
+
+
+def _extract_sigmet_rings(coords_raw: Any) -> list[list[list[float]]]:
+    """Normalize NOAA AviationWeather ISIGMET coords into list of [[lon, lat], ...] closed rings."""
+    rings: list[list[list[float]]] = []
+    if not coords_raw or not isinstance(coords_raw, list):
+        return rings
+    # Format A: [{"lat": .., "lon": ..}, ...]
+    if isinstance(coords_raw[0], dict):
+        ring = [
+            [float(pt["lon"]), float(pt["lat"])]
+            for pt in coords_raw
+            if pt.get("lat") is not None and pt.get("lon") is not None
+        ]
+        if len(ring) >= 3:
+            if ring[0] != ring[-1]:
+                ring.append(ring[0])
+            rings.append(ring)
+    # Format B: [[{"lat": .., "lon": ..}, ...], ...]
+    elif isinstance(coords_raw[0], list):
+        for sub in coords_raw:
+            rings.extend(_extract_sigmet_rings(sub))
+    return rings
+
+
+def _fetch_sri_lanka_sigmets_and_metars(now: datetime) -> dict[str, Any]:
+    """Fetch live official Colombo FIR (VCCF) SIGMETs + VCBI/VCCC/VCRI airport METARs & TAFs from NOAA AviationWeather."""
+    import re
+
+    slst_tz = timezone(timedelta(hours=5, minutes=30))
+    active_sigmets: list[dict[str, Any]] = []
+    metars_out: list[dict[str, Any]] = []
+    tafs_out: list[dict[str, Any]] = []
+
+    # 1. International SIGMETs covering Colombo FIR (VCCF) or Sri Lanka bounding area (5.0-10.8N, 78.5-83.0E)
+    try:
+        r_sig = httpx.get(AVIATION_ISIGMET_URL, params={"format": "json"}, timeout=12.0)
+        if r_sig.status_code == 200 and r_sig.text.strip():
+            raw_list = r_sig.json()
+            if isinstance(raw_list, list):
+                for item in raw_list:
+                    fir_id = str(item.get("firId") or "").upper()
+                    fir_name = str(item.get("firName") or "").upper()
+                    rings = _extract_sigmet_rings(item.get("coords"))
+                    overlaps_sl = False
+                    for ring in rings:
+                        lons = [p[0] for p in ring]
+                        lats = [p[1] for p in ring]
+                        if not (max(lons) < 78.5 or min(lons) > 83.0 or max(lats) < 5.0 or min(lats) > 10.8):
+                            overlaps_sl = True
+                            break
+                    if not ("VCCF" in fir_id or "COLOMBO" in fir_name or overlaps_sl):
+                        continue
+
+                    hazard = str(item.get("hazard") or "SIGMET").upper()
+                    qualifier = str(item.get("qualifier") or "").upper()
+                    top_ft = item.get("top")
+                    top_fl = f"FL{int(round(float(top_ft) / 100.0))}" if top_ft else ""
+                    mv_dir = str(item.get("dir") or "").strip()
+                    mv_spd = str(item.get("spd") or "").strip()
+                    chng = str(item.get("chng") or "").strip()
+                    vf = item.get("validTimeFrom")
+                    vt = item.get("validTimeTo")
+                    vf_iso = datetime.fromtimestamp(float(vf), tz=timezone.utc).isoformat() if vf else None
+                    vt_iso = datetime.fromtimestamp(float(vt), tz=timezone.utc).isoformat() if vt else None
+                    vt_slst_str = (
+                        datetime.fromtimestamp(float(vt), tz=slst_tz).strftime("%I:%M %p SLST").lstrip("0")
+                        if vt
+                        else ""
+                    )
+                    parts = [p for p in [qualifier, hazard] if p]
+                    label = " ".join(parts) or "SIGMET"
+                    details = [label]
+                    if top_fl:
+                        details.append(f"Top {top_fl}")
+                    if mv_dir and mv_spd:
+                        details.append(f"MOV {mv_dir} {mv_spd}kt")
+                    if chng:
+                        details.append(chng)
+                    summary = " • ".join(details)
+                    active_sigmets.append(
+                        {
+                            "series_id": str(item.get("seriesId") or ""),
+                            "fir_id": fir_id or "VCCF",
+                            "fir_name": str(item.get("firName") or "Colombo FIR (VCCF)"),
+                            "hazard": hazard,
+                            "qualifier": qualifier,
+                            "is_thunderstorm": ("TS" in hazard or "TS" in qualifier or "TC" in hazard),
+                            "top_ft": int(top_ft) if top_ft else None,
+                            "top_fl": top_fl,
+                            "move_dir": mv_dir,
+                            "move_spd_kt": mv_spd,
+                            "trend": chng,
+                            "valid_from_utc": vf_iso,
+                            "valid_to_utc": vt_iso,
+                            "valid_to_slst": vt_slst_str,
+                            "summary": summary,
+                            "rings": rings,
+                            "raw_sigmet": str(item.get("rawSigmet") or ""),
+                        }
+                    )
+    except Exception as exc:
+        logger.warning("NOAA ISIGMET (VCCF) fetch skipped: %s", exc)
+
+    # 2. Live Sri Lanka Airport METARs (Katunayake VCBI, Ratmalana VCCC, Mattala VCRI)
+    try:
+        r_met = httpx.get(AVIATION_METAR_URL, params={"ids": "VCBI,VCCC,VCRI", "format": "json"}, timeout=12.0)
+        if r_met.status_code == 200 and r_met.text.strip():
+            m_list = r_met.json()
+            if isinstance(m_list, list):
+                for m in m_list:
+                    icao = str(m.get("icaoId") or "").upper()
+                    raw_ob = str(m.get("rawOb") or "")
+                    st_info = SL_AIRPORT_STATIONS.get(icao, {"name": icao, "lat": 7.18, "lon": 79.88, "districts": set()})
+                    has_ts = bool(re.search(r"\b(\+|-)?TS(RA|GR|GS|PL)?\b|\bSQ\b", raw_ob))
+                    has_vcts_cb = bool(re.search(r"\bVCTS\b|\b\w+CB\b|\bCB\b", raw_ob))
+                    w_status = "Active Thunderstorm (METAR)" if has_ts else "Storm Clouds Nearby (CB/VCTS)" if has_vcts_cb else "Clear / No Storm"
+                    metars_out.append(
+                        {
+                            "icao": icao,
+                            "station_name": st_info["name"],
+                            "lat": st_info["lat"],
+                            "lon": st_info["lon"],
+                            "districts": sorted(st_info["districts"]),
+                            "temp_c": m.get("temp"),
+                            "dewp_c": m.get("dewp"),
+                            "wind_spd_kt": m.get("wspd"),
+                            "wind_gust_kt": m.get("wgst"),
+                            "ts_observed": has_ts,
+                            "cb_or_vcts_observed": has_vcts_cb,
+                            "storm_status": w_status,
+                            "observed_at": m.get("reportTime") or now.isoformat(),
+                            "raw_metar": raw_ob,
+                        }
+                    )
+    except Exception as exc:
+        logger.warning("NOAA Sri Lanka METAR fetch skipped: %s", exc)
+
+    # 3. Official Sri Lanka Airport TAFs (human Dept. of Meteorology 24-30h forecast)
+    try:
+        r_taf = httpx.get(AVIATION_TAF_URL, params={"ids": "VCBI,VCCC,VCRI", "format": "json"}, timeout=12.0)
+        if r_taf.status_code == 200 and r_taf.text.strip():
+            t_list = r_taf.json()
+            if isinstance(t_list, list):
+                for t in t_list:
+                    icao = str(t.get("icaoId") or "").upper()
+                    raw_taf = str(t.get("rawTAF") or "")
+                    st_info = SL_AIRPORT_STATIONS.get(icao, {"name": icao})
+                    ts_fcst = bool(re.search(r"\b(\+|-)?TS(RA|GR)?\b|\bCB\b", raw_taf))
+                    tafs_out.append(
+                        {
+                            "icao": icao,
+                            "station_name": st_info["name"],
+                            "ts_forecast": ts_fcst,
+                            "status": "Thunderstorms in Official TAF" if ts_fcst else "No TS in Official TAF",
+                            "raw_taf": raw_taf,
+                        }
+                    )
+    except Exception as exc:
+        logger.warning("NOAA Sri Lanka TAF fetch skipped: %s", exc)
+
+    av_payload = {
+        "source": "NOAA AviationWeather.gov (Colombo FIR VCCF SIGMETs + Dept. of Meteorology VCBI/VCCC/VCRI METAR & TAF)",
+        "fetched_at": now.isoformat(),
+        "sigmet_count": len(active_sigmets),
+        "ts_sigmet_count": sum(1 for s in active_sigmets if s["is_thunderstorm"]),
+        "active_sigmets": active_sigmets,
+        "metars": metars_out,
+        "tafs": tafs_out,
+    }
+    try:
+        settings.analytics_dir.mkdir(parents=True, exist_ok=True)
+        (settings.analytics_dir / "sri_lanka_sigmet_metar_live.json").write_text(
+            json.dumps(av_payload, indent=2), encoding="utf-8"
+        )
+    except Exception as exc:
+        logger.warning("Could not write SIGMET/METAR cache JSON: %s", exc)
+    return av_payload
 
 
 def _fmt_hour_12h(iso_hr: str, today_date_str: str) -> str:
@@ -406,6 +610,28 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
         lightning_rows: list[dict[str, Any]] = []
         flash_rows: list[dict[str, Any]] = []
 
+        # Live Official Colombo FIR (VCCF) SIGMETs + Katunayake/Ratmalana/Mattala METAR & TAF ground truth
+        av_wx = _fetch_sri_lanka_sigmets_and_metars(now)
+        ts_sigmets = [s for s in av_wx.get("active_sigmets", []) if s.get("is_thunderstorm")]
+        metar_ts_by_dist: dict[str, str] = {}
+        metar_cb_by_dist: dict[str, str] = {}
+        for m_rec in av_wx.get("metars", []):
+            for md in m_rec.get("districts", []):
+                if m_rec.get("ts_observed"):
+                    metar_ts_by_dist[md] = f"{m_rec['icao']} ({m_rec['station_name']})"
+                elif m_rec.get("cb_or_vcts_observed"):
+                    metar_cb_by_dist[md] = f"{m_rec['icao']} ({m_rec['station_name']})"
+
+        def _find_covering_sigmet(lon_v: float, lat_v: float) -> dict[str, Any] | None:
+            for sig in ts_sigmets:
+                rings = sig.get("rings") or []
+                if not rings and "VCCF" in str(sig.get("fir_id", "")):
+                    return sig
+                for ring in rings:
+                    if _point_in_polygon(lon_v, lat_v, ring):
+                        return sig
+            return None
+
         slst_tz = timezone(timedelta(hours=5, minutes=30))
         now_slst = now.astimezone(slst_tz)
         now_hr_prefix = now_slst.strftime("%Y-%m-%dT%H:")
@@ -550,7 +776,59 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
             rain_1h_peak = round(max([cur_precip] + precs), 1) if precs else round(cur_precip, 1)
 
             practical_advice = _practical_lightning_advice(l_level, peak_window_slst, gust_peak, conv_peak, imminent)
-            if l_level == "Extreme":
+            sigmet_active = False
+            sigmet_summary = ""
+            metar_override = ""
+
+            # Ground-Truth Override #1: Official Colombo FIR (VCCF) Thunderstorm SIGMET covering this district
+            cov_sig = _find_covering_sigmet(float(d["lon"]), float(d["lat"]))
+            if cov_sig is not None:
+                sigmet_active = True
+                sigmet_summary = str(cov_sig.get("summary") or "VCCF TS SIGMET")
+                storm_now = True
+                now_3h_score = max(now_3h_score, 92)
+                now_3h_level = "Extreme"
+                l_score = max(l_score, 92)
+                l_level = "Extreme"
+                until_s = cov_sig.get("valid_to_slst") or "expiry"
+                peak_window_slst = f"SIGMET Active (until {until_s})"
+                timing_status = "Official VCCF SIGMET Active"
+                practical_advice = (
+                    f"OFFICIAL COLOMBO FIR SIGMET ({sigmet_summary}) — active severe thunderstorm cell; "
+                    f"move inside a solid building NOW, unplug electronics, avoid trees & open water."
+                )
+            # Ground-Truth Override #2: Live Sri Lanka Airport METAR observing active TS/TSRA/SQ or CB/VCTS
+            elif dn in metar_ts_by_dist:
+                metar_override = f"Observed TS at {metar_ts_by_dist[dn]}"
+                storm_now = True
+                now_3h_score = max(now_3h_score, 84)
+                now_3h_level = "Extreme" if now_3h_score >= 85 else "High"
+                l_score = max(l_score, 84)
+                l_level = "Extreme" if l_score >= 85 else "High"
+                peak_window_slst = f"Active Now ({metar_ts_by_dist[dn]} METAR)"
+                timing_status = "Observed Now (Airport METAR)"
+                practical_advice = (
+                    f"Live thunderstorm observed at {metar_ts_by_dist[dn]} — seek solid indoor shelter NOW "
+                    f"and avoid open areas until storm passes."
+                )
+            elif dn in metar_cb_by_dist:
+                metar_override = f"Storm clouds (CB/VCTS) at {metar_cb_by_dist[dn]}"
+                if now_3h_score < 45:
+                    now_3h_score = 45
+                    now_3h_level = "Moderate"
+                if l_score < 45:
+                    l_score = 45
+                    l_level = "Moderate"
+                    peak_window_slst = f"Nearby Storm Clouds ({metar_cb_by_dist[dn]})"
+                    timing_status = "Building (<3h)"
+
+            if sigmet_active:
+                storm_type = f"Official VCCF SIGMET ({sigmet_summary})"
+                trigger_txt = f"OFFICIAL SIGMET: {sigmet_summary} • {peak_window_slst}"
+            elif metar_override and storm_now:
+                storm_type = f"Observed Airport Thunderstorm ({metar_ts_by_dist[dn]})"
+                trigger_txt = f"{metar_override} • Gusts {gust_peak:.0f} km/h"
+            elif l_level == "Extreme":
                 storm_type = "Severe Thunderstorm & Active Lightning"
                 trigger_txt = f"{peak_window_slst} • Rain {conv_peak:.0f}mm/h • Gusts {gust_peak:.0f} km/h"
             elif l_level == "High":
@@ -588,6 +866,9 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     "storm_timing_status": timing_status,
                     "storm_hours_count": storm_hours_count,
                     "practical_advice": practical_advice,
+                    "sigmet_active": sigmet_active,
+                    "sigmet_summary": sigmet_summary,
+                    "metar_ground_truth": metar_override,
                     "storm_hazard_type": storm_type,
                     "weather_code": peak_ev["wcode"],
                     "thunderstorm_active_now": storm_now,
@@ -779,7 +1060,33 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                     t_stat = "Safe / Clear"
 
                 advice_ds = _practical_lightning_advice(lvl, peak_win, gust_val, shw_val, imminent_ds)
-                if lvl in ("Extreme", "High"):
+                sig_ds = _find_covering_sigmet(float(row.lon), float(row.lat))
+                sig_ds_active = False
+                sig_ds_sum = ""
+                if sig_ds is not None:
+                    sig_ds_active = True
+                    sig_ds_sum = str(sig_ds.get("summary") or "VCCF TS SIGMET")
+                    storm_flag = True
+                    sc = max(sc, 92)
+                    lvl = "Extreme"
+                    n3_sc = max(n3_sc, 92)
+                    n3_lvl = "Extreme"
+                    peak_win = f"SIGMET Active (until {sig_ds.get('valid_to_slst') or 'expiry'})"
+                    t_stat = "Official VCCF SIGMET Active"
+                    advice_ds = f"OFFICIAL COLOMBO FIR SIGMET ({sig_ds_sum}) — move indoors NOW, unplug electronics & avoid open areas."
+                elif dn in metar_ts_by_dist:
+                    storm_flag = True
+                    sc = max(sc, 84)
+                    lvl = "Extreme" if sc >= 85 else "High"
+                    n3_sc = max(n3_sc, 84)
+                    n3_lvl = "Extreme" if n3_sc >= 85 else "High"
+                    peak_win = f"Active Now ({metar_ts_by_dist[dn]} METAR)"
+                    t_stat = "Observed Now (Airport METAR)"
+                    advice_ds = f"Live thunderstorm observed at {metar_ts_by_dist[dn]} — shelter indoors NOW."
+
+                if sig_ds_active:
+                    trig = f"OFFICIAL SIGMET: {sig_ds_sum} • {peak_win}"
+                elif lvl in ("Extreme", "High"):
                     trig = f"{peak_win} • Rain {shw_val:.0f}mm/h • Gusts {gust_val:.0f} km/h"
                 elif lvl == "Moderate":
                     trig = f"{peak_win} • {int(pop_val)}% chance • {shw_val:.1f}mm/h"
@@ -809,6 +1116,8 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                         "peak_window_slst": peak_win,
                         "storm_timing_status": t_stat,
                         "practical_advice": advice_ds,
+                        "sigmet_active": sig_ds_active,
+                        "sigmet_summary": sig_ds_sum,
                         "thunderstorm_active_now": storm_flag,
                         "trigger_summary": trig,
                         "lightning_risk_score": sc,

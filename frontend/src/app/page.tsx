@@ -301,6 +301,21 @@ export default function LankaWeatherLiveDashboard() {
     });
   }
 
+  const activeSigmets: any[] = extendedHazards?.lightning?.aviation_weather?.active_sigmets || [];
+  if (activeSigmets.length > 0) {
+    activeAlerts.push({
+      id: "sigmet",
+      severity: activeSigmets.some((s: any) => s.is_thunderstorm) ? "CRITICAL" : "HIGH",
+      hazardKey: "lightning",
+      title: `Official Colombo FIR (VCCF) SIGMET (${activeSigmets.length} Active)`,
+      detail: activeSigmets
+        .slice(0, 3)
+        .map((s: any) => `${s.summary}${s.valid_to_slst ? ` • Valid until ${s.valid_to_slst}` : ""}`)
+        .join(" • "),
+      detectedAt: formatDetectedTime(extendedHazards?.lightning?.aviation_weather?.fetched_at),
+    });
+  }
+
   const highLightningDistricts = (extendedHazards?.lightning?.items || []).filter(
     (l: any) => l.risk_level === "Extreme" || l.risk_level === "High"
   );
@@ -1341,6 +1356,74 @@ export default function LankaWeatherLiveDashboard() {
                 </div>
               </div>
             </div>
+            {/* Official Sri Lanka Aviation Ground-Truth Strip: Colombo FIR (VCCF) SIGMETs + Airport METAR & TAF */}
+            {(() => {
+              const avWx = extendedHazards?.lightning?.aviation_weather;
+              const sigs: any[] = avWx?.active_sigmets || [];
+              const metars: any[] = avWx?.metars || [];
+              const tafs: any[] = avWx?.tafs || [];
+              return (
+                <div
+                  className={`rounded-xl border px-3 py-2 text-[11px] space-y-1.5 ${
+                    sigs.length > 0
+                      ? "bg-rose-950/50 border-rose-500/50"
+                      : "bg-slate-950/80 border-slate-800"
+                  }`}
+                  onClick={(e) => e.stopPropagation()}
+                >
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className="font-semibold text-white flex items-center gap-1.5">
+                      <span
+                        className={`w-2 h-2 rounded-full ${
+                          sigs.length > 0 ? "bg-rose-400 animate-ping" : "bg-emerald-400"
+                        }`}
+                      />
+                      Colombo FIR (VCCF) SIGMET:
+                      <span className={sigs.length > 0 ? "text-rose-300 font-mono" : "text-emerald-300 font-mono"}>
+                        {sigs.length > 0 ? `${sigs.length} Active` : "0 Active (Clear)"}
+                      </span>
+                    </span>
+                    {tafs.length > 0 && (
+                      <span
+                        className={`text-[10px] font-mono px-1.5 py-0.5 rounded ${
+                          tafs.some((t: any) => t.ts_forecast)
+                            ? "bg-amber-500/20 text-amber-200"
+                            : "bg-slate-800 text-slate-300"
+                        }`}
+                        title={tafs.map((t: any) => t.raw_taf).join(" | ")}
+                      >
+                        {tafs[0].icao} TAF: {tafs.some((t: any) => t.ts_forecast) ? "TS Forecast" : "No TS Forecast"}
+                      </span>
+                    )}
+                  </div>
+                  {sigs.length > 0 && (
+                    <div className="text-[11px] font-mono text-rose-200">
+                      ⚡ {sigs.map((s: any) => `${s.summary}${s.valid_to_slst ? ` (until ${s.valid_to_slst})` : ""}`).join(" • ")}
+                    </div>
+                  )}
+                  {metars.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="text-[10px] text-slate-400">Live Airport METAR:</span>
+                      {metars.map((m: any) => (
+                        <span
+                          key={m.icao}
+                          title={m.raw_metar}
+                          className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                            m.ts_observed
+                              ? "bg-rose-500/25 text-rose-200 border-rose-500/50 animate-pulse"
+                              : m.cb_or_vcts_observed
+                              ? "bg-amber-500/20 text-amber-200 border-amber-500/40"
+                              : "bg-slate-900 text-slate-300 border-slate-700"
+                          }`}
+                        >
+                          {m.station_name} ({m.icao}): {m.ts_observed ? "ACTIVE TS" : m.cb_or_vcts_observed ? "CB/VCTS" : "Clear"}
+                        </span>
+                      ))}
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
             <div className="flex flex-wrap items-center gap-2" onClick={(e) => e.stopPropagation()}>
               <div className="inline-flex rounded-lg bg-slate-950 p-0.5 border border-slate-800 shrink-0">
                 <button
