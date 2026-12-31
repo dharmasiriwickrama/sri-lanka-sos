@@ -1,9 +1,19 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { AlertTriangle, Building2, Clock, GitBranch, Layers, MapPin, Radio, ShieldCheck, Waves, X } from "lucide-react";
+import { AlertTriangle, Building2, Clock, Crosshair, GitBranch, Layers, MapPin, Radio, ShieldCheck, Waves, X } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { formatSriLankaDateTime } from "@/lib/time";
+import UserLocationRiskBadge from "@/components/UserLocationRiskBadge";
+import {
+  buildUserLocationPopupHtml,
+  createUserMarkerElement,
+  fetchUserLocationRisk,
+  loadCachedUserLocation,
+  requestUserGpsLocation,
+  type UserGpsCoords,
+  type UserLocationRiskProfile,
+} from "@/lib/userLocation";
 
 function escapeHtml(value: unknown): string {
   return String(value ?? "")
@@ -42,10 +52,61 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
   const [modalAheadGns, setModalAheadGns] = useState<any[]>([]);
   const [modalAheadIsLive, setModalAheadIsLive] = useState<boolean>(false);
   const [modalAheadLoading, setModalAheadLoading] = useState<boolean>(false);
+  const [userCoords, setUserCoords] = useState<UserGpsCoords | null>(null);
+  const [userRisk, setUserRisk] = useState<UserLocationRiskProfile | null>(null);
+  const [showUserBadge, setShowUserBadge] = useState<boolean>(true);
+  const [locating, setLocating] = useState<boolean>(false);
+  const [locError, setLocError] = useState<string | null>(null);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
   const maplibreRef = useRef<any>(null);
   const activePopupRef = useRef<any>(null);
+  const userMarkerRef = useRef<any>(null);
+
+  const renderUserMarkerOnHandMap = (
+    maplibregl: any,
+    map: any,
+    coords: UserGpsCoords,
+    risk: UserLocationRiskProfile,
+    flyAndOpen: boolean
+  ) => {
+    if (userMarkerRef.current) {
+      userMarkerRef.current.remove();
+      userMarkerRef.current = null;
+    }
+    const el = createUserMarkerElement(risk.overall_risk_level);
+    const popup = new maplibregl.Popup({ maxWidth: "320px", offset: 14 }).setHTML(
+      buildUserLocationPopupHtml(risk, "hand_30m")
+    );
+    const marker = new maplibregl.Marker({ element: el })
+      .setLngLat([coords.lon, coords.lat])
+      .setPopup(popup)
+      .addTo(map);
+    userMarkerRef.current = marker;
+    if (flyAndOpen) {
+      map.flyTo({ center: [coords.lon, coords.lat], zoom: risk.in_sri_lanka ? 13 : 6, duration: 700 });
+      marker.togglePopup();
+    }
+  };
+
+  const handleLocateMe = async () => {
+    setLocating(true);
+    setLocError(null);
+    try {
+      const coords = await requestUserGpsLocation();
+      setUserCoords(coords);
+      const risk = await fetchUserLocationRisk(coords.lat, coords.lon);
+      setUserRisk(risk);
+      setShowUserBadge(true);
+      if (mapRef.current && maplibreRef.current) {
+        renderUserMarkerOnHandMap(maplibreRef.current, mapRef.current, coords, risk, true);
+      }
+    } catch (err: any) {
+      setLocError(err?.message || "Unable to get location.");
+    } finally {
+      setLocating(false);
+    }
+  };
 
   const basins: any[] = basinModels?.basins || [];
   const corridors: any[] = basinModels?.river_corridors || [];
@@ -356,6 +417,18 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
             ],
             { padding: 28, duration: 400 }
           );
+
+          const cached = loadCachedUserLocation();
+          if (cached) {
+            setUserCoords(cached);
+            fetchUserLocationRisk(cached.lat, cached.lon)
+              .then((risk) => {
+                if (cancelled || !mapRef.current) return;
+                setUserRisk(risk);
+                renderUserMarkerOnHandMap(maplibregl, mapRef.current, cached, risk, false);
+              })
+              .catch(() => {});
+          }
         });
       } catch (err: any) {
         if (!cancelled) setGeojsonError(err?.message || "Failed to load 30m HAND flood polygon");
@@ -369,6 +442,10 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
 
     return () => {
       cancelled = true;
+      if (userMarkerRef.current) {
+        userMarkerRef.current.remove();
+        userMarkerRef.current = null;
+      }
       if (activePopupRef.current) {
         activePopupRef.current.remove();
         activePopupRef.current = null;
@@ -934,6 +1011,16 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                 )}
               </div>
               <div className="flex flex-wrap items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={handleLocateMe}
+                  disabled={locating}
+                  className="px-2 py-1 rounded text-[11px] font-semibold border bg-sky-500/20 hover:bg-sky-500/30 disabled:opacity-50 text-sky-200 border-sky-400/50 inline-flex items-center gap-1 transition"
+                  title="Pin your GPS location on this 30m flood map and check your risk"
+                >
+                  <Crosshair className="w-3 h-3" />
+                  {locating ? "Locating..." : "My Location"}
+                </button>
                 {selectedCorridor && (
                   <button
                     type="button"
@@ -970,8 +1057,30 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
               </div>
             </div>
 
+            {locError && (
+              <div className="px-4 py-1.5 bg-rose-950/70 border-b border-rose-500/40 text-[11px] text-rose-200 shrink-0">
+                Location error: {locError}
+              </div>
+            )}
+
             <div className="relative w-full h-[330px] sm:h-[390px] bg-slate-950 shrink-0">
               <div ref={mapContainerRef} className="w-full h-full" />
+              {showUserBadge && userRisk && (
+                <UserLocationRiskBadge
+                  risk={userRisk}
+                  focusHazard="hand_30m"
+                  onRecenter={() => {
+                    if (mapRef.current && userCoords) {
+                      mapRef.current.flyTo({
+                        center: [userCoords.lon, userCoords.lat],
+                        zoom: userRisk.in_sri_lanka ? 13 : 6,
+                        duration: 600,
+                      });
+                    }
+                  }}
+                  onClose={() => setShowUserBadge(false)}
+                />
+              )}
               {geojsonLoading && (
                 <div className="absolute inset-0 bg-slate-950/60 flex items-center justify-center text-xs text-cyan-200 font-mono">
                   {selectedCorridor

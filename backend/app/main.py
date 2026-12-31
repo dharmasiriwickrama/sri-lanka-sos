@@ -186,7 +186,7 @@ async def api_security_and_usage_middleware(request: Request, call_next):
     # Cloudflare CDN & Browser Cache-Control headers for high-concurrency read-only GET endpoints
     if request.method == "GET" and response.status_code == 200 and request.url.path.startswith(settings.api_prefix):
         path = request.url.path
-        if path.endswith("/health") or "/auth/" in path or "/validation/field-reports" in path:
+        if path.endswith("/health") or "/auth/" in path or "/validation/field-reports" in path or "/validation/location-risk" in path:
             response.headers["Cache-Control"] = "no-store"
         elif path.endswith("/hazards/extended/aviation"):
             # Near-real-time Colombo FIR aircraft emergencies: 30s edge cache

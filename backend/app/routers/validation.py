@@ -126,13 +126,21 @@ def _get_gn_lookup():
     if _GN_TREE_CACHE["mtime"] == mt and _GN_TREE_CACHE["df"] is not None:
         return _GN_TREE_CACHE["df"], _GN_TREE_CACHE["tree"]
     avail = set(pq.read_schema(p).names)
-    cols = [c for c in ("gn_code", "name", "ds_division", "district", "lat", "lon", "hand_30m_m") if c in avail]
+    cols = [c for c in ("gn_code", "name", "ds_division", "district", "lat", "lon", "elev_m", "slope_deg", "hand_30m_m") if c in avail]
     df = pd.read_parquet(p, columns=cols)
     tree = cKDTree(df[["lat", "lon"]].to_numpy(dtype=float))
     _GN_TREE_CACHE["mtime"] = mt
     _GN_TREE_CACHE["df"] = df
     _GN_TREE_CACHE["tree"] = tree
     return df, tree
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = math.radians(lat2 - lat1), math.radians(lon2 - lon1)
+    a = math.sin(dp / 2.0) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2.0) ** 2
+    return 2.0 * r * math.asin(min(1.0, math.sqrt(a)))
 
 
 def _serialize_report(r: FloodFieldReport) -> dict[str, Any]:
@@ -547,3 +555,364 @@ def verify_field_report(report_id: int, payload: FieldReportVerify) -> dict[str,
         return {"status": "updated", "report": _serialize_report(rec), "calibration_summary": _live_calibration_summary(db)}
     finally:
         db.close()
+
+
+_RISK_SCORE_RANK = {"EXTREME": 4, "CRITICAL": 4, "VERY HIGH": 4, "MAJOR FLOOD": 4, "HIGH": 3, "MINOR FLOOD": 3, "ALERT": 2, "MODERATE": 2, "WATCH": 2, "LOW": 1, "NORMAL": 0}
+
+
+def _risk_rank(lbl: str | None) -> int:
+    s = str(lbl or "Normal").strip().upper()
+    for k, v in _RISK_SCORE_RANK.items():
+        if k in s:
+            return v
+    return 0
+
+
+@router.get("/location-risk")
+def point_location_risk(
+    lat: float = Query(..., ge=-90.0, le=90.0),
+    lon: float = Query(..., ge=-180.0, le=180.0),
+) -> dict[str, Any]:
+    """Compute a complete live multi-hazard risk profile at any user GPS coordinate in Sri Lanka (<20ms)."""
+    from app.routers.extended_hazards import _filter_recent_spillway_rows
+    from app.routers.hydrology import _RIVER_CORRIDORS
+    from app.services.intelligence import get_gn_division_ml_risks
+    from pipeline.glofas_ingest import load_glofas_7day_cache
+
+    in_sl = (5.75 <= lat <= 10.05) and (79.35 <= lon <= 82.10)
+    df_gn, tree = _get_gn_lookup()
+
+    gn_code, gn_name, ds_name, dist_name = "", "Unknown", "", "Sri Lanka"
+    elev_m, slope_deg, hand_30m = None, None, None
+    snap_dist_km = 0.0
+
+    if df_gn is not None and tree is not None:
+        _, idx = tree.query([float(lat), float(lon)], k=1)
+        row = df_gn.iloc[int(idx)]
+        gn_code = str(row["gn_code"])
+        gn_name = str(row["name"])
+        ds_name = str(row["ds_division"])
+        dist_name = str(row["district"])
+        snap_dist_km = round(_haversine_km(lat, lon, float(row["lat"]), float(row["lon"])), 2)
+        if "elev_m" in row and row["elev_m"] is not None and math.isfinite(float(row["elev_m"])):
+            elev_m = round(float(row["elev_m"]), 1)
+        if "slope_deg" in row and row["slope_deg"] is not None and math.isfinite(float(row["slope_deg"])):
+            slope_deg = round(float(row["slope_deg"]), 1)
+        if "hand_30m_m" in row and row["hand_30m_m"] is not None and math.isfinite(float(row["hand_30m_m"])):
+            hand_30m = round(float(row["hand_30m_m"]), 1)
+
+    # 1. River Flood + 30m HAND Reach + GloFAS 7-day
+    matched_reach_key, matched_reach_name, matched_corridor_key = None, None, None
+    if _BASINS_DATA_DIR.exists():
+        for sp in _BASINS_DATA_DIR.glob("*/basin_summary.json"):
+            try:
+                b = json.loads(sp.read_text(encoding="utf-8"))
+                w, s, e, n = b["bbox_wgs84"]
+                if w <= lon <= e and s <= lat <= n:
+                    matched_reach_key = b["basin_key"]
+                    matched_reach_name = str(b.get("name") or "").replace(", Sri Lanka", "")
+                    break
+            except Exception:
+                continue
+
+    if matched_reach_key:
+        for cor in _RIVER_CORRIDORS:
+            if matched_reach_key in cor["reach_keys"]:
+                matched_corridor_key = cor["corridor_key"]
+                break
+
+    glofas_info = None
+    if matched_corridor_key:
+        gl_cor = (load_glofas_7day_cache().get("corridors") or {}).get(matched_corridor_key)
+        if gl_cor:
+            glofas_info = {
+                "river_name": gl_cor.get("river_name"),
+                "peak_7d_m3s": gl_cor.get("peak_7d_m3s"),
+                "peak_7d_date": gl_cor.get("peak_7d_date"),
+                "return_period_outlook": gl_cor.get("return_period_outlook"),
+                "pct_of_q2": gl_cor.get("pct_of_q2"),
+            }
+
+    nearest_gauge = None
+    try:
+        g_rows = query_dicts("SELECT * FROM river_gauges_live")
+        best_g = None
+        for g in g_rows:
+            if g.get("lat") is None or g.get("lon") is None:
+                continue
+            dk = _haversine_km(lat, lon, float(g["lat"]), float(g["lon"]))
+            if best_g is None or dk < best_g[0]:
+                best_g = (dk, g)
+        if best_g and best_g[0] <= 45.0:
+            g0 = best_g[1]
+            nearest_gauge = {
+                "gauge": g0.get("gauge"),
+                "basin": g0.get("basin"),
+                "distance_km": round(best_g[0], 1),
+                "water_level_m": g0.get("water_level_m"),
+                "alert_level_m": g0.get("alert_level_m"),
+                "minor_flood_m": g0.get("minor_flood_m"),
+                "current_stage": g0.get("current_stage") or "Normal",
+                "projected_stage_24h": g0.get("projected_stage_24h") or "Normal",
+                "hydrograph_trend": g0.get("hydrograph_trend") or "Steady",
+                "routing_eta_summary": g0.get("routing_eta_summary") or "",
+            }
+    except Exception:
+        pass
+
+    hand_zone = "Above Floodplain"
+    if hand_30m is not None:
+        if hand_30m <= 2.5:
+            hand_zone = "Low Valley Floor (Minor/Major Floodplain)"
+        elif hand_30m <= 5.5:
+            hand_zone = "Mid Floodplain (Major/Critical Floodplain)"
+        elif hand_30m <= 9.0:
+            hand_zone = "Upper Terrace (Extreme Flood Margin)"
+
+    river_stage = (nearest_gauge or {}).get("current_stage") or "Normal"
+    river_proj = (nearest_gauge or {}).get("projected_stage_24h") or "Normal"
+    river_risk = {
+        "level": river_stage if river_stage != "Normal" else (f"24h {river_proj}" if river_proj != "Normal" else "Normal"),
+        "hand_30m_m": hand_30m,
+        "hand_floodplain_zone": hand_zone,
+        "reach_key": matched_reach_key,
+        "reach_name": matched_reach_name,
+        "nearest_gauge": nearest_gauge,
+        "glofas_7day": glofas_info,
+    }
+
+    # 2. Urban Flash Flood (exact GN division)
+    flash_risk: dict[str, Any] = {"level": "Low", "score": 0, "rain_1h_peak_mm": 0.0, "rain_3h_peak_mm": 0.0, "peak_window_slst": "Dry / Light"}
+    if gn_code:
+        try:
+            uf = query_dicts("SELECT * FROM urban_flash_flood_gn_live WHERE gn_code = ? LIMIT 1", [gn_code])
+            if uf:
+                u0 = uf[0]
+                flash_risk = {
+                    "level": str(u0.get("risk_level") or "Low"),
+                    "score": int(u0.get("drainage_risk_score") or 0),
+                    "rain_1h_peak_mm": u0.get("rain_1h_peak_mm"),
+                    "rain_3h_peak_mm": u0.get("rain_3h_peak_mm"),
+                    "urban_runoff_3h_mm": u0.get("urban_runoff_3h_mm"),
+                    "ground_rain_24h_mm": u0.get("ground_rain_24h_mm"),
+                    "peak_window_slst": u0.get("peak_window_slst") or "Dry / Light",
+                }
+        except Exception:
+            pass
+
+    # 3. 30m FABDEM Landslide Risk (exact GN division from cached ML risk table)
+    landslide_risk: dict[str, Any] = {"level": "Low", "score_pct": 0.0, "static_pct": 0.0, "rain_48h_mm": None}
+    if gn_code:
+        try:
+            all_gns, _ = get_gn_division_ml_risks(district=dist_name, limit=2500)
+            hit_ls = next((g for g in all_gns if str(g.get("gn_code")) == gn_code), None)
+            if hit_ls:
+                dyn_s = float(hit_ls.get("dynamic_risk_score") or 0.0)
+                st_s = float(hit_ls.get("static_susceptibility_score") or 0.0)
+                landslide_risk = {
+                    "level": str(hit_ls.get("dynamic_risk_level") or "Low"),
+                    "score_pct": round(dyn_s * 100.0, 1),
+                    "static_pct": round(st_s * 100.0, 1),
+                    "rain_48h_mm": hit_ls.get("rain_48h_mm"),
+                    "slope_deg": hit_ls.get("slope_deg"),
+                }
+        except Exception:
+            pass
+
+    # 4. Lightning & Thunderstorms (exact DS division + live Met Dept strikes within 20km)
+    lightning_risk: dict[str, Any] = {"level": "Low", "now_3h_level": "Low", "peak_window_slst": "Clear (Next 24h)", "strikes_within_20km_60m": 0}
+    try:
+        lt_rows = query_dicts(
+            "SELECT * FROM lightning_risk_ds_live WHERE LOWER(ds_division) = LOWER(?) AND LOWER(district) = LOWER(?) LIMIT 1",
+            [ds_name, dist_name],
+        )
+        if not lt_rows:
+            lt_rows = query_dicts("SELECT * FROM lightning_risk_live WHERE LOWER(district) = LOWER(?) LIMIT 1", [dist_name])
+        if lt_rows:
+            l0 = lt_rows[0]
+            lightning_risk.update(
+                {
+                    "level": str(l0.get("risk_level") or "Low"),
+                    "now_3h_level": str(l0.get("now_3h_risk_level") or l0.get("risk_level") or "Low"),
+                    "score": int(l0.get("lightning_risk_score") or 0),
+                    "peak_window_slst": l0.get("peak_window_slst") or "Clear (Next 24h)",
+                    "storm_timing_status": l0.get("storm_timing_status") or "",
+                    "wind_gusts_kmh": l0.get("wind_gusts_kmh"),
+                }
+            )
+        st_path = settings.analytics_dir / "meteo_lightning_strikes_live.json"
+        if st_path.exists():
+            st_d = json.loads(st_path.read_text(encoding="utf-8"))
+            near_n = 0
+            for s_it in st_d.get("strikes") or []:
+                if s_it.get("lat") is not None and s_it.get("lon") is not None:
+                    if _haversine_km(lat, lon, float(s_it["lat"]), float(s_it["lon"])) <= 20.0:
+                        near_n += 1
+            lightning_risk["strikes_within_20km_60m"] = near_n
+            if near_n >= 2 and _risk_rank(lightning_risk["level"]) < 3:
+                lightning_risk["level"] = "High"
+                lightning_risk["now_3h_level"] = "High"
+    except Exception:
+        pass
+
+    # 5. Recent Reservoir Spillway in district/nearby (<=24h SLST only)
+    spillway_risk: dict[str, Any] = {"level": "Normal", "spilling_in_district": 0, "nearest_spilling": None}
+    try:
+        sp_all = _filter_recent_spillway_rows(query_dicts("SELECT * FROM reservoir_spillway_live WHERE spill_risk_score >= 80"), max_age_days=1)
+        dist_sp = [r for r in sp_all if str(r.get("district") or "").lower() == dist_name.lower()]
+        nearest_sp = None
+        for r in sp_all:
+            if r.get("lat") is None or r.get("lon") is None:
+                continue
+            dk = _haversine_km(lat, lon, float(r["lat"]), float(r["lon"]))
+            if dk <= 40.0 and (nearest_sp is None or dk < nearest_sp[0]):
+                nearest_sp = (dk, r)
+        if dist_sp or nearest_sp:
+            ref = nearest_sp[1] if nearest_sp else dist_sp[0]
+            spillway_risk = {
+                "level": "High" if (ref.get("spill_status") == "Spilling Now" and float(ref.get("est_downstream_rise_m") or 0) >= 0.4) else "Watch",
+                "spilling_in_district": len(dist_sp),
+                "nearest_spilling": {
+                    "reservoir": ref.get("reservoir"),
+                    "storage_pct": ref.get("storage_pct"),
+                    "spill_m3s": ref.get("spill_m3s"),
+                    "est_downstream_rise_m": ref.get("est_downstream_rise_m"),
+                    "distance_km": round(nearest_sp[0], 1) if nearest_sp else None,
+                    "report_date": ref.get("last_detected_at"),
+                },
+            }
+    except Exception:
+        pass
+
+    # 6. Air Quality, Nearest Ground Rain Gauge, Coastal Waves, Dengue & Nearby Fires
+    aq_info: dict[str, Any] = {"level": "Good", "us_aqi": None, "pm2_5": None}
+    try:
+        aqr = query_dicts("SELECT us_aqi, pm2_5, aqi_category FROM air_quality_live WHERE LOWER(district) = LOWER(?) LIMIT 1", [dist_name])
+        if aqr:
+            aqi_v = aqr[0].get("us_aqi")
+            aq_info = {
+                "level": str(aqr[0].get("aqi_category") or ("High" if (aqi_v or 0) > 150 else "Moderate" if (aqi_v or 0) > 100 else "Good")),
+                "us_aqi": aqi_v,
+                "pm2_5": aqr[0].get("pm2_5"),
+            }
+    except Exception:
+        pass
+
+    nearest_rain = None
+    try:
+        gr_rows = query_dicts(
+            "SELECT station_name, source, lat, lon, rain_1h_mm, rain_24h_mm FROM ground_rain_gauges_live "
+            "WHERE is_active = TRUE AND lat IS NOT NULL AND lon IS NOT NULL"
+        )
+        best_r = None
+        for gr in gr_rows:
+            dk = _haversine_km(lat, lon, float(gr["lat"]), float(gr["lon"]))
+            if best_r is None or dk < best_r[0]:
+                best_r = (dk, gr)
+        if best_r and best_r[0] <= 40.0:
+            nearest_rain = {
+                "station_name": best_r[1].get("station_name"),
+                "source": best_r[1].get("source"),
+                "distance_km": round(best_r[0], 1),
+                "rain_1h_mm": best_r[1].get("rain_1h_mm"),
+                "rain_24h_mm": best_r[1].get("rain_24h_mm"),
+            }
+    except Exception:
+        pass
+
+    dengue_info: dict[str, Any] = {"level": "Low", "score": None}
+    try:
+        dr = query_dicts(
+            "SELECT dengue_suitability_score, risk_level FROM dengue_climate_live WHERE LOWER(ds_division) = LOWER(?) LIMIT 1",
+            [ds_name],
+        )
+        if dr:
+            dengue_info = {"level": str(dr[0].get("risk_level") or "Low"), "score": dr[0].get("dengue_suitability_score")}
+    except Exception:
+        pass
+
+    nearby_fire = None
+    try:
+        f_rows = query_dicts("SELECT gn_division, district, lat, lon, frp_mw, intensity_class FROM active_fires")
+        best_f = None
+        for fr in f_rows:
+            if fr.get("lat") is None or fr.get("lon") is None:
+                continue
+            dk = _haversine_km(lat, lon, float(fr["lat"]), float(fr["lon"]))
+            if dk <= 25.0 and (best_f is None or dk < best_f[0]):
+                best_f = (dk, fr)
+        if best_f:
+            nearby_fire = {
+                "distance_km": round(best_f[0], 1),
+                "location": best_f[1].get("gn_division") or best_f[1].get("district"),
+                "frp_mw": best_f[1].get("frp_mw"),
+                "intensity_class": best_f[1].get("intensity_class"),
+            }
+    except Exception:
+        pass
+
+    # Aggregate overall risk level & active warnings at user's pin
+    active_here: list[str] = []
+    ranks = [0]
+    if _risk_rank(river_risk["level"]) >= 2:
+        ranks.append(_risk_rank(river_risk["level"]))
+        active_here.append(f"River Flood: {river_risk['level']}")
+    if _risk_rank(flash_risk["level"]) >= 2:
+        ranks.append(_risk_rank(flash_risk["level"]))
+        active_here.append(f"Urban Flash Flood: {flash_risk['level']} ({flash_risk['score']}/100)")
+    if _risk_rank(landslide_risk["level"]) >= 2:
+        ranks.append(_risk_rank(landslide_risk["level"]))
+        active_here.append(f"Landslide: {landslide_risk['level']} ({landslide_risk['score_pct']}%)")
+    if _risk_rank(lightning_risk["level"]) >= 2:
+        ranks.append(_risk_rank(lightning_risk["level"]))
+        active_here.append(f"Lightning: {lightning_risk['level']} ({lightning_risk['peak_window_slst']})")
+    if _risk_rank(spillway_risk["level"]) >= 2:
+        ranks.append(_risk_rank(spillway_risk["level"]))
+        active_here.append(f"Reservoir Spillway Watch ({spillway_risk['spilling_in_district']} in district)")
+    if aq_info.get("us_aqi") and float(aq_info["us_aqi"]) > 100:
+        ranks.append(3 if float(aq_info["us_aqi"]) > 150 else 2)
+        active_here.append(f"Air Quality: AQI {round(float(aq_info['us_aqi']))}")
+    if nearby_fire:
+        ranks.append(2)
+        active_here.append(f"Active Fire {nearby_fire['distance_km']} km away")
+
+    max_r = max(ranks)
+    overall = "EXTREME" if max_r >= 4 else "HIGH" if max_r == 3 else "MODERATE" if max_r == 2 else "LOW"
+    if not in_sl:
+        advice = f"Your GPS is outside Sri Lanka (~{snap_dist_km} km from nearest GN {gn_name}). Showing nearest Sri Lanka reference."
+    elif overall in ("EXTREME", "HIGH"):
+        advice = "Elevated hazard at your location. Follow official DMC (117), Irrigation Dept & NBRO alerts immediately."
+    elif overall == "MODERATE":
+        advice = "Monitor local weather, river levels & drainage conditions closely over the next 24 hours."
+    else:
+        advice = "No active severe flood, landslide, or storm alert at your exact location right now."
+
+    return {
+        "lat": round(lat, 5),
+        "lon": round(lon, 5),
+        "in_sri_lanka": in_sl,
+        "snap_distance_km": snap_dist_km,
+        "location": {
+            "gn_code": gn_code,
+            "gn_division": gn_name,
+            "ds_division": ds_name,
+            "district": dist_name,
+            "elev_m": elev_m,
+            "slope_deg": slope_deg,
+            "hand_30m_m": hand_30m,
+        },
+        "overall_risk_level": overall,
+        "active_hazards_here": active_here,
+        "safety_advice": advice,
+        "hazards": {
+            "river_flood": river_risk,
+            "urban_flash_flood": flash_risk,
+            "landslide": landslide_risk,
+            "lightning": lightning_risk,
+            "reservoir_spillway": spillway_risk,
+            "air_quality": aq_info,
+            "dengue": dengue_info,
+            "nearby_fire": nearby_fire,
+            "nearest_rain_gauge": nearest_rain,
+        },
+    }

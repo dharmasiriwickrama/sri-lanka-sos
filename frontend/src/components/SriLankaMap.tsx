@@ -2,7 +2,18 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
+import { Crosshair } from "lucide-react";
 import { API_BASE } from "@/lib/api";
+import UserLocationRiskBadge from "@/components/UserLocationRiskBadge";
+import {
+  buildUserLocationPopupHtml,
+  createUserMarkerElement,
+  fetchUserLocationRisk,
+  loadCachedUserLocation,
+  requestUserGpsLocation,
+  type UserGpsCoords,
+  type UserLocationRiskProfile,
+} from "@/lib/userLocation";
 
 export type MapMetric =
   | "rain_24h_mm"
@@ -109,6 +120,7 @@ export default function SriLankaMap({
 }: Props) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const userMarkerRef = useRef<maplibregl.Marker | null>(null);
   const [metric, setMetric] = useState<MapMetric>(initialMetric);
   const [basemap, setBasemap] = useState<"osm" | "satellite" | "topo" | "viirs_night" | "offline">("osm");
   const [opacity, setOpacity] = useState<number>(0.68);
@@ -118,6 +130,55 @@ export default function SriLankaMap({
   const [showRivers, setShowRivers] = useState<boolean>(true);
   const [showWatersheds, setShowWatersheds] = useState<boolean>(false);
   const [mapReady, setMapReady] = useState<boolean>(false);
+  const [userCoords, setUserCoords] = useState<UserGpsCoords | null>(null);
+  const [userRisk, setUserRisk] = useState<UserLocationRiskProfile | null>(null);
+  const [showUserBadge, setShowUserBadge] = useState<boolean>(true);
+  const [locating, setLocating] = useState<boolean>(false);
+  const [locError, setLocError] = useState<string | null>(null);
+
+  const renderUserMarker = (
+    map: maplibregl.Map,
+    coords: UserGpsCoords,
+    risk: UserLocationRiskProfile,
+    flyAndOpen: boolean
+  ) => {
+    if (userMarkerRef.current) {
+      userMarkerRef.current.remove();
+      userMarkerRef.current = null;
+    }
+    const el = createUserMarkerElement(risk.overall_risk_level);
+    const popup = new maplibregl.Popup({ maxWidth: "320px", offset: 14 }).setHTML(
+      buildUserLocationPopupHtml(risk)
+    );
+    const marker = new maplibregl.Marker({ element: el })
+      .setLngLat([coords.lon, coords.lat])
+      .setPopup(popup)
+      .addTo(map);
+    userMarkerRef.current = marker;
+    if (flyAndOpen) {
+      map.flyTo({ center: [coords.lon, coords.lat], zoom: risk.in_sri_lanka ? 11.5 : 5, duration: 700 });
+      marker.togglePopup();
+    }
+  };
+
+  const handleLocateMe = async () => {
+    setLocating(true);
+    setLocError(null);
+    try {
+      const coords = await requestUserGpsLocation();
+      setUserCoords(coords);
+      const risk = await fetchUserLocationRisk(coords.lat, coords.lon);
+      setUserRisk(risk);
+      setShowUserBadge(true);
+      if (mapRef.current) {
+        renderUserMarker(mapRef.current, coords, risk, true);
+      }
+    } catch (err: any) {
+      setLocError(err?.message || "Unable to get location.");
+    } finally {
+      setLocating(false);
+    }
+  };
 
   useEffect(() => {
     setMetric(initialMetric);
@@ -396,10 +457,26 @@ export default function SriLankaMap({
       });
 
       setMapReady(true);
+
+      const cached = loadCachedUserLocation();
+      if (cached) {
+        setUserCoords(cached);
+        fetchUserLocationRisk(cached.lat, cached.lon)
+          .then((risk) => {
+            if (!mapRef.current) return;
+            setUserRisk(risk);
+            renderUserMarker(mapRef.current, cached, risk, false);
+          })
+          .catch(() => {});
+      }
     });
 
     mapRef.current = map;
     return () => {
+      if (userMarkerRef.current) {
+        userMarkerRef.current.remove();
+        userMarkerRef.current = null;
+      }
       map.remove();
       mapRef.current = null;
     };
@@ -454,10 +531,20 @@ export default function SriLankaMap({
 
       {/* Layer & Opacity Control Panel */}
       <div className="absolute top-3 left-3 z-10 w-72 rounded-xl bg-slate-950/90 backdrop-blur-md border border-slate-800 p-3 text-xs shadow-xl space-y-2.5">
-        <div className="font-semibold text-slate-100 flex items-center justify-between">
+        <div className="font-semibold text-slate-100 flex items-center justify-between gap-2">
           <span>National Map Layers</span>
-          <span className="text-[10px] font-mono text-sky-400">EPSG:3857</span>
+          <button
+            type="button"
+            onClick={handleLocateMe}
+            disabled={locating}
+            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-sky-500/20 hover:bg-sky-500/30 disabled:opacity-50 text-sky-200 border border-sky-400/45 text-[10px] font-semibold transition"
+            title="Pin your GPS location and inspect your risk"
+          >
+            <Crosshair className="w-3 h-3" />
+            {locating ? "Locating..." : "My Location"}
+          </button>
         </div>
+        {locError && <div className="text-[10px] text-rose-300">{locError}</div>}
 
         <div>
           <label className="text-slate-400 block mb-1">Basemap (No API Key Required)</label>
@@ -574,6 +661,22 @@ export default function SriLankaMap({
         </div>
         <div className="text-[10px] text-slate-400 mt-1.5 leading-snug">{activeMeta.note}</div>
       </div>
+
+      {showUserBadge && userRisk && (
+        <UserLocationRiskBadge
+          risk={userRisk}
+          onRecenter={() => {
+            if (mapRef.current && userCoords) {
+              mapRef.current.flyTo({
+                center: [userCoords.lon, userCoords.lat],
+                zoom: userRisk.in_sri_lanka ? 11.5 : 5,
+                duration: 600,
+              });
+            }
+          }}
+          onClose={() => setShowUserBadge(false)}
+        />
+      )}
     </div>
   );
 }

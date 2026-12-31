@@ -3,9 +3,19 @@
 import React, { useEffect, useRef, useState } from "react";
 import maplibregl from "maplibre-gl";
 import "maplibre-gl/dist/maplibre-gl.css";
-import { X } from "lucide-react";
+import { Crosshair, X } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { formatSriLankaDateTime } from "@/lib/time";
+import UserLocationRiskBadge from "@/components/UserLocationRiskBadge";
+import {
+  buildUserLocationPopupHtml,
+  createUserMarkerElement,
+  fetchUserLocationRisk,
+  loadCachedUserLocation,
+  requestUserGpsLocation,
+  type UserGpsCoords,
+  type UserLocationRiskProfile,
+} from "@/lib/userLocation";
 
 export type HazardMapKey =
   | "landslides"
@@ -693,15 +703,67 @@ function enrichFloodFootprints(fpGeo: any): GeoJSON.FeatureCollection {
 export default function HazardMapModal({ hazard, onClose, data }: HazardMapModalProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
+  const userMarkerRef = useRef<maplibregl.Marker | null>(null);
   const dataRef = useRef(data);
   dataRef.current = data;
   const [basemap, setBasemap] = useState<"osm" | "viirs_night" | "satellite" | "optical_water">("osm");
   const [selected, setSelected] = useState<SelectedFeatureInfo | null>(null);
+  const [userCoords, setUserCoords] = useState<UserGpsCoords | null>(null);
+  const [userRisk, setUserRisk] = useState<UserLocationRiskProfile | null>(null);
+  const [showUserBadge, setShowUserBadge] = useState<boolean>(true);
+  const [locating, setLocating] = useState<boolean>(false);
+  const [locError, setLocError] = useState<string | null>(null);
+
+  const renderUserMarkerOnMap = (
+    map: maplibregl.Map,
+    coords: UserGpsCoords,
+    risk: UserLocationRiskProfile,
+    focusHazard: HazardMapKey | null,
+    flyAndOpen: boolean
+  ) => {
+    if (userMarkerRef.current) {
+      userMarkerRef.current.remove();
+      userMarkerRef.current = null;
+    }
+    const el = createUserMarkerElement(risk.overall_risk_level);
+    const popup = new maplibregl.Popup({ maxWidth: "320px", offset: 14 }).setHTML(
+      buildUserLocationPopupHtml(risk, focusHazard || undefined)
+    );
+    const marker = new maplibregl.Marker({ element: el })
+      .setLngLat([coords.lon, coords.lat])
+      .setPopup(popup)
+      .addTo(map);
+    userMarkerRef.current = marker;
+    if (flyAndOpen) {
+      map.flyTo({ center: [coords.lon, coords.lat], zoom: risk.in_sri_lanka ? 11.5 : 5, duration: 700 });
+      marker.togglePopup();
+    }
+  };
+
+  const handleLocateMe = async () => {
+    setLocating(true);
+    setLocError(null);
+    try {
+      const coords = await requestUserGpsLocation();
+      setUserCoords(coords);
+      const risk = await fetchUserLocationRisk(coords.lat, coords.lon);
+      setUserRisk(risk);
+      setShowUserBadge(true);
+      if (mapRef.current) {
+        renderUserMarkerOnMap(mapRef.current, coords, risk, hazard, true);
+      }
+    } catch (err: any) {
+      setLocError(err?.message || "Unable to get location.");
+    } finally {
+      setLocating(false);
+    }
+  };
 
   useEffect(() => {
     if (!hazard) return;
     setBasemap(HAZARD_META[hazard].defaultBasemap);
     setSelected(null);
+    setLocError(null);
   }, [hazard]);
 
   useEffect(() => {
@@ -1085,11 +1147,28 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
       map.on("mouseleave", "hazard-circles", () => {
         map.getCanvas().style.cursor = "";
       });
+
+      // Automatically re-attach user's location pin & risk if GPS was previously shared
+      const cached = loadCachedUserLocation();
+      if (cached) {
+        setUserCoords(cached);
+        fetchUserLocationRisk(cached.lat, cached.lon)
+          .then((risk) => {
+            if (cancelled || !mapRef.current) return;
+            setUserRisk(risk);
+            renderUserMarkerOnMap(mapRef.current, cached, risk, hazard, false);
+          })
+          .catch(() => {});
+      }
     });
 
     mapRef.current = map;
     return () => {
       cancelled = true;
+      if (userMarkerRef.current) {
+        userMarkerRef.current.remove();
+        userMarkerRef.current = null;
+      }
       map.remove();
       mapRef.current = null;
     };
@@ -1132,7 +1211,17 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
               {meta.subtitle} • <strong className="text-sky-300">{pointCount}</strong> plotted locations (click any dot{hazard === "rivers" ? " or shaded river basin" : ""})
             </p>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={handleLocateMe}
+              disabled={locating}
+              className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-sky-500/20 hover:bg-sky-500/30 disabled:opacity-50 text-sky-200 border border-sky-400/45 text-xs font-semibold transition"
+              title="Pin your GPS location on this map and inspect your exact multi-hazard risk"
+            >
+              <Crosshair className="w-3.5 h-3.5" />
+              {locating ? "Locating..." : "My Location & Risk"}
+            </button>
             <select
               value={basemap}
               onChange={(e) => setBasemap(e.target.value as any)}
@@ -1153,8 +1242,31 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
           </div>
         </div>
 
+        {locError && (
+          <div className="px-5 py-1.5 bg-rose-950/70 border-b border-rose-500/40 text-[11px] text-rose-200">
+            Location error: {locError}
+          </div>
+        )}
+
         <div className="relative h-[540px] w-full bg-slate-950">
           <div ref={containerRef} className="w-full h-full" />
+
+          {showUserBadge && userRisk && (
+            <UserLocationRiskBadge
+              risk={userRisk}
+              focusHazard={hazard}
+              onRecenter={() => {
+                if (mapRef.current && userCoords) {
+                  mapRef.current.flyTo({
+                    center: [userCoords.lon, userCoords.lat],
+                    zoom: userRisk.in_sri_lanka ? 11.5 : 5,
+                    duration: 600,
+                  });
+                }
+              }}
+              onClose={() => setShowUserBadge(false)}
+            />
+          )}
 
           {/* Google Flood Hub-style Depth & Severity Legend */}
           {hazard === "rivers" && (
