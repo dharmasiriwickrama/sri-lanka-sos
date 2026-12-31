@@ -72,9 +72,15 @@ def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
     return 2.0 * r * math.asin(min(1.0, math.sqrt(a)))
 
 
-def _fmt_eta_clock_slst(now_utc: datetime, h_min: float, h_max: float, is_live_alert: bool) -> str:
+def _fmt_eta_clock_slst(
+    now_utc: datetime,
+    h_min: float,
+    h_max: float,
+    is_live_alert: bool,
+    origin_label: str = "gauge",
+) -> str:
     if not is_live_alert:
-        return "From gauge overbank"
+        return f"After {origin_label} overbank"
     if h_min <= 0.25 and h_max <= 1.25:
         return "Now (Imminent)"
     now_sl = now_utc.astimezone(SLST)
@@ -170,7 +176,13 @@ def _compute_ahead_flooding_gns(
 
     g_lat = float(matched_gauge["lat"]) if (matched_gauge and matched_gauge.get("lat") is not None) else (south + north) / 2.0
     g_lon = float(matched_gauge["lon"]) if (matched_gauge and matched_gauge.get("lon") is not None) else (west + east) / 2.0
-    g_name = str(matched_gauge.get("gauge") or "") if matched_gauge else ""
+    g_name = str(matched_gauge.get("gauge") or "").strip() if matched_gauge else ""
+    clean_reach = reach_name.replace(", Sri Lanka", "").strip()
+    if g_name:
+        local_origin = g_name if "gauge" in g_name.lower() else f"{g_name} Gauge"
+    else:
+        local_origin = f"{clean_reach} (Basin Center)"
+
     live_status = str(matched_gauge.get("current_stage") or "Normal") if matched_gauge else "Normal"
     proj_stage = str(matched_gauge.get("projected_stage_24h") or "Normal") if matched_gauge else "Normal"
     routed_rise = float(matched_gauge.get("upstream_routed_rise_m") or 0.0) if matched_gauge else 0.0
@@ -180,10 +192,18 @@ def _compute_ahead_flooding_gns(
 
     r_eta_min = matched_gauge.get("routing_eta_min_hr") if matched_gauge else None
     r_eta_max = matched_gauge.get("routing_eta_max_hr") if matched_gauge else None
-    if (r_eta_min is None or r_eta_max is None) and matched_gauge and matched_gauge.get("routing_eta_summary"):
-        m_lag = re.search(r"~(\d+)-(\d+)h", str(matched_gauge["routing_eta_summary"]))
+    routing_sum = str(matched_gauge.get("routing_eta_summary") or "") if matched_gauge else ""
+    if (r_eta_min is None or r_eta_max is None) and routing_sum:
+        m_lag = re.search(r"~(\d+)-(\d+)h", routing_sum)
         if m_lag:
             r_eta_min, r_eta_max = int(m_lag.group(1)), int(m_lag.group(2))
+    upstream_origin = ""
+    if routing_sum:
+        m_up = re.match(r"^Upstream\s+([^(\->]+)", routing_sum)
+        if m_up:
+            up_clean = m_up.group(1).strip()
+            if up_clean:
+                upstream_origin = up_clean if "gauge" in up_clean.lower() else f"{up_clean} Gauge"
 
     # Flood-wave celerity: faster in steep foothills (~6.0 km/h) vs flat coastal floodplains (~4.2 km/h)
     celerity_kmh = 6.0 if float(np.median(elev)) > 80.0 else 4.2
@@ -221,12 +241,17 @@ def _compute_ahead_flooding_gns(
                 h_min = round(max(0.5, spread_h * 0.85), 1)
                 h_max = round(max(h_min + 1.0, spread_h * 1.25 + 0.7), 1)
                 eta_lbl = f"~{h_min:g}–{h_max:g}h"
+            eta_origin_loc = local_origin
+            eta_origin_lbl = f"From {local_origin} ({dkm} km away)"
             basis = f"Active {live_status} Overbank Spread"
         elif is_live_alert and routed_rise >= 0.20 and r_eta_min is not None and r_eta_max is not None:
             h_min = round(max(0.5, float(r_eta_min) + dkm / (celerity_kmh * 1.25)), 1)
             h_max = round(max(h_min + 1.5, float(r_eta_max) + dkm / (celerity_kmh * 0.9) + hand_lag_h), 1)
             eta_lbl = f"~{h_min:g}–{h_max:g}h"
-            basis = f"Upstream Routed Wave (+{routed_rise:.2f}m)"
+            up_src = upstream_origin or "Upstream Gauge"
+            eta_origin_loc = f"{up_src} → {local_origin}"
+            eta_origin_lbl = f"From {up_src} → {local_origin} ({dkm} km)"
+            basis = f"Routed Wave (+{routed_rise:.2f}m) from {up_src}"
         elif is_live_alert and proj_stage in ("Alert", "Minor Flood", "Major Flood"):
             if rate_hr >= 0.02 and wl_m is not None and alert_m is not None and alert_m > wl_m:
                 base_h = max(1.0, min(20.0, (alert_m - wl_m) / rate_hr))
@@ -235,12 +260,16 @@ def _compute_ahead_flooding_gns(
             h_min = round(base_h + dkm / (celerity_kmh * 1.2), 1)
             h_max = round(min(24.0, base_h + 4.0 + dkm / celerity_kmh + hand_lag_h), 1)
             eta_lbl = f"~{h_min:g}–{h_max:g}h"
-            basis = f"24h Projected {proj_stage}"
+            eta_origin_loc = local_origin
+            eta_origin_lbl = f"From {local_origin} ({dkm} km away)"
+            basis = f"24h Projected {proj_stage} at {local_origin}"
         else:
             h_min = round(max(0.5, dkm / (celerity_kmh * 1.2) + hand_lag_h * 0.7), 1)
             h_max = round(h_min + 1.5 + dkm / (celerity_kmh * 2.5), 1)
             eta_lbl = f"~{h_min:g}–{h_max:g}h"
-            basis = "Est. From Gauge Overbank"
+            eta_origin_loc = local_origin
+            eta_origin_lbl = f"From {local_origin} ({dkm} km away)"
+            basis = f"Est. From {local_origin} Overbank"
 
         item = {
             "gn_code": str(row.gn_code),
@@ -256,10 +285,12 @@ def _compute_ahead_flooding_gns(
             "eta_hours_min": h_min,
             "eta_hours_max": h_max,
             "eta_label": eta_lbl,
-            "eta_clock_slst": _fmt_eta_clock_slst(now_utc, h_min, h_max, is_live_alert),
+            "eta_clock_slst": _fmt_eta_clock_slst(now_utc, h_min, h_max, is_live_alert, local_origin),
+            "eta_origin_location": eta_origin_loc,
+            "eta_origin_label": eta_origin_lbl,
             "arrival_basis": basis,
             "reach_key": reach_key,
-            "reach_name": reach_name.replace(", Sri Lanka", ""),
+            "reach_name": clean_reach,
             "gauge": g_name,
             # Built-Up Residential Exposure metadata
             "builtup_pct": exp["builtup_pct"],

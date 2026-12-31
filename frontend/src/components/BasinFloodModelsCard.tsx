@@ -123,12 +123,20 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
       gn.bund_status === "Bund Overtop Risk"
         ? `<div style="margin-top:5px;padding:3px 7px;border-radius:4px;background:rgba(245,158,11,0.22);border:1px solid rgba(245,158,11,0.55);color:#fde68a;font-size:10px;font-weight:700">⚠ Bund Overtop Risk (${escapeHtml(gn.polder_name || "Flood Bund")})</div>`
         : "";
-    return `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:12px;background:#0b1628;color:#f8fafc;line-height:1.5;min-width:230px;padding:10px 12px;border-radius:8px">
+    const originText =
+      gn.eta_origin_label ||
+      (gn.eta_origin_location
+        ? `From ${gn.eta_origin_location} (${gn.distance_from_gauge_km} km away)`
+        : gn.gauge
+        ? `From ${gn.gauge} Gauge (${gn.distance_from_gauge_km} km away)`
+        : `From Reach Reference (${gn.distance_from_gauge_km} km away)`);
+    return `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:12px;background:#0b1628;color:#f8fafc;line-height:1.5;min-width:235px;padding:10px 12px;border-radius:8px">
       <div style="font-weight:800;font-size:13px;color:#ffffff;margin-bottom:2px;padding-right:22px">${escapeHtml(gn.gn_division)}</div>
       <div style="font-size:11px;color:#7dd3fc;font-weight:600;margin-bottom:6px">${escapeHtml(gn.ds_division)} DS • ${escapeHtml(gn.district)}</div>
       <div style="display:inline-block;padding:3px 8px;border-radius:5px;background:${badgeBg};color:#ffffff;font-weight:700;font-size:11px;margin-bottom:6px">
         ${isLive ? "ETA:" : "Est. ETA:"} ${escapeHtml(gn.eta_label)} (${escapeHtml(gn.eta_clock_slst)})
       </div>
+      <div style="font-size:11px;color:#fde68a;margin-bottom:2px"><b style="color:#ffffff">Counted From:</b> ${escapeHtml(originText)}</div>
       <div style="font-size:11px;color:#f1f5f9"><b style="color:#ffffff">Basis:</b> ${escapeHtml(gn.arrival_basis)}</div>
       ${expTxt ? `<div style="font-size:11px;color:#a7f3d0;margin-top:2px"><b style="color:#ffffff">Exposure:</b> ${expTxt}${gn.population ? ` • Pop ~${Number(gn.population).toLocaleString()}` : ""}</div>` : ""}
       <div style="font-size:11px;color:#e2e8f0;margin-top:3px">
@@ -268,6 +276,8 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
               eta_hours_max: Number(gn.eta_hours_max ?? 0),
               eta_label: gn.eta_label,
               eta_clock_slst: gn.eta_clock_slst,
+              eta_origin_location: gn.eta_origin_location || "",
+              eta_origin_label: gn.eta_origin_label || "",
               arrival_basis: gn.arrival_basis,
               reach_name: gn.reach_name || "",
               gauge: gn.gauge || "",
@@ -764,12 +774,15 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                             <div
                               key={gn.gn_code}
                               className="rounded bg-slate-950/80 border border-slate-800/90 px-2 py-1 text-[10px] flex items-center justify-between gap-1.5"
-                              title={`${gn.gn_division} (${gn.ds_division} DS, ${gn.district}) • ${gn.arrival_basis} • 30m HAND ${gn.hand_30m_m}m`}
+                              title={`${gn.gn_division} (${gn.ds_division} DS, ${gn.district}) • ${gn.eta_origin_label || gn.arrival_basis} • 30m HAND ${gn.hand_30m_m}m`}
                             >
                               <div className="min-w-0">
                                 <div className="font-semibold text-white truncate">{gn.gn_division}</div>
                                 <div className="text-[9px] text-slate-400 truncate">
                                   {gn.ds_division} • {gn.district}
+                                </div>
+                                <div className="text-[9px] text-amber-200/90 truncate">
+                                  From {gn.eta_origin_location || (gn.gauge ? `${gn.gauge} Gauge` : gn.reach_name || "Reach Gauge")} ({gn.distance_from_gauge_km} km)
                                 </div>
                               </div>
                               <div className="text-right font-mono shrink-0">
@@ -888,16 +901,21 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                         )}
                         {(b.is_flood_alert_active || (b.ahead_flooding_gns || []).length > 0) && (
                           <div className="mt-1.5 rounded-lg border border-rose-500/35 bg-rose-950/35 px-2 py-1.5 space-y-1">
-                            <div className="text-[10px] font-semibold text-rose-200 flex items-center gap-1">
+                            <div className="text-[10px] font-semibold text-rose-200 flex flex-wrap items-center gap-1">
                               <Clock className="w-3 h-3 text-amber-300 shrink-0" />
-                              Flooding GN Divisions Ahead (Arrival ETA):
+                              <span>
+                                Flooding GN Divisions Ahead (From{" "}
+                                {b.ahead_flooding_gns?.[0]?.eta_origin_location ||
+                                  (b.live_gauge_matched ? `${b.live_gauge_matched} Gauge` : b.reference_gauge || "Reach Gauge")}
+                                ):
+                              </span>
                             </div>
                             <div className="flex flex-wrap gap-1">
                               {(b.ahead_flooding_gns || []).slice(0, 4).map((gn: any) => (
                                 <span
                                   key={gn.gn_code}
                                   className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-950/85 border border-amber-500/30 text-amber-200"
-                                  title={`${gn.gn_division} (${gn.ds_division} DS, ${gn.district}) • ${gn.eta_clock_slst} • ${gn.arrival_basis}`}
+                                  title={`${gn.gn_division} (${gn.ds_division} DS, ${gn.district}) • ${gn.eta_origin_label || gn.arrival_basis} • ${gn.eta_clock_slst}`}
                                 >
                                   <b className="text-white">{gn.gn_division}</b>{" "}
                                   <span className={Number(gn.eta_hours_min ?? 99) <= 1 ? "text-rose-300 font-bold" : "text-amber-300"}>
@@ -1253,7 +1271,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                           <th className="py-1.5 px-2">Time to Reach (ETA)</th>
                           <th className="py-1.5 px-2">Est. Arrival (SLST)</th>
                           <th className="py-1.5 px-2">30m HAND</th>
-                          <th className="py-1.5 px-2">Dist. • Basis</th>
+                          <th className="py-1.5 px-2">Counted From (Origin • Dist.)</th>
                         </tr>
                       </thead>
                       <tbody className="divide-y divide-slate-800/70">
@@ -1309,7 +1327,12 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                             <td className="py-1.5 px-2 font-mono text-slate-200 whitespace-nowrap">{gn.eta_clock_slst}</td>
                             <td className="py-1.5 px-2 font-mono text-sky-300 whitespace-nowrap">{gn.hand_30m_m} m</td>
                             <td className="py-1.5 px-2 text-[10px] text-slate-300">
-                              <span className="font-mono text-slate-200">{gn.distance_from_gauge_km} km</span> • {gn.arrival_basis}
+                              <div className="font-semibold text-amber-200">
+                                From {gn.eta_origin_location || (gn.gauge ? `${gn.gauge} Gauge` : gn.reach_name || "Reach Gauge")}
+                              </div>
+                              <div className="text-slate-400">
+                                <span className="font-mono text-slate-200">{gn.distance_from_gauge_km} km</span> • {gn.arrival_basis}
+                              </div>
                             </td>
                           </tr>
                         ))}
