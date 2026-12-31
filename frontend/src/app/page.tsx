@@ -324,35 +324,6 @@ export default function LankaWeatherLiveDashboard() {
     });
   }
 
-  const liveLandStrikes = Number(extendedHazards?.lightning?.live_strikes?.land_strikes_60m ?? 0);
-  if (liveLandStrikes > 0) {
-    const landStrikeList: any[] = (extendedHazards?.lightning?.live_strikes?.strikes || []).filter((s: any) => s.over_sri_lanka);
-    const topPlaces = Array.from(new Set(landStrikeList.slice(0, 8).map((s: any) => s.district || s.place))).slice(0, 4);
-    activeAlerts.push({
-      id: "meteo_live_lightning",
-      severity: Number(extendedHazards?.lightning?.live_strikes?.land_cg_strikes_60m ?? 0) > 0 ? "HIGH" : "ADVISORY",
-      hazardKey: "lightning",
-      title: `Live Lightning Strikes Over Sri Lanka (${liveLandStrikes} in Past 60m)`,
-      detail: `${topPlaces.join(", ")}${extendedHazards?.lightning?.live_strikes?.latest_strike_slst ? ` • Latest ${extendedHazards.lightning.live_strikes.latest_strike_slst}` : ""} (Met Dept Detector)`,
-      detectedAt: formatDetectedTime(extendedHazards?.lightning?.live_strikes?.latest_strike_utc ?? extendedHazards?.lightning?.live_strikes?.fetched_at),
-    });
-  }
-
-  const meteoPublicWarnings: any[] = extendedHazards?.ground_rainfall?.meteo_warnings?.warnings || [];
-  if (meteoPublicWarnings.length > 0) {
-    activeAlerts.push({
-      id: "meteo_public_warnings",
-      severity: "HIGH",
-      hazardKey: "lightning",
-      title: `Official Dept. of Meteorology Warning (${meteoPublicWarnings.length} Active)`,
-      detail: meteoPublicWarnings
-        .slice(0, 3)
-        .map((w: any) => String(w.title || w.headline || w.type || w.message || "Active Weather Advisory").slice(0, 90))
-        .join(" • "),
-      detectedAt: formatDetectedTime(extendedHazards?.ground_rainfall?.meteo_warnings?.fetched_at),
-    });
-  }
-
   const highLightningDistricts = (extendedHazards?.lightning?.items || []).filter(
     (l: any) => l.risk_level === "Extreme" || l.risk_level === "High"
   );
