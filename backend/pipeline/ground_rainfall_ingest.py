@@ -357,7 +357,8 @@ def _fetch_meteo_arg_gauges(now_utc: datetime) -> tuple[list[dict[str, Any]], di
             elif prev_24h is not None:
                 est_24h = round(max(0.0, prev_24h) * carry_frac, 2)
 
-            uid = f"meteo_arg:{re.sub(r'\\s+', '_', st_id or loc.lower())}"
+            uid_slug = re.sub(r"\s+", "_", st_id or loc.lower())
+            uid = f"meteo_arg:{uid_slug}"
             rows.append(
                 {
                     "station_uid": uid,
@@ -465,9 +466,10 @@ def _collect_existing_hydro_rain_gauges(now_utc: datetime) -> tuple[list[dict[st
             is_active = age_hr is None or age_hr <= 24.0
             if is_active:
                 meta["active"] += 1
+            irrig_slug = re.sub(r"\s+", "_", k)
             rows.append(
                 {
-                    "station_uid": f"irrig:{re.sub(r'\\s+', '_', k)}",
+                    "station_uid": f"irrig:{irrig_slug}",
                     "station_id": name,
                     "station_name": f"{name} (River Gauge)",
                     "source": "Irrigation Dept / Navy FloodMS",
@@ -500,9 +502,10 @@ def _collect_existing_hydro_rain_gauges(now_utc: datetime) -> tuple[list[dict[st
                 continue
             lat, lon, basin = coord
             meta["active"] += 1
+            mah_slug = re.sub(r"\s+", "_", rname.lower())
             rows.append(
                 {
-                    "station_uid": f"mahaweli:{re.sub(r'\\s+', '_', rname.lower())}",
+                    "station_uid": f"mahaweli:{mah_slug}",
                     "station_id": rname,
                     "station_name": f"{rname} Dam (Mahaweli WMS)",
                     "source": "Mahaweli WMS",
