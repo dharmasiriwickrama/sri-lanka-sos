@@ -68,7 +68,7 @@ def start_scheduler() -> BackgroundScheduler | None:
     sched.add_job(
         ingest_earthquakes_and_tsunami,
         "interval",
-        minutes=15,
+        minutes=5,
         id="earthquakes_tsunami_refresh",
         replace_existing=True,
         max_instances=1,

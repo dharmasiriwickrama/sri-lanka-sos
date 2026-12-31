@@ -91,23 +91,23 @@ def _estimate_pga_and_mmi(mag: float, depth_km: float, dist_km: float) -> tuple[
 
 
 def _classify_fault_and_tsunami(
-    mag: float, depth_km: float | None, dist_km: float, lat: float, lon: float
+    mag: float, depth_km: float | None, dist_km: float, lat: float, lon: float, usgs_tsunami_flag: int = 0
 ) -> tuple[str, str, float, str, float]:
     """Fault-zone directivity + two-regime bathymetric travel time (713 km/h deep ocean + 180 km/h shelf) + run-up screening."""
     d = depth_km if depth_km is not None else 35.0
 
-    if lon >= 90.0 and -10.0 <= lat <= 18.0:
+    if lon >= 104.5 and lat <= -5.0:
+        fault_zone = "Java–Sunda Trench (South SL Directivity)"
+        directivity = 0.75
+        first_coast = "South Coast (Hambantota–Matara–Galle)"
+    elif 90.0 <= lon < 104.5 and -7.5 <= lat <= 18.0:
         fault_zone = "Sumatra-Andaman Megathrust (High East/South SL Directivity)"
         directivity = 1.0
         first_coast = "East Coast (Trincomalee–Batticaloa–Ampara)"
-    elif lat >= 20.0 and 58.0 <= lon <= 68.0:
+    elif lat >= 20.0 and 56.0 <= lon <= 68.5:
         fault_zone = "Makran Subduction Zone (West/South SL Directivity)"
         directivity = 0.85
         first_coast = "West Coast (Colombo–Kalutara–Puttalam)"
-    elif lon >= 98.0 and lat < -5.0:
-        fault_zone = "Java Trench (South SL Directivity)"
-        directivity = 0.75
-        first_coast = "South Coast (Hambantota–Matara–Galle)"
     elif 5.5 <= lat <= 10.2 and 79.2 <= lon <= 82.2:
         fault_zone = "Sri Lanka Intraplate / Shelf"
         directivity = 0.3
@@ -133,9 +133,13 @@ def _classify_fault_and_tsunami(
     eff_mag = mag + (0.25 if directivity >= 0.85 else -0.3)
     if eff_mag >= 7.5 and d <= 70.0 and directivity >= 0.7:
         threat = "High Tsunami Threat"
-    elif eff_mag >= 6.8 and d <= 70.0 and coast_dist_km <= 3500.0 and directivity >= 0.7:
+    elif (eff_mag >= 6.8 and d <= 70.0 and coast_dist_km <= 4500.0 and directivity >= 0.7) or (
+        usgs_tsunami_flag == 1 and mag >= 6.8 and d <= 70.0 and coast_dist_km <= 4500.0
+    ):
         threat = "Tsunami Watch"
-    elif eff_mag >= 6.2 and d <= 60.0 and coast_dist_km <= 2200.0:
+    elif (eff_mag >= 6.2 and d <= 60.0 and coast_dist_km <= 2800.0) or (
+        usgs_tsunami_flag == 1 and mag >= 6.2 and coast_dist_km <= 4500.0
+    ):
         threat = "Advisory Monitor"
     else:
         threat = "No Threat"
@@ -183,7 +187,8 @@ def _fetch_seismic_events(
                 nearest_dist_name, dist = _nearest_sl_district(lat, lon)
                 in_sl = 5.5 <= lat <= 10.2 and 79.2 <= lon <= 82.2
                 pga_g, mmi_val, mmi_lbl = _estimate_pga_and_mmi(mag, abs(depth), dist)
-                t_level, f_zone, eta_h, first_coast, runup_m = _classify_fault_and_tsunami(mag, abs(depth), dist, lat, lon)
+                t_flag = int(p.get("tsunami") or 0)
+                t_level, f_zone, eta_h, first_coast, runup_m = _classify_fault_and_tsunami(mag, abs(depth), dist, lat, lon, usgs_tsunami_flag=t_flag)
                 out.append(
                     {
                         "event_id": str(f.get("id") or p.get("unid") or f"{lat}_{lon}_{p.get('time')}"),
@@ -244,7 +249,8 @@ def _fetch_seismic_events(
                 t_ms = p.get("time")
                 t_iso = datetime.fromtimestamp(t_ms / 1000.0, tz=timezone.utc).isoformat() if t_ms else ""
                 pga_g, mmi_val, mmi_lbl = _estimate_pga_and_mmi(mag, abs(depth), dist)
-                t_level, f_zone, eta_h, first_coast, runup_m = _classify_fault_and_tsunami(mag, abs(depth), dist, lat, lon)
+                t_flag = int(p.get("tsunami") or 0)
+                t_level, f_zone, eta_h, first_coast, runup_m = _classify_fault_and_tsunami(mag, abs(depth), dist, lat, lon, usgs_tsunami_flag=t_flag)
                 out.append(
                     {
                         "event_id": str(f.get("id") or f"{lat}_{lon}_{t_ms}"),
@@ -291,11 +297,15 @@ def ingest_earthquakes_and_tsunami() -> dict[str, Any]:
 
     try:
         with httpx.Client(follow_redirects=True) as client:
-            sl_events, src_sl = _fetch_seismic_events(client, 4.0, 11.5, 77.5, 84.0, 2.0, 30, 25, "Near Sri Lanka")
-            io_events, src_io = _fetch_seismic_events(client, -15.0, 25.0, 60.0, 105.0, 4.0, 10, 40, "Indian Ocean")
+            # 1) Local Sri Lanka & immediate shelf (M >= 2.0, 30 days)
+            sl_events, src_sl = _fetch_seismic_events(client, 4.0, 11.5, 77.5, 84.0, 2.0, 30, 30, "Near Sri Lanka")
+            # 2) Regional Indian Ocean including Sumatra-Andaman, Java Trench & Makran (M >= 4.5, 10 days)
+            io_events, src_io = _fetch_seismic_events(client, -18.0, 27.0, 55.0, 122.0, 4.5, 10, 50, "Indian Ocean")
+            # 3) Dedicated full-basin tsunamigenic watch (M >= 5.5, 14 days, 52E-130E) so big Java/Banda/Makran quakes are never crowded out
+            major_events, src_maj = _fetch_seismic_events(client, -22.0, 28.0, 52.0, 130.0, 5.5, 14, 50, "Indian Ocean")
 
         by_id: dict[str, dict[str, Any]] = {}
-        for ev in sl_events + io_events:
+        for ev in sl_events + io_events + major_events:
             by_id[ev["event_id"]] = ev
         all_events = sorted(by_id.values(), key=lambda x: str(x.get("event_time_utc") or ""), reverse=True)
 
@@ -333,9 +343,10 @@ def ingest_earthquakes_and_tsunami() -> dict[str, Any]:
                 max_threat = ev["tsunami_threat_level"]
 
         meta = {
-            "sources": sorted(set(s for s in (src_sl, src_io) if s != "unavailable")),
+            "sources": sorted(set(s for s in (src_sl, src_io, src_maj) if s != "unavailable")),
             "sri_lanka_events_30d": len(sl_events),
             "indian_ocean_events_10d": len(io_events),
+            "major_tsunamigenic_events_14d": len(major_events),
             "total_events": len(all_events),
             "tsunami_overall_status": max_threat,
             "updated_at": now.isoformat(),
