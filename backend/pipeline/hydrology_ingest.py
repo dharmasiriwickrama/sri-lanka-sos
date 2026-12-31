@@ -159,6 +159,8 @@ def _apply_upstream_wave_routing(latest_by_gauge: dict[str, dict[str, Any]]) -> 
     """Propagate upstream river surges across all Sri Lankan multi-gauge basins with travel-time ETAs."""
     for g_rec in latest_by_gauge.values():
         g_rec["upstream_routed_rise_m"] = 0.0
+        g_rec["routing_eta_min_hr"] = None
+        g_rec["routing_eta_max_hr"] = None
         g_rec["routing_eta_summary"] = ""
 
     # Collect active upstream wave contributions per independent branch (prevents serial double-counting)
@@ -166,8 +168,8 @@ def _apply_upstream_wave_routing(latest_by_gauge: dict[str, dict[str, Any]]) -> 
         ds = latest_by_gauge.get(ds_key)
         if not ds:
             continue
-        best_by_branch_24h: dict[str, tuple[float, str]] = {}
-        best_by_branch_72h: dict[str, tuple[float, str]] = {}
+        best_by_branch_24h: dict[str, tuple[float, str, int, int]] = {}
+        best_by_branch_72h: dict[str, tuple[float, str, int, int]] = {}
         for up_key, lag_min, lag_max, gain, branch_id in links:
             up = latest_by_gauge.get(up_key)
             if not up:
@@ -186,12 +188,12 @@ def _apply_upstream_wave_routing(latest_by_gauge: dict[str, dict[str, Any]]) -> 
                     # Always track peak arriving wave in the 72h forecast window
                     prev72 = best_by_branch_72h.get(branch_id)
                     if prev72 is None or routed > prev72[0]:
-                        best_by_branch_72h[branch_id] = (routed, msg)
+                        best_by_branch_72h[branch_id] = (routed, msg, lag_min, lag_max)
                     # Only apply to 24h projection if the wave front arrives within 24 hours
                     if lag_min <= 24:
                         prev24 = best_by_branch_24h.get(branch_id)
                         if prev24 is None or routed > prev24[0]:
-                            best_by_branch_24h[branch_id] = (routed, msg)
+                            best_by_branch_24h[branch_id] = (routed, msg, lag_min, lag_max)
 
         if best_by_branch_72h:
             # Combine independent tributary branches at confluence: dominant + 35% secondary branches (cap 2.8m)
@@ -203,12 +205,16 @@ def _apply_upstream_wave_routing(latest_by_gauge: dict[str, dict[str, Any]]) -> 
                 routed_24 = round(min(2.8, branches_24[0][0] + sum(w[0] * 0.35 for w in branches_24[1:])), 2)
                 top_msgs = " + ".join(w[1] for w in branches_24[:2])
                 display_rise = routed_24
+                eta_min_h, eta_max_h = int(branches_24[0][2]), int(branches_24[0][3])
             else:
                 routed_24 = 0.0
                 top_msgs = " + ".join(w[1] for w in branches_72[:2])
                 display_rise = routed_72
+                eta_min_h, eta_max_h = int(branches_72[0][2]), int(branches_72[0][3])
 
             ds["upstream_routed_rise_m"] = display_rise
+            ds["routing_eta_min_hr"] = eta_min_h
+            ds["routing_eta_max_hr"] = eta_max_h
             ds["routing_eta_summary"] = f"Upstream {top_msgs} -> +{display_rise:.2f}m wave at {ds['gauge']}"
             if routed_24 > 0.0 and ds.get("projected_level_24h_m") is not None:
                 new_proj_24 = round(float(ds["projected_level_24h_m"]) + routed_24, 2)
@@ -721,9 +727,18 @@ def ingest_river_gauges() -> dict[str, Any]:
         pass
     try:
         for sp in query_dicts(
-            "SELECT reservoir, district, receiving_river_basin, storage_pct, spill_m3s, est_downstream_rise_m, spill_status "
-            "FROM reservoir_spillway_live WHERE spill_risk_score >= 80 OR spill_m3s > 0 OR est_downstream_rise_m > 0"
+            "SELECT reservoir, district, receiving_river_basin, storage_pct, spill_m3s, est_downstream_rise_m, spill_status, last_detected_at "
+            "FROM reservoir_spillway_live WHERE (spill_risk_score >= 80 OR spill_m3s > 0 OR est_downstream_rise_m > 0)"
         ):
+            # Enforce strict recency check so stale dam reports never inflate downstream river rises
+            sp_dt_s = str(sp.get("last_detected_at") or "").strip()
+            if sp_dt_s:
+                try:
+                    sp_d = datetime.strptime(sp_dt_s[:10], "%Y-%m-%d").date()
+                    if (now.date() - sp_d).days > 1:
+                        continue
+                except Exception:
+                    pass
             d_sp = str(sp.get("district") or "")
             if d_sp:
                 spilling_dists.add(d_sp)
@@ -740,13 +755,6 @@ def ingest_river_gauges() -> dict[str, Any]:
                 entry["reservoirs"].append(tag)
     except Exception:
         pass
-    for tbl in ("irrigation_reservoirs_live", "mahaweli_reservoirs_live"):
-        try:
-            for rr in query_dicts(f"SELECT district, storage_pct FROM {tbl} WHERE storage_pct >= 95.0"):
-                if rr.get("district"):
-                    spilling_dists.add(str(rr["district"]))
-        except Exception:
-            pass
     latest_by_gauge: dict[str, dict[str, Any]] = {}
 
     # Load Sri Lanka Navy FloodMS 7-day hydrograph trends & fresh open spill gate counts
@@ -760,10 +768,20 @@ def ingest_river_gauges() -> dict[str, Any]:
     except Exception:
         pass
     try:
-        for nr in query_dicts("SELECT district, open_gates FROM navy_reservoirs_live WHERE is_fresh_48h = TRUE AND open_gates > 0"):
+        for nr in query_dicts("SELECT district, open_gates, observed_at FROM navy_reservoirs_live WHERE open_gates > 0"):
             d_k = str(nr.get("district") or "")
-            if d_k:
-                navy_open_gates_by_dist[d_k] = navy_open_gates_by_dist.get(d_k, 0) + int(nr.get("open_gates") or 0)
+            obs_s = str(nr.get("observed_at") or "")
+            if not d_k or not obs_s:
+                continue
+            try:
+                obs_dt = datetime.fromisoformat(obs_s.replace("Z", "+00:00"))
+                if obs_dt.tzinfo is None:
+                    obs_dt = obs_dt.replace(tzinfo=timezone.utc)
+                if (now - obs_dt).total_seconds() > 36 * 3600:
+                    continue
+            except Exception:
+                continue
+            navy_open_gates_by_dist[d_k] = navy_open_gates_by_dist.get(d_k, 0) + int(nr.get("open_gates") or 0)
     except Exception:
         pass
 

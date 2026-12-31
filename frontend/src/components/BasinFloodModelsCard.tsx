@@ -1,9 +1,18 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { Building2, GitBranch, Layers, MapPin, Radio, ShieldCheck, Waves, X } from "lucide-react";
+import { AlertTriangle, Building2, Clock, GitBranch, Layers, MapPin, Radio, ShieldCheck, Waves, X } from "lucide-react";
 import { apiGet } from "@/lib/api";
 import { formatSriLankaDateTime } from "@/lib/time";
+
+function escapeHtml(value: unknown): string {
+  return String(value ?? "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;")
+    .replace(/'/g, "&#39;");
+}
 
 type StageKey = "minor_flood_2m" | "major_flood_4m" | "critical_flood_6m";
 type ViewMode = "live" | StageKey;
@@ -30,26 +39,68 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
   const [geojsonLoading, setGeojsonLoading] = useState(false);
   const [geojsonError, setGeojsonError] = useState<string | null>(null);
   const [liveCorridorNormalNotice, setLiveCorridorNormalNotice] = useState<string | null>(null);
+  const [modalAheadGns, setModalAheadGns] = useState<any[]>([]);
+  const [modalAheadIsLive, setModalAheadIsLive] = useState<boolean>(false);
+  const [modalAheadLoading, setModalAheadLoading] = useState<boolean>(false);
   const mapContainerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<any>(null);
+  const maplibreRef = useRef<any>(null);
+  const activePopupRef = useRef<any>(null);
 
   const basins: any[] = basinModels?.basins || [];
   const corridors: any[] = basinModels?.river_corridors || [];
 
   const isModalOpen = Boolean(selectedBasin || selectedCorridor);
 
+  const buildGnPopupHtml = (gn: any, isLive: boolean) => {
+    const badgeBg = Number(gn.eta_hours_min ?? 99) <= 1 ? "#be123c" : Number(gn.eta_hours_min ?? 99) <= 6 ? "#b45309" : "#0369a1";
+    return `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;line-height:1.45">
+      <div style="font-weight:700;font-size:13px;margin-bottom:2px">${escapeHtml(gn.gn_division)}</div>
+      <div style="font-size:11px;color:#475569;margin-bottom:5px">${escapeHtml(gn.ds_division)} DS • ${escapeHtml(gn.district)}</div>
+      <div style="display:inline-block;padding:2px 6px;border-radius:4px;background:${badgeBg};color:#fff;font-weight:700;font-size:11px;margin-bottom:5px">
+        ${isLive ? "ETA:" : "Est. ETA:"} ${escapeHtml(gn.eta_label)} (${escapeHtml(gn.eta_clock_slst)})
+      </div>
+      <div style="font-size:11px;color:#1e293b"><b>Basis:</b> ${escapeHtml(gn.arrival_basis)}</div>
+      <div style="font-size:11px;color:#475569;margin-top:2px">
+        30m HAND: <b>${escapeHtml(gn.hand_30m_m)}m</b> • Gauge dist: <b>${escapeHtml(gn.distance_from_gauge_km)} km</b>
+      </div>
+      ${gn.reach_name ? `<div style="font-size:10px;color:#64748b;margin-top:2px">${escapeHtml(gn.reach_name)}${gn.gauge ? ` (${escapeHtml(gn.gauge)})` : ""}</div>` : ""}
+    </div>`;
+  };
+
+  const focusGnOnMap = (gn: any) => {
+    const map = mapRef.current;
+    const maplibregl = maplibreRef.current;
+    if (!map || !maplibregl || gn?.lon == null || gn?.lat == null) return;
+    if (activePopupRef.current) {
+      activePopupRef.current.remove();
+      activePopupRef.current = null;
+    }
+    map.flyTo({ center: [Number(gn.lon), Number(gn.lat)], zoom: Math.max(map.getZoom(), 13), duration: 500 });
+    activePopupRef.current = new maplibregl.Popup({ maxWidth: "310px" })
+      .setLngLat([Number(gn.lon), Number(gn.lat)])
+      .setHTML(buildGnPopupHtml(gn, modalAheadIsLive))
+      .addTo(map);
+  };
+
   useEffect(() => {
     if (!isModalOpen || !mapContainerRef.current) return;
     let cancelled = false;
     setGeojsonLoading(true);
+    setModalAheadLoading(true);
     setGeojsonError(null);
     setLiveCorridorNormalNotice(null);
+    setModalAheadGns([]);
+    setModalAheadIsLive(false);
 
     (async () => {
       try {
         const maplibregl = (await import("maplibre-gl")).default;
+        maplibreRef.current = maplibregl;
         let combinedGj: any = { type: "FeatureCollection", features: [] };
         let bbox: [number, number, number, number] = [79.8, 6.0, 81.8, 9.8];
+        let fetchedAheadGns: any[] = [];
+        let fetchedAheadLive = false;
 
         if (selectedCorridor) {
           bbox = selectedCorridor.bbox_wgs84 || bbox;
@@ -59,7 +110,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
           for (const g of gaugesList) {
             const targetStage: StageKey | null =
               mapStage === "live_per_reach"
-                ? ((g.active_stage_key as StageKey) || null)
+                ? ((g.active_stage_key || g.alert_stage_key) as StageKey) || null
                 : mapStage;
             if (!targetStage) continue;
             fetchTasks.push(
@@ -69,12 +120,21 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
             );
           }
 
+          const gnsPromise = apiGet(
+            `/api/v1/hydrology/river-corridors/${encodeURIComponent(selectedCorridor.corridor_key)}/affected-gns?stage=${mapStage}&limit=45`
+          ).catch(() => null);
+
           if (fetchTasks.length === 0 && mapStage === "live_per_reach") {
             setLiveCorridorNormalNotice(
-              `All ${selectedCorridor.total_reaches} reaches along ${selectedCorridor.river_name} are currently Normal (below DMC Alert). Click Minor / Major / Critical Flood above to preview the continuous full-river inundation corridor.`
+              `All ${selectedCorridor.total_reaches} reaches along ${selectedCorridor.river_name} are currently Normal (below DMC Alert). Click Minor / Major / Critical Flood above to preview the continuous full-river inundation corridor & ahead GN ETAs.`
             );
+            const gnsRes = await gnsPromise;
+            fetchedAheadGns = gnsRes?.items || [];
+            fetchedAheadLive = Boolean(gnsRes?.has_active_alert);
           } else {
-            const results = await Promise.all(fetchTasks);
+            const [results, gnsRes] = await Promise.all([Promise.all(fetchTasks), gnsPromise]);
+            fetchedAheadGns = gnsRes?.items || [];
+            fetchedAheadLive = Boolean(gnsRes?.has_active_alert);
             const allFeatures: any[] = [];
             for (const res of results) {
               if (!res?.gj?.features) continue;
@@ -96,13 +156,45 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
         } else if (selectedBasin) {
           bbox = selectedBasin.bbox_wgs84 || bbox;
           const stageToFetch: StageKey = mapStage === "live_per_reach" ? "minor_flood_2m" : mapStage;
-          const gj = await apiGet(
-            `/api/v1/hydrology/basin-models/${encodeURIComponent(selectedBasin.basin_key)}/geojson?stage=${stageToFetch}`
-          );
+          const [gj, gnsRes] = await Promise.all([
+            apiGet(`/api/v1/hydrology/basin-models/${encodeURIComponent(selectedBasin.basin_key)}/geojson?stage=${stageToFetch}`),
+            apiGet(`/api/v1/hydrology/basin-models/${encodeURIComponent(selectedBasin.basin_key)}/affected-gns?stage=${stageToFetch}&limit=35`).catch(() => null),
+          ]);
           combinedGj = gj;
+          fetchedAheadGns = gnsRes?.items || [];
+          fetchedAheadLive = Boolean(gnsRes?.is_live_alert);
         }
 
         if (cancelled || !mapContainerRef.current) return;
+        setModalAheadGns(fetchedAheadGns);
+        setModalAheadIsLive(fetchedAheadLive);
+        setModalAheadLoading(false);
+
+        const gnPointFeatures = fetchedAheadGns
+          .filter((gn) => gn.lat != null && gn.lon != null)
+          .map((gn) => ({
+            type: "Feature" as const,
+            geometry: {
+              type: "Point" as const,
+              coordinates: [Number(gn.lon), Number(gn.lat)],
+            },
+            properties: {
+              gn_code: gn.gn_code,
+              gn_division: gn.gn_division,
+              ds_division: gn.ds_division,
+              district: gn.district,
+              hand_30m_m: gn.hand_30m_m,
+              distance_from_gauge_km: gn.distance_from_gauge_km,
+              eta_hours_min: Number(gn.eta_hours_min ?? 0),
+              eta_hours_max: Number(gn.eta_hours_max ?? 0),
+              eta_label: gn.eta_label,
+              eta_clock_slst: gn.eta_clock_slst,
+              arrival_basis: gn.arrival_basis,
+              reach_name: gn.reach_name || "",
+              gauge: gn.gauge || "",
+            },
+          }));
+        const gnPointCollection = { type: "FeatureCollection" as const, features: gnPointFeatures };
 
         if (mapRef.current) {
           mapRef.current.remove();
@@ -181,7 +273,51 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
             },
           });
 
+          // Ahead Flooding GN Divisions with ETA markers
+          map.addSource("ahead-gns", { type: "geojson", data: gnPointCollection });
+          map.addLayer({
+            id: "ahead-gn-circles",
+            type: "circle",
+            source: "ahead-gns",
+            paint: {
+              "circle-radius": fetchedAheadLive ? 6.5 : 5.5,
+              "circle-color": [
+                "case",
+                ["<=", ["get", "eta_hours_min"], 1.0],
+                "#f43f5e",
+                ["<=", ["get", "eta_hours_min"], 6.0],
+                "#f59e0b",
+                "#06b6d4",
+              ],
+              "circle-stroke-color": "#ffffff",
+              "circle-stroke-width": 1.6,
+              "circle-opacity": 0.95,
+            },
+          });
+
+          map.on("click", "ahead-gn-circles", (e: any) => {
+            const feat = e.features?.[0];
+            if (!feat) return;
+            const props = feat.properties || {};
+            const coords = feat.geometry?.coordinates || [e.lngLat.lng, e.lngLat.lat];
+            if (activePopupRef.current) {
+              activePopupRef.current.remove();
+            }
+            activePopupRef.current = new maplibregl.Popup({ maxWidth: "310px" })
+              .setLngLat(coords)
+              .setHTML(buildGnPopupHtml(props, fetchedAheadLive))
+              .addTo(map);
+          });
+          map.on("mouseenter", "ahead-gn-circles", () => {
+            map.getCanvas().style.cursor = "pointer";
+          });
+          map.on("mouseleave", "ahead-gn-circles", () => {
+            map.getCanvas().style.cursor = "";
+          });
+
           map.on("click", "hand-flood-fill", (e: any) => {
+            const gnHit = map.queryRenderedFeatures(e.point, { layers: ["ahead-gn-circles"] });
+            if (gnHit && gnHit.length > 0) return;
             const props = e.features?.[0]?.properties || {};
             const rangeTxt = props.depth_range_m || fallbackStyle.short;
             const guidance =
@@ -189,16 +325,19 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
             const conf = props.confidence_tier || "30m Bare-Earth FABDEM HAND";
             const areaTxt = props.area_km2 != null ? `${Number(props.area_km2).toFixed(2)} km²` : "";
             const reachHeader = props.reach_name
-              ? `<div style="font-size:11px;color:#0369a1;font-weight:600;margin-bottom:2px">${props.reach_name} (${props.live_gauge || "Local Gauge"}: ${props.live_status || "Normal"})</div>`
+              ? `<div style="font-size:11px;color:#0369a1;font-weight:600;margin-bottom:2px">${escapeHtml(props.reach_name)} (${escapeHtml(props.live_gauge || "Local Gauge")}: ${escapeHtml(props.live_status || "Normal")})</div>`
               : "";
-            new maplibregl.Popup({ maxWidth: "300px" })
+            if (activePopupRef.current) {
+              activePopupRef.current.remove();
+            }
+            activePopupRef.current = new maplibregl.Popup({ maxWidth: "300px" })
               .setLngLat(e.lngLat)
               .setHTML(
                 `<div style="font-family:sans-serif;font-size:12px;color:#0f172a;line-height:1.4">
                   ${reachHeader}
-                  <div style="font-weight:700;margin-bottom:3px">Flood Depth: ${rangeTxt}</div>
-                  <div style="margin-bottom:4px">${guidance}</div>
-                  <div style="font-size:11px;color:#475569">Confidence: <b>${conf}</b>${areaTxt ? ` • Band area: ${areaTxt}` : ""}</div>
+                  <div style="font-weight:700;margin-bottom:3px">Flood Depth: ${escapeHtml(rangeTxt)}</div>
+                  <div style="margin-bottom:4px">${escapeHtml(guidance)}</div>
+                  <div style="font-size:11px;color:#475569">Confidence: <b>${escapeHtml(conf)}</b>${areaTxt ? ` • Band area: ${areaTxt}` : ""}</div>
                 </div>`
               )
               .addTo(map);
@@ -221,12 +360,19 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
       } catch (err: any) {
         if (!cancelled) setGeojsonError(err?.message || "Failed to load 30m HAND flood polygon");
       } finally {
-        if (!cancelled) setGeojsonLoading(false);
+        if (!cancelled) {
+          setGeojsonLoading(false);
+          setModalAheadLoading(false);
+        }
       }
     })();
 
     return () => {
       cancelled = true;
+      if (activePopupRef.current) {
+        activePopupRef.current.remove();
+        activePopupRef.current = null;
+      }
       if (mapRef.current) {
         mapRef.current.remove();
         mapRef.current = null;
@@ -256,7 +402,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
   const openCorridorMap = (c: any) => {
     setSelectedBasin(null);
     if (viewMode === "live") {
-      setMapStage(c.active_reaches_count > 0 ? "live_per_reach" : "major_flood_4m");
+      setMapStage(c.active_reaches_count > 0 || c.has_active_alert ? "live_per_reach" : "major_flood_4m");
     } else {
       setMapStage(viewMode);
     }
@@ -268,7 +414,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
     setSelectedCorridor(null);
   };
 
-  const activeFloodCount = basins.filter((b) => Boolean(b.active_hand_scenario)).length;
+  const activeFloodCount = basins.filter((b) => Boolean(b.active_hand_scenario || b.is_flood_alert_active)).length;
   const filteredBasins = basinSearch.trim()
     ? basins.filter((b) => {
         const q = basinSearch.trim().toLowerCase();
@@ -445,6 +591,48 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                         ⚡ {uniqueGauges.find((g: any) => g.routing_eta_summary)?.routing_eta_summary}
                       </div>
                     )}
+
+                    {(c.has_active_alert || (c.ahead_flooding_gns || []).length > 0) && (
+                      <div className="rounded-lg border border-rose-500/35 bg-rose-950/35 p-2 space-y-1.5 mt-1">
+                        <div className="flex items-center justify-between gap-2 text-[10px] font-semibold text-rose-200">
+                          <span className="inline-flex items-center gap-1">
+                            <AlertTriangle className="w-3 h-3 text-amber-300 shrink-0" />
+                            Flooding GN Divisions Ahead &amp; Time to Reach (ETA)
+                          </span>
+                          <span className="font-mono text-amber-200 shrink-0">
+                            {c.ahead_gns_count ?? (c.ahead_flooding_gns || []).length} GNs
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 sm:grid-cols-2 gap-1">
+                          {(c.ahead_flooding_gns || []).slice(0, 6).map((gn: any) => (
+                            <div
+                              key={gn.gn_code}
+                              className="rounded bg-slate-950/80 border border-slate-800/90 px-2 py-1 text-[10px] flex items-center justify-between gap-1.5"
+                              title={`${gn.gn_division} (${gn.ds_division} DS, ${gn.district}) • ${gn.arrival_basis} • 30m HAND ${gn.hand_30m_m}m`}
+                            >
+                              <div className="min-w-0">
+                                <div className="font-semibold text-white truncate">{gn.gn_division}</div>
+                                <div className="text-[9px] text-slate-400 truncate">
+                                  {gn.ds_division} • {gn.district}
+                                </div>
+                              </div>
+                              <div className="text-right font-mono shrink-0">
+                                <div
+                                  className={
+                                    Number(gn.eta_hours_min ?? 99) <= 1
+                                      ? "text-rose-300 font-bold"
+                                      : "text-amber-300 font-semibold"
+                                  }
+                                >
+                                  {gn.eta_label}
+                                </div>
+                                <div className="text-[9px] text-slate-400">{gn.eta_clock_slst}</div>
+                              </div>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
 
                   <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-800/80">
@@ -542,6 +730,28 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                             ⚡ {b.routing_eta_summary}
                           </div>
                         )}
+                        {(b.is_flood_alert_active || (b.ahead_flooding_gns || []).length > 0) && (
+                          <div className="mt-1.5 rounded-lg border border-rose-500/35 bg-rose-950/35 px-2 py-1.5 space-y-1">
+                            <div className="text-[10px] font-semibold text-rose-200 flex items-center gap-1">
+                              <Clock className="w-3 h-3 text-amber-300 shrink-0" />
+                              Flooding GN Divisions Ahead (Arrival ETA):
+                            </div>
+                            <div className="flex flex-wrap gap-1">
+                              {(b.ahead_flooding_gns || []).slice(0, 4).map((gn: any) => (
+                                <span
+                                  key={gn.gn_code}
+                                  className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-950/85 border border-amber-500/30 text-amber-200"
+                                  title={`${gn.gn_division} (${gn.ds_division} DS, ${gn.district}) • ${gn.eta_clock_slst} • ${gn.arrival_basis}`}
+                                >
+                                  <b className="text-white">{gn.gn_division}</b>{" "}
+                                  <span className={Number(gn.eta_hours_min ?? 99) <= 1 ? "text-rose-300 font-bold" : "text-amber-300"}>
+                                    ({gn.eta_label})
+                                  </span>
+                                </span>
+                              ))}
+                            </div>
+                          </div>
+                        )}
                       </td>
                       <td className="py-2 pr-3 font-mono">
                         {roc != null ? (
@@ -553,8 +763,16 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
                         )}
                       </td>
                       {viewMode === "live" && !sc ? (
-                        <td colSpan={4} className="py-2 pr-3 text-[11px] text-emerald-300/90 font-mono">
-                          Normal (Below DMC Alert — No active overbank flood; switch to Sim buttons to preview stages)
+                        <td colSpan={4} className="py-2 pr-3 text-[11px] font-mono">
+                          {b.is_flood_alert_active ? (
+                            <span className="text-amber-300">
+                              Incoming Flood Watch ({b.projected_stage_24h !== "Normal" ? `24h ${b.projected_stage_24h}` : "Upstream Routed Wave"}) — Open 30m Map for all ahead GNs &amp; ETAs
+                            </span>
+                          ) : (
+                            <span className="text-emerald-300/90">
+                              Normal (Below DMC Alert — No active overbank flood; switch to Sim buttons to preview stages)
+                            </span>
+                          )}
                         </td>
                       ) : (
                         <>
@@ -690,7 +908,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
               </div>
             </div>
 
-            <div className="relative w-full h-[430px] sm:h-[500px] bg-slate-950">
+            <div className="relative w-full h-[330px] sm:h-[390px] bg-slate-950 shrink-0">
               <div ref={mapContainerRef} className="w-full h-full" />
               {geojsonLoading && (
                 <div className="absolute inset-0 bg-slate-950/60 flex items-center justify-center text-xs text-cyan-200 font-mono">
@@ -711,24 +929,110 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
               )}
             </div>
 
-            <div className="px-4 py-2 border-t border-slate-800 bg-slate-900/95 text-[11px] flex flex-wrap items-center justify-between gap-2">
+            <div className="px-4 py-2 border-t border-slate-800 bg-slate-900/95 text-[11px] flex flex-wrap items-center justify-between gap-2 shrink-0">
               <div className="flex flex-wrap items-center gap-3 text-slate-200">
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-3 h-3 rounded-sm bg-sky-400 inline-block" />
-                  <b>0.25–0.5m</b> Ankle–Knee (Roads risky)
+                  <b>0.25–0.5m</b> Ankle–Knee
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-3 h-3 rounded-sm bg-blue-600 inline-block" />
-                  <b>0.5–1.5m</b> Waist–Chest (Move upstairs)
+                  <b>0.5–1.5m</b> Waist–Chest
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span className="w-3 h-3 rounded-sm bg-purple-600 border border-rose-500 inline-block" />
-                  <b>&gt;1.5m</b> Severe (Evacuate)
+                  <b>&gt;1.5m</b> Severe
+                </span>
+                <span className="inline-flex items-center gap-1.5 text-amber-200">
+                  <span className="w-2.5 h-2.5 rounded-full bg-rose-500 border border-white inline-block" />
+                  <span>GN &le;1h</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-amber-500 border border-white inline-block ml-1" />
+                  <span>GN 1–6h</span>
+                  <span className="w-2.5 h-2.5 rounded-full bg-cyan-500 border border-white inline-block ml-1" />
+                  <span>GN &gt;6h</span>
                 </span>
               </div>
               <span className="font-mono text-[10px] text-rose-300">
-                Emergency DMC Hotline: <b>117</b> • Click shaded zone for reach, confidence &amp; guidance
+                DMC Hotline: <b>117</b> • Click any GN dot or shaded zone for arrival ETA &amp; depth
               </span>
+            </div>
+
+            {/* Ahead Flooding GN Divisions & Flood Arrival Time (ETA) Panel */}
+            <div className="px-4 py-2.5 border-t border-slate-800 bg-slate-950/85 space-y-2 overflow-y-auto max-h-[195px]">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div className="text-xs font-semibold text-white flex items-center gap-1.5">
+                  <Clock className="w-3.5 h-3.5 text-amber-300" />
+                  <span>Flooding GN Divisions Ahead &amp; Time to Reach (ETA)</span>
+                  <span
+                    className={`text-[10px] font-mono px-1.5 py-0.5 rounded border ${
+                      modalAheadIsLive
+                        ? "bg-rose-500/20 text-rose-200 border-rose-400/40"
+                        : "bg-cyan-500/15 text-cyan-200 border-cyan-500/35"
+                    }`}
+                  >
+                    {modalAheadIsLive ? "LIVE ALERT ETA (SLST)" : "STAGE PREVIEW ETA"} • {modalAheadGns.length} GNs
+                  </span>
+                </div>
+                <span className="text-[10px] text-slate-400">Click any GN row to zoom &amp; pin on map</span>
+              </div>
+
+              {modalAheadLoading ? (
+                <div className="text-[11px] font-mono text-slate-400 py-2">Computing 30m FABDEM valley-floor GN divisions &amp; flood-wave arrival ETAs...</div>
+              ) : modalAheadGns.length === 0 ? (
+                <div className="text-[11px] text-slate-400 py-1">
+                  {mapStage === "live_per_reach"
+                    ? "No active flood alert reaches along this river right now. Select Minor, Major, or Critical Flood above to preview GN divisions ahead and arrival times."
+                    : "No valley-floor GN centroids matched within this stage footprint."}
+                </div>
+              ) : (
+                <div className="overflow-x-auto">
+                  <table className="w-full text-[11px] text-left">
+                    <thead className="text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-950">
+                      <tr>
+                        <th className="py-1 pr-2">GN Division (DS • District)</th>
+                        <th className="py-1 pr-2">Time to Reach (ETA)</th>
+                        <th className="py-1 pr-2">Est. Arrival (SLST)</th>
+                        <th className="py-1 pr-2">30m HAND</th>
+                        <th className="py-1">Dist. • Basis</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y divide-slate-800/70">
+                      {modalAheadGns.map((gn: any) => (
+                        <tr
+                          key={gn.gn_code}
+                          onClick={() => focusGnOnMap(gn)}
+                          className="hover:bg-slate-800/60 cursor-pointer transition"
+                        >
+                          <td className="py-1 pr-2">
+                            <div className="font-semibold text-white">{gn.gn_division}</div>
+                            <div className="text-[10px] text-slate-400">
+                              {gn.ds_division} DS • {gn.district}
+                            </div>
+                          </td>
+                          <td className="py-1 pr-2 font-mono whitespace-nowrap">
+                            <span
+                              className={
+                                Number(gn.eta_hours_min ?? 99) <= 1
+                                  ? "text-rose-300 font-bold"
+                                  : Number(gn.eta_hours_min ?? 99) <= 6
+                                  ? "text-amber-300 font-semibold"
+                                  : "text-cyan-300"
+                              }
+                            >
+                              {gn.eta_label}
+                            </span>
+                          </td>
+                          <td className="py-1 pr-2 font-mono text-slate-200 whitespace-nowrap">{gn.eta_clock_slst}</td>
+                          <td className="py-1 pr-2 font-mono text-sky-300 whitespace-nowrap">{gn.hand_30m_m} m</td>
+                          <td className="py-1 text-[10px] text-slate-300">
+                            <span className="font-mono text-slate-200">{gn.distance_from_gauge_km} km</span> • {gn.arrival_basis}
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              )}
             </div>
 
             {selectedCorridor ? (

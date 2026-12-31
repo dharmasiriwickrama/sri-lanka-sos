@@ -9,7 +9,7 @@
 """
 from __future__ import annotations
 
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 import json
 from typing import Any
 from fastapi import APIRouter, Query
@@ -20,7 +20,9 @@ from app.db_duckdb import query_dicts
 from app.db_sqlite import SessionLocal
 from app.models import Dataset
 from app.services.intelligence import get_gn_division_ml_risks
-from pipeline.extended_hazards_ingest import run_all_extended_hazards
+from pipeline.extended_hazards_ingest import parse_reservoir_report_date, run_all_extended_hazards
+
+SLST = timezone(timedelta(hours=5, minutes=30))
 
 router = APIRouter(prefix="/hazards/extended", tags=["Extended Multi-Hazard Intelligence"])
 
@@ -101,20 +103,41 @@ def lightning_risk() -> dict[str, Any]:
     }
 
 
+def _filter_recent_spillway_rows(rows: list[dict[str, Any]], max_age_days: int = 1) -> list[dict[str, Any]]:
+    """Dynamically verify every reservoir row's report date is <= max_age_days old in SLST."""
+    today_slst = datetime.now(SLST).date()
+    out: list[dict[str, Any]] = []
+    for r in rows:
+        if r.get("is_recent") is False:
+            continue
+        dt_val = r.get("last_detected_at") or r.get("report_date")
+        _, age_days, _ = parse_reservoir_report_date(dt_val, today_slst)
+        if age_days is not None and 0 <= age_days <= max_age_days:
+            out.append(r)
+    return out
+
+
 @router.get("/reservoir-spillway")
 def reservoir_spillway_risk() -> dict[str, Any]:
     rows = _safe_query("SELECT * FROM reservoir_spillway_live ORDER BY spill_risk_score DESC, est_downstream_rise_m DESC, storage_pct DESC")
+    recent_rows = _filter_recent_spillway_rows(rows, max_age_days=1)
     st = _ds_meta("reservoir_spillway_risk")
+    latest_dt = max((str(r.get("last_detected_at") or "") for r in recent_rows), default=None) or st["last_updated_at"]
+    runtime_excluded = max(0, len(rows) - len(recent_rows))
     return {
         "product_type": "reservoir_spillway_dam_release_risk",
         "is_official_warning": False,
-        "last_detected_at": rows[0]["last_detected_at"] if rows else st["last_updated_at"],
+        "last_detected_at": latest_dt,
         "last_updated_at": st["last_updated_at"],
-        "spilling_or_high_count": sum(1 for r in rows if int(r.get("spill_risk_score") or 0) >= 80),
-        "downstream_impact_count": sum(1 for r in rows if float(r.get("est_downstream_rise_m") or 0.0) > 0.0),
-        "count": len(rows),
-        "items": rows,
-        "disclaimer": "Live Mahaweli WMS & Irrigation Dept reservoir storage levels coupled with downstream river gauges. Official spill gate releases are issued by the Irrigation Dept & Mahaweli Authority.",
+        "stale_excluded_count": max(int(st["metadata"].get("stale_excluded_count") or 0), runtime_excluded),
+        "spilling_or_high_count": sum(1 for r in recent_rows if int(r.get("spill_risk_score") or 0) >= 80),
+        "downstream_impact_count": sum(1 for r in recent_rows if float(r.get("est_downstream_rise_m") or 0.0) > 0.0),
+        "count": len(recent_rows),
+        "items": recent_rows,
+        "disclaimer": (
+            "Recent (<=24-36h SLST) Mahaweli WMS & Irrigation Dept reservoir storage levels coupled with downstream river gauges; "
+            "outdated dam reports (>=2 days old) are excluded. Official spill releases are issued by Irrigation Dept & MASL."
+        ),
     }
 
 
@@ -435,8 +458,9 @@ def affected_gn_divisions(
                 columns=["gn_code", "name", "ds_division", "district", "lat", "lon", "elev_m", "slope_deg"],
             )
             if h == "reservoir_spillway":
-                sp_rows = _safe_query(
-                    "SELECT reservoir, district, receiving_river_basin, spill_status, est_downstream_rise_m FROM reservoir_spillway_live WHERE spill_risk_score >= 80"
+                sp_rows = _filter_recent_spillway_rows(
+                    _safe_query("SELECT * FROM reservoir_spillway_live WHERE spill_risk_score >= 80"),
+                    max_age_days=1,
                 )
                 dist_res: dict[str, list[str]] = {}
                 for sr in sp_rows:

@@ -30,7 +30,7 @@ def _get_dataset_meta(slug: str) -> dict[str, Any]:
 
 @router.get("/earthquakes")
 def list_earthquakes(sri_lanka_only: bool = Query(default=False)) -> dict[str, Any]:
-    """Live earthquakes in Sri Lanka (30d, M>=2.0) and Indian Ocean basin (10d, M>=4.0)."""
+    """Live earthquakes in Sri Lanka (30d, M>=2.0) and full Indian Ocean basin incl. Java–Sunda Trench & Makran (52E-130E)."""
     try:
         if sri_lanka_only:
             rows = query_dicts("SELECT * FROM earthquakes_live WHERE in_sri_lanka = TRUE ORDER BY event_time_utc DESC")
@@ -44,7 +44,7 @@ def list_earthquakes(sri_lanka_only: bool = Query(default=False)) -> dict[str, A
     return {
         "product_type": "live_seismic_monitoring",
         "sources": st["metadata"].get("sources", ["EMSC", "USGS"]),
-        "auto_refresh_minutes": 15,
+        "auto_refresh_minutes": 5,
         "last_updated_at": st["last_updated_at"],
         "freshness_status": st["freshness_status"],
         "sri_lanka_count_30d": len(sl_rows),

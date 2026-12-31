@@ -1,15 +1,189 @@
 """Live Sri Lanka River Water Levels, Flood Stage Outlook, Major/Medium Reservoirs, and Mahaweli WMS Predictions."""
 from __future__ import annotations
 
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 import json
+import math
+import re
 from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
 
+from app.config import settings
 from app.db_duckdb import query_dicts
 from app.services.flood_footprints import compute_realistic_flood_footprints
 from pipeline.hydrology_ingest import run_all_hydrology_ingestion
+
+SLST = timezone(timedelta(hours=5, minutes=30))
+_GN_MASTER_CACHE: dict[str, Any] = {"mtime": None, "df": None}
+
+
+def _load_gn_master_df():
+    """Cached lightweight 14,043-GN table with 30m FABDEM elevation, slope & local HAND (<3 MB RAM)."""
+    import pandas as pd
+    import pyarrow.parquet as pq
+
+    p = settings.analytics_dir / "sri_lanka_gn_master.parquet"
+    if not p.exists():
+        return None
+    mt = p.stat().st_mtime
+    if _GN_MASTER_CACHE["mtime"] == mt and _GN_MASTER_CACHE["df"] is not None:
+        return _GN_MASTER_CACHE["df"]
+    avail = set(pq.read_schema(p).names)
+    cols = [c for c in ("gn_code", "name", "ds_division", "district", "lat", "lon", "elev_m", "slope_deg", "hand_30m_m") if c in avail]
+    df = pd.read_parquet(p, columns=cols)
+    _GN_MASTER_CACHE["mtime"] = mt
+    _GN_MASTER_CACHE["df"] = df
+    return df
+
+
+def _haversine_km(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    r = 6371.0
+    p1, p2 = math.radians(lat1), math.radians(lat2)
+    dp, dl = math.radians(lat2 - lat1), math.radians(lon2 - lon1)
+    a = math.sin(dp / 2.0) ** 2 + math.cos(p1) * math.cos(p2) * math.sin(dl / 2.0) ** 2
+    return 2.0 * r * math.asin(min(1.0, math.sqrt(a)))
+
+
+def _fmt_eta_clock_slst(now_utc: datetime, h_min: float, h_max: float, is_live_alert: bool) -> str:
+    if not is_live_alert:
+        return "From gauge overbank"
+    if h_min <= 0.25 and h_max <= 1.25:
+        return "Now (Imminent)"
+    now_sl = now_utc.astimezone(SLST)
+    t1 = (now_sl + timedelta(hours=h_min)).strftime("%I:%M %p").lstrip("0")
+    t2 = (now_sl + timedelta(hours=h_max)).strftime("%I:%M %p").lstrip("0")
+    return f"~{t1} – {t2} SLST"
+
+
+def _compute_ahead_flooding_gns(
+    bbox_wgs84: list[float],
+    matched_gauge: dict[str, Any] | None,
+    reach_key: str,
+    reach_name: str,
+    stage_key: str,
+    is_live_alert: bool,
+    limit: int = 15,
+) -> list[dict[str, Any]]:
+    """Identify lowland floodplain GN divisions ahead in a 30m HAND reach with estimated flood-wave arrival ETAs."""
+    import numpy as np
+    import pandas as pd
+
+    df = _load_gn_master_df()
+    if df is None or df.empty or len(bbox_wgs84) != 4:
+        return []
+
+    west, south, east, north = [float(x) for x in bbox_wgs84]
+    sub = df[(df["lon"] >= west) & (df["lon"] <= east) & (df["lat"] >= south) & (df["lat"] <= north)].copy()
+    if sub.empty:
+        return []
+
+    elev = pd.to_numeric(sub["elev_m"], errors="coerce").fillna(50.0).to_numpy(dtype=float)
+    slope = pd.to_numeric(sub["slope_deg"], errors="coerce").fillna(3.0).to_numpy(dtype=float)
+    if "hand_30m_m" in sub.columns:
+        h30 = pd.to_numeric(sub["hand_30m_m"], errors="coerce").to_numpy(dtype=float)
+        val_floor = float(np.percentile(elev, 12)) if len(elev) else 0.0
+        hand = np.where(np.isfinite(h30), np.clip(h30, 0.0, 500.0), np.clip(elev - val_floor, 0.0, 500.0))
+    else:
+        val_floor = float(np.percentile(elev, 12)) if len(elev) else 0.0
+        hand = np.clip(elev - val_floor, 0.0, 500.0)
+
+    sub["eff_hand"] = hand
+    sub["eff_slope"] = slope
+    sub["eff_elev"] = elev
+
+    hand_cap = 4.0 if stage_key == "minor_flood_2m" else 6.5 if stage_key == "major_flood_4m" else 9.5
+    floodable = sub[(sub["eff_hand"] <= hand_cap) & (sub["eff_slope"] <= 8.5)]
+    if len(floodable) < 4:
+        # Steep highland gorge reaches: take lowest-HAND valley-floor GNs
+        q25 = float(np.percentile(hand, 25)) if len(hand) else hand_cap
+        floodable = sub[sub["eff_hand"] <= max(hand_cap, q25)]
+    if floodable.empty:
+        return []
+
+    g_lat = float(matched_gauge["lat"]) if (matched_gauge and matched_gauge.get("lat") is not None) else (south + north) / 2.0
+    g_lon = float(matched_gauge["lon"]) if (matched_gauge and matched_gauge.get("lon") is not None) else (west + east) / 2.0
+    g_name = str(matched_gauge.get("gauge") or "") if matched_gauge else ""
+    live_status = str(matched_gauge.get("current_stage") or "Normal") if matched_gauge else "Normal"
+    proj_stage = str(matched_gauge.get("projected_stage_24h") or "Normal") if matched_gauge else "Normal"
+    routed_rise = float(matched_gauge.get("upstream_routed_rise_m") or 0.0) if matched_gauge else 0.0
+    rate_hr = float(matched_gauge.get("rate_of_rise_m_per_hr") or 0.0) if matched_gauge else 0.0
+    wl_m = float(matched_gauge["water_level_m"]) if (matched_gauge and matched_gauge.get("water_level_m") is not None) else None
+    alert_m = float(matched_gauge["alert_level_m"]) if (matched_gauge and matched_gauge.get("alert_level_m") is not None) else None
+
+    r_eta_min = matched_gauge.get("routing_eta_min_hr") if matched_gauge else None
+    r_eta_max = matched_gauge.get("routing_eta_max_hr") if matched_gauge else None
+    if (r_eta_min is None or r_eta_max is None) and matched_gauge and matched_gauge.get("routing_eta_summary"):
+        m_lag = re.search(r"~(\d+)-(\d+)h", str(matched_gauge["routing_eta_summary"]))
+        if m_lag:
+            r_eta_min, r_eta_max = int(m_lag.group(1)), int(m_lag.group(2))
+
+    # Flood-wave celerity: faster in steep foothills (~6.0 km/h) vs flat coastal floodplains (~4.2 km/h)
+    celerity_kmh = 6.0 if float(np.median(elev)) > 80.0 else 4.2
+    now_utc = datetime.now(timezone.utc)
+
+    items: list[dict[str, Any]] = []
+    for row in floodable.itertuples(index=False):
+        dkm = round(_haversine_km(g_lat, g_lon, float(row.lat), float(row.lon)), 1)
+        hm = round(float(row.eff_hand), 1)
+        hand_lag_h = max(0.0, hm - 1.5) * 0.35
+
+        if is_live_alert and live_status in ("Alert", "Minor Flood", "Major Flood"):
+            if dkm <= 3.0 and hm <= 2.5:
+                h_min, h_max = 0.0, 1.0
+                eta_lbl = "Flooding Now (0–1h)"
+            else:
+                spread_h = dkm / celerity_kmh + hand_lag_h
+                h_min = round(max(0.5, spread_h * 0.85), 1)
+                h_max = round(max(h_min + 1.0, spread_h * 1.25 + 0.7), 1)
+                eta_lbl = f"~{h_min:g}–{h_max:g}h"
+            basis = f"Active {live_status} Overbank Spread"
+        elif is_live_alert and routed_rise >= 0.20 and r_eta_min is not None and r_eta_max is not None:
+            h_min = round(max(0.5, float(r_eta_min) + dkm / (celerity_kmh * 1.25)), 1)
+            h_max = round(max(h_min + 1.5, float(r_eta_max) + dkm / (celerity_kmh * 0.9) + hand_lag_h), 1)
+            eta_lbl = f"~{h_min:g}–{h_max:g}h"
+            basis = f"Upstream Routed Wave (+{routed_rise:.2f}m)"
+        elif is_live_alert and proj_stage in ("Alert", "Minor Flood", "Major Flood"):
+            if rate_hr >= 0.02 and wl_m is not None and alert_m is not None and alert_m > wl_m:
+                base_h = max(1.0, min(20.0, (alert_m - wl_m) / rate_hr))
+            else:
+                base_h = 6.0
+            h_min = round(base_h + dkm / (celerity_kmh * 1.2), 1)
+            h_max = round(min(24.0, base_h + 4.0 + dkm / celerity_kmh + hand_lag_h), 1)
+            eta_lbl = f"~{h_min:g}–{h_max:g}h"
+            basis = f"24h Projected {proj_stage}"
+        else:
+            h_min = round(max(0.5, dkm / (celerity_kmh * 1.2) + hand_lag_h * 0.7), 1)
+            h_max = round(h_min + 1.5 + dkm / (celerity_kmh * 2.5), 1)
+            eta_lbl = f"~{h_min:g}–{h_max:g}h"
+            basis = "Est. From Gauge Overbank"
+
+        items.append(
+            {
+                "gn_code": str(row.gn_code),
+                "gn_division": str(row.name),
+                "ds_division": str(row.ds_division),
+                "district": str(row.district),
+                "lat": round(float(row.lat), 5),
+                "lon": round(float(row.lon), 5),
+                "hand_30m_m": hm,
+                "elev_m": round(float(row.eff_elev), 1),
+                "slope_deg": round(float(row.eff_slope), 1),
+                "distance_from_gauge_km": dkm,
+                "eta_hours_min": h_min,
+                "eta_hours_max": h_max,
+                "eta_label": eta_lbl,
+                "eta_clock_slst": _fmt_eta_clock_slst(now_utc, h_min, h_max, is_live_alert),
+                "arrival_basis": basis,
+                "reach_key": reach_key,
+                "reach_name": reach_name.replace(", Sri Lanka", ""),
+                "gauge": g_name,
+            }
+        )
+
+    items.sort(key=lambda x: (x["eta_hours_min"], x["hand_30m_m"], x["distance_from_gauge_km"]))
+    return items[:limit]
 
 router = APIRouter(prefix="/hydrology", tags=["Live Rivers, Floods & Reservoirs"])
 
@@ -258,10 +432,23 @@ def _build_river_corridors(basins_out: list[dict[str, Any]]) -> list[dict[str, A
             key=lambda s: _STAGE_SEVERITY_RANK.get(s, 0),
         )
         active_reaches = [r for r in reaches if r.get("active_hand_scenario")]
+        alert_reaches = [r for r in reaches if r.get("is_flood_alert_active")]
+        corridor_ahead_gns: list[dict[str, Any]] = []
+        seen_gn_codes: set[str] = set()
+        for r in alert_reaches:
+            for gn_it in r.get("ahead_flooding_gns") or []:
+                gc = str(gn_it.get("gn_code") or "")
+                if gc and gc not in seen_gn_codes:
+                    seen_gn_codes.add(gc)
+                    corridor_ahead_gns.append(gn_it)
+        corridor_ahead_gns.sort(key=lambda x: (x["eta_hours_min"], x["hand_30m_m"], x["distance_from_gauge_km"]))
         gauges = []
         seen_gauges: set[str] = set()
         for r in reaches:
             gname = str(r.get("live_gauge_matched") or r.get("reference_gauge") or "")
+            act_sc = (r.get("active_hand_scenario") or {}).get("scenario")
+            proj_sc = (r.get("projected_24h_hand_scenario") or {}).get("scenario")
+            alert_sc = act_sc or proj_sc or ("minor_flood_2m" if r.get("is_flood_alert_active") else None)
             gauges.append(
                 {
                     "reach_key": r["basin_key"],
@@ -270,7 +457,9 @@ def _build_river_corridors(basins_out: list[dict[str, Any]]) -> list[dict[str, A
                     "water_level_m": r.get("live_water_level_m"),
                     "live_status": r.get("live_status", "Normal"),
                     "hydrograph_trend": r.get("hydrograph_trend", "Steady"),
-                    "active_stage_key": (r.get("active_hand_scenario") or {}).get("scenario"),
+                    "active_stage_key": act_sc,
+                    "alert_stage_key": alert_sc,
+                    "is_flood_alert_active": bool(r.get("is_flood_alert_active")),
                     "routing_eta_summary": r.get("routing_eta_summary", ""),
                     "duplicate_gauge": gname in seen_gauges,
                 }
@@ -310,6 +499,9 @@ def _build_river_corridors(basins_out: list[dict[str, Any]]) -> list[dict[str, A
                 "reach_keys": [r["basin_key"] for r in reaches],
                 "total_reaches": len(reaches),
                 "active_reaches_count": len(active_reaches),
+                "has_active_alert": len(alert_reaches) > 0,
+                "ahead_gns_count": len(corridor_ahead_gns),
+                "ahead_flooding_gns": corridor_ahead_gns[:20],
                 "live_worst_status": worst_status,
                 "bbox_wgs84": [round(west, 4), round(south, 4), round(east, 4), round(north, 4)],
                 "gauges": gauges,
@@ -424,6 +616,31 @@ def live_30m_basin_models() -> dict[str, Any]:
                     bg_row = v_bg
                     break
 
+        routed_rise_m = float(matched.get("upstream_routed_rise_m") or 0.0) if matched else 0.0
+        is_alert_active = (
+            live_stage_str in ("Alert", "Minor Flood", "Major Flood")
+            or proj_stage_str in ("Alert", "Minor Flood", "Major Flood")
+            or routed_rise_m >= 0.20
+        )
+        alert_stage_key = (
+            (active_scenario or {}).get("scenario")
+            or (projected_24h_scenario or {}).get("scenario")
+            or "minor_flood_2m"
+        )
+        ahead_gns = (
+            _compute_ahead_flooding_gns(
+                bundle["bbox_wgs84"],
+                matched,
+                bkey,
+                bundle["name"],
+                alert_stage_key,
+                is_live_alert=True,
+                limit=12,
+            )
+            if is_alert_active
+            else []
+        )
+
         basins_out.append(
             {
                 "basin_key": bkey,
@@ -435,6 +652,7 @@ def live_30m_basin_models() -> dict[str, Any]:
                 "live_water_level_m": live_level_m,
                 "live_rise_above_baseflow_m": live_rise_m,
                 "projected_level_24h_m": proj_24h_m,
+                "projected_stage_24h": proj_stage_str,
                 "hydrograph_trend": matched.get("hydrograph_trend", "Steady") if matched else "Steady",
                 "delta_24h_m": matched.get("delta_24h_m", 0.0) if matched else 0.0,
                 "rate_of_rise_m_per_hr": matched.get("rate_of_rise_m_per_hr", 0.0) if matched else 0.0,
@@ -445,9 +663,13 @@ def live_30m_basin_models() -> dict[str, Any]:
                 "basin_wettest_station": str(bg_row["wettest_station"]) if bg_row else None,
                 "navy_open_gates_in_district": matched.get("navy_open_gates_in_district", 0) if matched else 0,
                 "active_navy_incidents_in_basin": len(basin_incidents),
-                "upstream_routed_rise_m": matched.get("upstream_routed_rise_m", 0.0) if matched else 0.0,
+                "upstream_routed_rise_m": routed_rise_m,
+                "routing_eta_min_hr": matched.get("routing_eta_min_hr") if matched else None,
+                "routing_eta_max_hr": matched.get("routing_eta_max_hr") if matched else None,
                 "routing_eta_summary": matched.get("routing_eta_summary", "") if matched else "",
                 "live_status": live_stage_str,
+                "is_flood_alert_active": is_alert_active,
+                "ahead_flooding_gns": ahead_gns,
                 "active_hand_scenario": active_scenario,
                 "projected_24h_hand_scenario": projected_24h_scenario,
                 "all_scenarios": scenarios,
@@ -492,11 +714,112 @@ def basin_model_stage_geojson(
     )
 
 
+@router.get("/basin-models/{basin_key}/affected-gns")
+def basin_model_affected_gns(
+    basin_key: str,
+    stage: str = Query(default="minor_flood_2m", pattern="^(minor_flood_2m|major_flood_4m|critical_flood_6m)$"),
+    limit: int = Query(default=40, ge=5, le=120),
+) -> dict[str, Any]:
+    """Return flood-prone GN divisions ahead in a 30m HAND basin reach with estimated arrival time (ETA)."""
+    safe_key = "".join(c for c in basin_key if c.isalnum() or c in ("_", "-"))
+    summary_path = _BASINS_DATA_DIR / safe_key / "basin_summary.json"
+    if not summary_path.exists():
+        raise HTTPException(status_code=404, detail=f"Basin '{safe_key}' not found")
+    with open(summary_path, "r", encoding="utf-8") as fh:
+        bundle = json.load(fh)
+    try:
+        live_gauges = query_dicts("SELECT * FROM river_gauges_live")
+    except Exception:
+        live_gauges = []
+    matched = _match_live_gauge(str(bundle.get("river_gauge", {}).get("name", "")), live_gauges)
+    live_st = str(matched.get("current_stage") or "Normal") if matched else "Normal"
+    proj_st = str(matched.get("projected_stage_24h") or "Normal") if matched else "Normal"
+    routed_r = float(matched.get("upstream_routed_rise_m") or 0.0) if matched else 0.0
+    is_alert = live_st in ("Alert", "Minor Flood", "Major Flood") or proj_st in ("Alert", "Minor Flood", "Major Flood") or routed_r >= 0.20
+
+    gns = _compute_ahead_flooding_gns(
+        bundle["bbox_wgs84"], matched, safe_key, bundle["name"], stage, is_live_alert=is_alert, limit=limit
+    )
+    return {
+        "basin_key": safe_key,
+        "name": bundle["name"],
+        "stage": stage,
+        "is_live_alert": is_alert,
+        "live_status": live_st,
+        "routing_eta_summary": matched.get("routing_eta_summary", "") if matched else "",
+        "count": len(gns),
+        "items": gns,
+    }
+
+
+@router.get("/river-corridors/{corridor_key}/affected-gns")
+def river_corridor_affected_gns(
+    corridor_key: str,
+    stage: str = Query(default="major_flood_4m", pattern="^(minor_flood_2m|major_flood_4m|critical_flood_6m|live_per_reach)$"),
+    limit: int = Query(default=60, ge=5, le=150),
+) -> dict[str, Any]:
+    """Return all flood-prone GN divisions ahead along an entire Full River Corridor with arrival time ETAs."""
+    spec = next((c for c in _RIVER_CORRIDORS if c["corridor_key"] == corridor_key), None)
+    if not spec:
+        raise HTTPException(status_code=404, detail=f"River corridor '{corridor_key}' not found")
+    try:
+        live_gauges = query_dicts("SELECT * FROM river_gauges_live")
+    except Exception:
+        live_gauges = []
+
+    all_gns: list[dict[str, Any]] = []
+    seen_codes: set[str] = set()
+    any_alert = False
+    for rkey in spec["reach_keys"]:
+        sp = _BASINS_DATA_DIR / rkey / "basin_summary.json"
+        if not sp.exists():
+            continue
+        with open(sp, "r", encoding="utf-8") as fh:
+            bundle = json.load(fh)
+        matched = _match_live_gauge(str(bundle.get("river_gauge", {}).get("name", "")), live_gauges)
+        live_st = str(matched.get("current_stage") or "Normal") if matched else "Normal"
+        proj_st = str(matched.get("projected_stage_24h") or "Normal") if matched else "Normal"
+        routed_r = float(matched.get("upstream_routed_rise_m") or 0.0) if matched else 0.0
+        is_alert = live_st in ("Alert", "Minor Flood", "Major Flood") or proj_st in ("Alert", "Minor Flood", "Major Flood") or routed_r >= 0.20
+        if is_alert:
+            any_alert = True
+        if stage == "live_per_reach" and not is_alert:
+            continue
+        if stage == "live_per_reach":
+            if "Critical" in live_st or "Critical" in proj_st:
+                eff_stage = "critical_flood_6m"
+            elif "Major" in live_st or "Major" in proj_st:
+                eff_stage = "major_flood_4m"
+            else:
+                eff_stage = "minor_flood_2m"
+        else:
+            eff_stage = stage
+        reach_gns = _compute_ahead_flooding_gns(
+            bundle["bbox_wgs84"], matched, rkey, bundle["name"], eff_stage, is_live_alert=is_alert, limit=20
+        )
+        for gn_it in reach_gns:
+            if gn_it["gn_code"] not in seen_codes:
+                seen_codes.add(gn_it["gn_code"])
+                all_gns.append(gn_it)
+
+    all_gns.sort(key=lambda x: (x["eta_hours_min"], x["hand_30m_m"], x["distance_from_gauge_km"]))
+    return {
+        "corridor_key": corridor_key,
+        "river_name": spec["river_name"],
+        "name": spec["name"],
+        "stage": stage,
+        "has_active_alert": any_alert,
+        "count": len(all_gns[:limit]),
+        "items": all_gns[:limit],
+    }
+
+
 @router.get("/navy-floodms")
 def live_navy_floodms() -> dict[str, Any]:
     """Live Sri Lanka Navy FloodMS (floodms.navy.lk) 18-basin 7-day river hydrograph trends,
     reservoirs with open spill gates, and active crowdsourced flood incidents.
     """
+    now_utc = datetime.now(timezone.utc)
     try:
         trends = query_dicts("SELECT * FROM navy_river_trends_live ORDER BY delta_24h_m DESC NULLS LAST")
     except Exception:
@@ -504,7 +827,7 @@ def live_navy_floodms() -> dict[str, Any]:
     try:
         reservoirs = query_dicts(
             "SELECT * FROM navy_reservoirs_live WHERE open_gates > 0 OR LOWER(risk_level) = 'overflow' "
-            "ORDER BY is_fresh_48h DESC, open_gates DESC, water_level_pct DESC NULLS LAST LIMIT 60"
+            "ORDER BY observed_at DESC, open_gates DESC, water_level_pct DESC NULLS LAST LIMIT 60"
         )
     except Exception:
         reservoirs = []
@@ -513,7 +836,21 @@ def live_navy_floodms() -> dict[str, Any]:
     except Exception:
         incidents = []
 
-    fresh_open_gates = [r for r in reservoirs if r.get("is_fresh_48h") and int(r.get("open_gates") or 0) > 0]
+    fresh_open_gates = []
+    for r in reservoirs:
+        if int(r.get("open_gates") or 0) <= 0:
+            continue
+        obs_s = str(r.get("observed_at") or "")
+        if not obs_s:
+            continue
+        try:
+            obs_dt = datetime.fromisoformat(obs_s.replace("Z", "+00:00"))
+            if obs_dt.tzinfo is None:
+                obs_dt = obs_dt.replace(tzinfo=timezone.utc)
+            if (now_utc - obs_dt).total_seconds() <= 36 * 3600:
+                fresh_open_gates.append(r)
+        except Exception:
+            continue
     rising_stations = [t for t in trends if t.get("hydrograph_trend") in ("Rising", "Peaking")]
 
     return {
@@ -523,6 +860,6 @@ def live_navy_floodms() -> dict[str, Any]:
         "fresh_open_gate_reservoirs_count": len(fresh_open_gates),
         "active_incidents_count": len(incidents),
         "river_trends": trends,
-        "spillway_reservoirs": reservoirs,
+        "spillway_reservoirs": fresh_open_gates,
         "active_incidents": incidents,
     }

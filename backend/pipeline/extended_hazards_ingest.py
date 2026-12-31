@@ -766,10 +766,20 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
         except Exception:
             pass
         try:
-            for ng in query_dicts("SELECT district, open_gates FROM navy_reservoirs_live WHERE is_fresh_48h = TRUE AND open_gates > 0"):
+            for ng in query_dicts("SELECT district, open_gates, observed_at FROM navy_reservoirs_live WHERE open_gates > 0"):
                 d_k = str(ng.get("district") or "")
-                if d_k:
-                    navy_gates_by_dist[d_k] = navy_gates_by_dist.get(d_k, 0) + int(ng.get("open_gates") or 0)
+                obs_s = str(ng.get("observed_at") or "")
+                if not d_k or not obs_s:
+                    continue
+                try:
+                    obs_dt = datetime.fromisoformat(obs_s.replace("Z", "+00:00"))
+                    if obs_dt.tzinfo is None:
+                        obs_dt = obs_dt.replace(tzinfo=timezone.utc)
+                    if (now - obs_dt).total_seconds() > 36 * 3600:
+                        continue
+                except Exception:
+                    continue
+                navy_gates_by_dist[d_k] = navy_gates_by_dist.get(d_k, 0) + int(ng.get("open_gates") or 0)
         except Exception:
             pass
         try:
@@ -1735,6 +1745,49 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
         db.close()
 
 
+def parse_reservoir_report_date(raw_val: Any, today_slst=None) -> tuple[str | None, int | None, bool]:
+    """Parse Mahaweli/Irrigation date strings ('2026/12/30', '31-Dec', ISO) -> (YYYY-MM-DD, age_days, is_recent<=1d).
+
+    Strictly rejects outdated reports (>= 2 calendar days old in SLST, e.g. 29-Dec on 31-Dec)
+    so stale dam readings never trigger active spill or downstream-rise alerts.
+    """
+    slst_tz = timezone(timedelta(hours=5, minutes=30))
+    if today_slst is None:
+        today_slst = datetime.now(slst_tz).date()
+    s = str(raw_val or "").strip()
+    if not s or s.lower() in ("none", "null", "nan", "-"):
+        return None, None, False
+    parsed_d = None
+    for fmt in ("%Y/%m/%d", "%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%d-%b-%Y", "%d %b %Y"):
+        try:
+            parsed_d = datetime.strptime(s[:11].strip(), fmt).date()
+            break
+        except Exception:
+            continue
+    if parsed_d is None and "T" in s:
+        try:
+            parsed_d = datetime.fromisoformat(s.replace("Z", "+00:00")).astimezone(slst_tz).date()
+        except Exception:
+            parsed_d = None
+    if parsed_d is None:
+        # Day-Month without year (e.g. '31-Dec', '29-Dec') — infer closest non-future year
+        for fmt in ("%d-%b", "%d %b"):
+            try:
+                md = datetime.strptime(s, fmt)
+                cand = md.replace(year=today_slst.year).date()
+                if cand > today_slst + timedelta(days=2):
+                    cand = md.replace(year=today_slst.year - 1).date()
+                parsed_d = cand
+                break
+            except Exception:
+                continue
+    if parsed_d is None:
+        return None, None, False
+    age_days = (today_slst - parsed_d).days
+    is_recent = 0 <= age_days <= 1
+    return parsed_d.isoformat(), age_days, is_recent
+
+
 def ingest_reservoir_spillway_risk() -> dict[str, Any]:
     """Combine live Mahaweli WMS (48) + Irrigation Dept reservoirs with verified districts, exact coordinates,
     realistic weather-coupled spill risk, and downstream river gauge flood-impact assessment."""
@@ -1811,14 +1864,26 @@ def ingest_reservoir_spillway_risk() -> dict[str, Any]:
                 return 34, "Moderate Storage"
             return int(min(30, pct * 0.32)), "Normal"
 
-        rows: list[dict[str, Any]] = []
+        slst_tz = timezone(timedelta(hours=5, minutes=30))
+        today_slst = now.astimezone(slst_tz).date()
 
-        # 1. Mahaweli WMS PDF reservoirs (using CORRECT columns: catchment_district & spilling_m3s)
+        def _parse_reservoir_report_date(raw_val: Any) -> tuple[str | None, int | None, bool]:
+            return parse_reservoir_report_date(raw_val, today_slst)
+
+        rows: list[dict[str, Any]] = []
+        stale_excluded = 0
+
+        # 1. Mahaweli WMS PDF reservoirs (strictly filtered to recent reports <= 1 day old in SLST)
         try:
             mah = query_dicts("SELECT * FROM mahaweli_reservoirs_live")
         except Exception:
             mah = []
         for m in mah:
+            raw_dt = m.get("report_date") or m.get("obs_day")
+            iso_d, age_d, is_rec = _parse_reservoir_report_date(raw_dt)
+            if not is_rec:
+                stale_excluded += 1
+                continue
             rname = str(m.get("reservoir") or "Unknown").strip()
             reg = RESERVOIR_EXACT_REGISTRY.get(rname.lower())
             dist = reg[0] if reg else _normalize_district(m.get("catchment_district"))
@@ -1850,12 +1915,14 @@ def ingest_reservoir_spillway_risk() -> dict[str, Any]:
                     "downstream_flood_contribution": dcontrib,
                     "spill_risk_score": score,
                     "spill_status": status,
-                    "last_detected_at": str(m.get("report_date") or m.get("fetched_at") or now.isoformat()),
+                    "is_recent": True,
+                    "report_age_days": age_d,
+                    "last_detected_at": iso_d or today_slst.isoformat(),
                     "updated_at": now.isoformat(),
                 }
             )
 
-        # 2. Irrigation Dept Major/Medium reservoirs (cleanly excluding summary digit rows & normalizing spellings)
+        # 2. Irrigation Dept Major/Medium reservoirs (strictly filtered to recent reports <= 1 day old in SLST)
         try:
             irr = query_dicts("SELECT * FROM irrigation_reservoirs_live")
         except Exception:
@@ -1865,6 +1932,10 @@ def ingest_reservoir_spillway_risk() -> dict[str, Any]:
             rname = str(ir.get("reservoir") or "Unknown").strip()
             raw_d = str(ir.get("district") or "").strip()
             if not raw_d or raw_d.isdigit() or ir.get("storage_pct") is None:
+                continue
+            iso_d, age_d, is_rec = _parse_reservoir_report_date(ir.get("report_date"))
+            if not is_rec:
+                stale_excluded += 1
                 continue
             if rname.lower() in seen:
                 continue
@@ -1897,7 +1968,9 @@ def ingest_reservoir_spillway_risk() -> dict[str, Any]:
                     "downstream_flood_contribution": dcontrib,
                     "spill_risk_score": score,
                     "spill_status": status,
-                    "last_detected_at": str(ir.get("report_date") or ir.get("fetched_at") or now.isoformat()),
+                    "is_recent": True,
+                    "report_age_days": age_d,
+                    "last_detected_at": iso_d or today_slst.isoformat(),
                     "updated_at": now.isoformat(),
                 }
             )
@@ -1908,12 +1981,14 @@ def ingest_reservoir_spillway_risk() -> dict[str, Any]:
             "storage_pct", "projected_72h_pct", "forecast_rain_72h_mm", "spill_m3s",
             "downstream_gauge", "downstream_gauge_stage", "est_downstream_rise_m",
             "downstream_flood_contribution", "spill_risk_score", "spill_status",
-            "last_detected_at", "updated_at",
+            "is_recent", "report_age_days", "last_detected_at", "updated_at",
         ]
         _save_duckdb_table("reservoir_spillway_live", "reservoir_spillway_live.parquet", rows, schema_cols)
 
         meta = {
             "total_reservoirs": len(rows),
+            "stale_excluded_count": stale_excluded,
+            "freshness_window": f"SLST <= 1 day (since {(today_slst - timedelta(days=1)).isoformat()})",
             "spilling_or_critical": sum(1 for r in rows if r["spill_risk_score"] >= 80),
             "downstream_flood_impact_count": sum(1 for r in rows if r["est_downstream_rise_m"] > 0.0),
             "updated_at": now.isoformat(),

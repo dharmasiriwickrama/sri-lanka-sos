@@ -235,18 +235,20 @@ export default function LankaWeatherLiveDashboard() {
     });
   }
 
-  const spillingRes = (extendedHazards?.reservoir_spillway?.items || []).filter((r: any) => Number(r.spill_risk_score || 0) >= 80);
+  const spillingRes = (extendedHazards?.reservoir_spillway?.items || []).filter(
+    (r: any) => Number(r.spill_risk_score || 0) >= 80 && r.is_recent !== false
+  );
   if (spillingRes.length > 0) {
     activeAlerts.push({
       id: "spillway",
       severity: spillingRes.some((r: any) => r.spill_status === "Spilling Now") ? "HIGH" : "ADVISORY",
       hazardKey: "reservoir_spillway",
-      title: `Reservoir Spillway & Downstream Rise (${spillingRes.length} Reservoirs)`,
+      title: `Reservoir Spillway & Downstream Rise (${spillingRes.length} Recent Reservoirs)`,
       detail: spillingRes
         .slice(0, 3)
         .map((r: any) => `${r.reservoir} (${r.district}, ${r.storage_pct}%${r.est_downstream_rise_m > 0 ? `, +${r.est_downstream_rise_m}m` : ""})`)
         .join(" • "),
-      detectedAt: formatDetectedTime(extendedHazards?.reservoir_spillway?.last_detected_at),
+      detectedAt: formatDetectedTime(spillingRes[0]?.last_detected_at ?? extendedHazards?.reservoir_spillway?.last_detected_at),
     });
   }
 
@@ -1638,7 +1640,10 @@ export default function LankaWeatherLiveDashboard() {
                     <tr key={idx}>
                       <td className="py-1.5 pr-2">
                         <div className="font-medium text-white">{it.reservoir}</div>
-                        <div className="text-[10px] text-slate-400">{it.district} • {it.receiving_river_basin ?? it.authority}</div>
+                        <div className="text-[10px] text-slate-400">
+                          {it.district} • {it.receiving_river_basin ?? it.authority}
+                          {it.last_detected_at ? ` • ${String(it.last_detected_at).slice(0, 10)}` : ""}
+                        </div>
                       </td>
                       <td className="py-1.5 pr-2 font-mono text-sky-300">
                         {it.storage_pct}%{Number(it.spill_m3s || 0) > 0 ? ` • ${it.spill_m3s} m³/s` : ""}
@@ -1655,7 +1660,10 @@ export default function LankaWeatherLiveDashboard() {
               </table>
             </div>
             <p className="text-[10px] font-mono text-slate-400 border-t border-slate-800/80 pt-2">
-              Last detected report: <span className="text-slate-200">{formatDetectedTime(extendedHazards?.reservoir_spillway?.last_detected_at)}</span>
+              Recent reports only (&le;24h SLST): <span className="text-slate-200">{formatDetectedTime(extendedHazards?.reservoir_spillway?.last_detected_at)}</span>
+              {Number(extendedHazards?.reservoir_spillway?.stale_excluded_count || 0) > 0 && (
+                <span className="text-slate-500"> • {extendedHazards.reservoir_spillway.stale_excluded_count} older reports excluded</span>
+              )}
             </p>
           </section>
 
