@@ -1,7 +1,25 @@
 {
-  "updated_at_utc": "2026-12-30T22:52:55.912811+00:00",
-  "total_basins": 27,
+  "updated_at_utc": "2026-12-31T00:53:41.576234+00:00",
+  "total_basins": 37,
   "basins": [
+    {
+      "basin_key": "akuressa_pitabeddara_nilwala",
+      "name": "Akuressa / Pitabeddara / Urawa (Upper-Middle Nilwala Corridor), Sri Lanka",
+      "bbox_wgs84": [
+        80.45,
+        6.08,
+        80.6,
+        6.25
+      ],
+      "river_gauge_name": "Pitabeddara (Nilwala Ganga)",
+      "ensemble_roc_auc": 0.8436,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-30T23:02:07.929600+00:00"
+    },
     {
       "basin_key": "ampara_gal_oya",
       "name": "Ampara / Kalmunai (Gal Oya & Heda Oya Basin), Sri Lanka",
@@ -75,6 +93,24 @@
       "exported_at_utc": "2026-12-30T05:43:15.775001+00:00"
     },
     {
+      "basin_key": "bulathsinhala_kalawellawa_kuda_ganga",
+      "name": "Bulathsinhala / Kalawellawa / Magura (Kuda Ganga - Kalu Corridor), Sri Lanka",
+      "bbox_wgs84": [
+        80.06,
+        6.51,
+        80.25,
+        6.66
+      ],
+      "river_gauge_name": "Kalawellawa (Millakanda) (Kalu Ganga)",
+      "ensemble_roc_auc": 0.8741,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-30T23:27:23.685544+00:00"
+    },
+    {
       "basin_key": "colombo_kelani",
       "name": "Colombo / Kelani Ganga Lower Basin, Sri Lanka",
       "bbox_wgs84": [
@@ -91,6 +127,24 @@
         "critical_flood_6m"
       ],
       "exported_at_utc": "2026-12-30T05:35:28.424953+00:00"
+    },
+    {
+      "basin_key": "ellagawa_kiriella_kaluganga",
+      "name": "Ellagawa / Kiriella (Middle Kalu Ganga Corridor), Sri Lanka",
+      "bbox_wgs84": [
+        80.13,
+        6.66,
+        80.35,
+        6.78
+      ],
+      "river_gauge_name": "Ellagawa (Kalu Ganga)",
+      "ensemble_roc_auc": 0.8745,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-30T23:27:23.344929+00:00"
     },
     {
       "basin_key": "galle_gin",
@@ -129,6 +183,24 @@
       "exported_at_utc": "2026-12-30T05:35:28.570320+00:00"
     },
     {
+      "basin_key": "giriulla_alawwa_maha_oya",
+      "name": "Badalgama / Giriulla / Alawwa (Middle Maha Oya Corridor), Sri Lanka",
+      "bbox_wgs84": [
+        79.95,
+        7.25,
+        80.16,
+        7.37
+      ],
+      "river_gauge_name": "Giriulla (Maha Oya)",
+      "ensemble_roc_auc": 0.939,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-30T23:02:08.625857+00:00"
+    },
+    {
       "basin_key": "hambantota_walawe",
       "name": "Hambantota / Ambalantota (Lower Walawe Ganga), Sri Lanka",
       "bbox_wgs84": [
@@ -145,6 +217,24 @@
         "critical_flood_6m"
       ],
       "exported_at_utc": "2026-12-30T05:33:52.899455+00:00"
+    },
+    {
+      "basin_key": "hanwella_avissawella_kelani",
+      "name": "Kaduwela / Hanwella / Glencourse (Middle Kelani Ganga Corridor), Sri Lanka",
+      "bbox_wgs84": [
+        79.97,
+        6.88,
+        80.22,
+        6.99
+      ],
+      "river_gauge_name": "Hanwella (Kelani Ganga)",
+      "ensemble_roc_auc": 0.9423,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-30T23:27:24.041690+00:00"
     },
     {
       "basin_key": "horana_kaluganga",
@@ -255,6 +345,24 @@
       "exported_at_utc": "2026-12-30T05:35:44.802874+00:00"
     },
     {
+      "basin_key": "kitulgala_deraniyagala_kelani",
+      "name": "Yatiyantota / Deraniyagala / Kitulgala (Upper-Middle Kelani Corridor), Sri Lanka",
+      "bbox_wgs84": [
+        80.21,
+        6.9,
+        80.46,
+        7.01
+      ],
+      "river_gauge_name": "Kithulgala (Kelani Ganga)",
+      "ensemble_roc_auc": 0.845,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-30T23:27:24.163442+00:00"
+    },
+    {
       "basin_key": "kurunegala_deduru_oya",
       "name": "Kurunegala (Deduru Oya Basin), Sri Lanka",
       "bbox_wgs84": [
@@ -271,6 +379,24 @@
         "critical_flood_6m"
       ],
       "exported_at_utc": "2026-12-30T05:30:11.608687+00:00"
+    },
+    {
+      "basin_key": "mahiyanganaya_weragantota_mahaweli",
+      "name": "Mahiyanganaya / Weraganthota (Middle Mahaweli Ganga Corridor), Sri Lanka",
+      "bbox_wgs84": [
+        80.93,
+        7.26,
+        81.07,
+        7.44
+      ],
+      "river_gauge_name": "Weraganthota (Mahaweli Ganga)",
+      "ensemble_roc_auc": 0.9165,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-30T23:20:38.402578+00:00"
     },
     {
       "basin_key": "mannar_aruvi_aru",
@@ -363,6 +489,24 @@
       "exported_at_utc": "2026-12-30T05:35:44.852025+00:00"
     },
     {
+      "basin_key": "nawalapitiya_gampola_mahaweli",
+      "name": "Nawalapitiya / Gampola (Upper Mahaweli Ganga Corridor), Sri Lanka",
+      "bbox_wgs84": [
+        80.5,
+        7.03,
+        80.62,
+        7.26
+      ],
+      "river_gauge_name": "Nawalapitiya (Mahaweli Ganga)",
+      "ensemble_roc_auc": 0.7628,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-30T23:20:38.072714+00:00"
+    },
+    {
       "basin_key": "negombo_maha_oya",
       "name": "Negombo / Kochchikade (Maha Oya Lower Basin & Lagoon), Sri Lanka",
       "bbox_wgs84": [
@@ -451,6 +595,42 @@
         "critical_flood_6m"
       ],
       "exported_at_utc": "2026-12-30T17:22:43.004443+00:00"
+    },
+    {
+      "basin_key": "somawathiya_mahaweli_lower",
+      "name": "Somawathiya / Sungavila (Lower Mahaweli Floodplain Corridor), Sri Lanka",
+      "bbox_wgs84": [
+        81.08,
+        8.0,
+        81.23,
+        8.17
+      ],
+      "river_gauge_name": "Manampitiya (Mahaweli Ganga)",
+      "ensemble_roc_auc": 0.9673,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-30T23:20:39.011133+00:00"
+    },
+    {
+      "basin_key": "thawalama_nagoda_gin",
+      "name": "Nagoda / Hiniduma / Thawalama (Upper-Middle Gin Ganga Corridor), Sri Lanka",
+      "bbox_wgs84": [
+        80.18,
+        6.18,
+        80.35,
+        6.35
+      ],
+      "river_gauge_name": "Thawalama (Gin Ganga)",
+      "ensemble_roc_auc": 0.8982,
+      "stages": [
+        "minor_flood_2m",
+        "major_flood_4m",
+        "critical_flood_6m"
+      ],
+      "exported_at_utc": "2026-12-30T23:02:08.403507+00:00"
     },
     {
       "basin_key": "trincomalee_yan_mahaweli",

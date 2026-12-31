@@ -1,0 +1,235 @@
+{
+  "basin_key": "thawalama_nagoda_gin",
+  "name": "Nagoda / Hiniduma / Thawalama (Upper-Middle Gin Ganga Corridor), Sri Lanka",
+  "bbox_wgs84": [
+    80.18,
+    6.18,
+    80.35,
+    6.35
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Thawalama (Gin Ganga)",
+    "baseflow_m": 1.7,
+    "dmc_alert_m": 4.0,
+    "dmc_minor_m": 6.0,
+    "dmc_major_m": 7.5,
+    "scenarios_m": {
+      "minor_flood_2m": 2.0,
+      "major_flood_4m": 3.5,
+      "critical_flood_6m": 4.8
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 0,
+    "levee_crest_burn_m": 3.2,
+    "ocean_water_masked_km2": 0.062,
+    "calibrated_attenuation_m_per_km": 0.75,
+    "hand_vs_sar_jrc_csi": 0.1034,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Nagoda / Hiniduma / Thawalama (Upper-Middle Gin Ganga Corridor), Sri Lanka",
+    "river_gauge": "Thawalama (Gin Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 306.9612,
+        "population_exposed": 103118
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 36.0828,
+        "population_exposed": 10061
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 9.639,
+        "population_exposed": 4723
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 2.8278,
+        "population_exposed": 1081
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 2.0,
+        "inundated_area_km2": 38.2257,
+        "population_exposed": 18992,
+        "buildings_flooded": 4996,
+        "estimated_damage_usd": 63912348.0,
+        "estimated_damage_lkr": 19173704400.0,
+        "roads_inundated_km": 311.763,
+        "critical_facilities_exposed": 5
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 3.5,
+        "inundated_area_km2": 51.1965,
+        "population_exposed": 26399,
+        "buildings_flooded": 7544,
+        "estimated_damage_usd": 135491440.0,
+        "estimated_damage_lkr": 40647432000.0,
+        "roads_inundated_km": 455.477,
+        "critical_facilities_exposed": 7
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 4.8,
+        "inundated_area_km2": 58.338,
+        "population_exposed": 30778,
+        "buildings_flooded": 9154,
+        "estimated_damage_usd": 196985888.0,
+        "estimated_damage_lkr": 59095766400.0,
+        "roads_inundated_km": 550.255,
+        "critical_facilities_exposed": 7
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [
+        {
+          "name": "Kahaduwa Navodya School",
+          "amenity": "school",
+          "depth_m": 0.85
+        },
+        {
+          "name": "Kahaduwa Ayurweda Clinic",
+          "amenity": "clinic",
+          "depth_m": 0.61
+        },
+        {
+          "name": "Mallika Maha Vidyalaya.",
+          "amenity": "school",
+          "depth_m": 0.75
+        },
+        {
+          "name": "Mapalagama M.V",
+          "amenity": "school",
+          "depth_m": 0.85
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 0.75
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "Kahaduwa Navodya School",
+          "amenity": "school",
+          "depth_m": 1.52
+        },
+        {
+          "name": "Kahaduwa Ayurweda Clinic",
+          "amenity": "clinic",
+          "depth_m": 1.29
+        },
+        {
+          "name": "The Office Of Assistant Superintendent Of Police,Hiniduma.",
+          "amenity": "police",
+          "depth_m": 0.85
+        },
+        {
+          "name": "Mallika Maha Vidyalaya.",
+          "amenity": "school",
+          "depth_m": 1.48
+        },
+        {
+          "name": "Government Medical Center",
+          "amenity": "clinic",
+          "depth_m": 0.86
+        },
+        {
+          "name": "Mapalagama M.V",
+          "amenity": "school",
+          "depth_m": 1.53
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.48
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Kahaduwa Navodya School",
+          "amenity": "school",
+          "depth_m": 2.11
+        },
+        {
+          "name": "Kahaduwa Ayurweda Clinic",
+          "amenity": "clinic",
+          "depth_m": 1.87
+        },
+        {
+          "name": "The Office Of Assistant Superintendent Of Police,Hiniduma.",
+          "amenity": "police",
+          "depth_m": 1.48
+        },
+        {
+          "name": "Mallika Maha Vidyalaya.",
+          "amenity": "school",
+          "depth_m": 2.11
+        },
+        {
+          "name": "Government Medical Center",
+          "amenity": "clinic",
+          "depth_m": 1.44
+        },
+        {
+          "name": "Mapalagama M.V",
+          "amenity": "school",
+          "depth_m": 2.11
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 2.11
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0321,
+    "calibrated_threshold": 0.75,
+    "random_forest_roc_auc": 0.8961,
+    "gradient_boosting_roc_auc": 0.889,
+    "ensemble_roc_auc": 0.8982,
+    "ensemble_pr_auc": 0.3885,
+    "ensemble_f1_score": 0.4158,
+    "ensemble_precision": 0.3915,
+    "ensemble_recall": 0.4432,
+    "feature_importances": {
+      "slope_deg": 0.2669,
+      "hand_m": 0.1119,
+      "dem_conditioned": 0.1094,
+      "s2_ndwi": 0.0972,
+      "spi": 0.0881,
+      "twi": 0.0836,
+      "s2_ndvi": 0.068,
+      "gpm_imerg_extreme_mm": 0.06,
+      "flow_accum": 0.034,
+      "drainage_density": 0.0315,
+      "dist_to_river_m": 0.0259,
+      "worldcover_lulc": 0.0143,
+      "scs_cn": 0.0092
+    }
+  },
+  "exported_at_utc": "2026-12-30T23:02:08.403507+00:00"
+}

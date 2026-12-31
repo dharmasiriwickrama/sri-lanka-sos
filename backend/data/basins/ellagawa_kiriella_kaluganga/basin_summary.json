@@ -1,0 +1,159 @@
+{
+  "basin_key": "ellagawa_kiriella_kaluganga",
+  "name": "Ellagawa / Kiriella (Middle Kalu Ganga Corridor), Sri Lanka",
+  "bbox_wgs84": [
+    80.13,
+    6.66,
+    80.35,
+    6.78
+  ],
+  "target_crs": "EPSG:32644",
+  "grid_resolution_m": 30,
+  "river_gauge": {
+    "name": "Ellagawa (Kalu Ganga)",
+    "baseflow_m": 5.0,
+    "dmc_alert_m": 10.0,
+    "dmc_minor_m": 10.7,
+    "dmc_major_m": 12.2,
+    "scenarios_m": {
+      "minor_flood_2m": 0.7,
+      "major_flood_4m": 2.2,
+      "critical_flood_6m": 3.7
+    }
+  },
+  "available_stage_geojsons": {
+    "minor_flood_2m": "fluvial_extent_minor_flood_2m.geojson",
+    "major_flood_4m": "fluvial_extent_major_flood_4m.geojson",
+    "critical_flood_6m": "fluvial_extent_critical_flood_6m.geojson"
+  },
+  "fluvial_calibration": {
+    "dem_source": "projects/sat-io/open-datasets/FABDEM",
+    "levee_cells_burned": 0,
+    "levee_crest_burn_m": 3.2,
+    "ocean_water_masked_km2": 1.208,
+    "calibrated_attenuation_m_per_km": 0.35,
+    "hand_vs_sar_jrc_csi": 0.1353,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask"
+  },
+  "exposure_risk_summary": {
+    "study_area": "Ellagawa / Kiriella (Middle Kalu Ganga Corridor), Sri Lanka",
+    "river_gauge": "Ellagawa (Kalu Ganga)",
+    "compound_hazard_exposure": [
+      {
+        "hazard_class_id": 1,
+        "hazard_class": "Low",
+        "area_km2": 283.1139,
+        "population_exposed": 118664
+      },
+      {
+        "hazard_class_id": 2,
+        "hazard_class": "Moderate",
+        "area_km2": 36.0324,
+        "population_exposed": 12431
+      },
+      {
+        "hazard_class_id": 3,
+        "hazard_class": "High",
+        "area_km2": 5.3289,
+        "population_exposed": 1820
+      },
+      {
+        "hazard_class_id": 4,
+        "hazard_class": "Very High",
+        "area_km2": 0.0,
+        "population_exposed": 0
+      }
+    ],
+    "river_stage_scenarios": [
+      {
+        "scenario": "minor_flood_2m",
+        "stage_rise_m": 0.7,
+        "inundated_area_km2": 10.4004,
+        "population_exposed": 4444,
+        "buildings_flooded": 779,
+        "estimated_damage_usd": 3759027.0,
+        "estimated_damage_lkr": 1127708100.0,
+        "roads_inundated_km": 69.277,
+        "critical_facilities_exposed": 0
+      },
+      {
+        "scenario": "major_flood_4m",
+        "stage_rise_m": 2.2,
+        "inundated_area_km2": 28.7208,
+        "population_exposed": 14333,
+        "buildings_flooded": 2657,
+        "estimated_damage_usd": 30314480.0,
+        "estimated_damage_lkr": 9094344000.0,
+        "roads_inundated_km": 199.744,
+        "critical_facilities_exposed": 2
+      },
+      {
+        "scenario": "critical_flood_6m",
+        "stage_rise_m": 3.7,
+        "inundated_area_km2": 34.3512,
+        "population_exposed": 17711,
+        "buildings_flooded": 3421,
+        "estimated_damage_usd": 57793144.0,
+        "estimated_damage_lkr": 17337943200.0,
+        "roads_inundated_km": 245.493,
+        "critical_facilities_exposed": 2
+      }
+    ],
+    "critical_facilities_by_scenario": {
+      "minor_flood_2m": [],
+      "major_flood_4m": [
+        {
+          "name": "Jinarathana Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.58
+        },
+        {
+          "name": "Amaragedara Primary School",
+          "amenity": "school",
+          "depth_m": 0.91
+        }
+      ],
+      "critical_flood_6m": [
+        {
+          "name": "Jinarathana Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 1.25
+        },
+        {
+          "name": "Amaragedara Primary School",
+          "amenity": "school",
+          "depth_m": 1.58
+        }
+      ]
+    }
+  },
+  "ml_validation_metrics": {
+    "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "training_pixels": 20000,
+    "positive_flood_fraction": 0.0568,
+    "calibrated_threshold": 0.65,
+    "random_forest_roc_auc": 0.8706,
+    "gradient_boosting_roc_auc": 0.87,
+    "ensemble_roc_auc": 0.8745,
+    "ensemble_pr_auc": 0.4016,
+    "ensemble_f1_score": 0.4273,
+    "ensemble_precision": 0.3904,
+    "ensemble_recall": 0.4718,
+    "feature_importances": {
+      "slope_deg": 0.1906,
+      "s2_ndwi": 0.1501,
+      "dem_conditioned": 0.1439,
+      "hand_m": 0.1115,
+      "s2_ndvi": 0.0974,
+      "twi": 0.0751,
+      "spi": 0.0619,
+      "gpm_imerg_extreme_mm": 0.0406,
+      "drainage_density": 0.0337,
+      "dist_to_river_m": 0.0306,
+      "flow_accum": 0.0254,
+      "worldcover_lulc": 0.0232,
+      "scs_cn": 0.0159
+    }
+  },
+  "exported_at_utc": "2026-12-30T23:27:23.344929+00:00"
+}
