@@ -30,9 +30,11 @@
     "dem_source": "projects/sat-io/open-datasets/FABDEM",
     "levee_cells_burned": 0,
     "levee_crest_burn_m": 3.2,
-    "calibrated_attenuation_m_per_km": 1.35,
-    "hand_vs_sar_jrc_csi": 0.1184,
-    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+    "protected_minor_polder_km2": 0.0,
+    "ocean_water_masked_km2": 0.233,
+    "calibrated_attenuation_m_per_km": 1.7,
+    "hand_vs_sar_jrc_csi": 0.1181,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
     "study_area": "Ratnapura / Upper Kalu Ganga Basin, Sri Lanka",
@@ -41,139 +43,137 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 137.0268,
-        "population_exposed": 133922
+        "area_km2": 147.2103,
+        "population_exposed": 140077
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 17.4843,
-        "population_exposed": 13345
+        "area_km2": 11.6721,
+        "population_exposed": 10642
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 6.2451,
-        "population_exposed": 4773
+        "area_km2": 3.4416,
+        "population_exposed": 2702
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 1.881,
-        "population_exposed": 1541
+        "area_km2": 0.3132,
+        "population_exposed": 160
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 2.3,
-        "inundated_area_km2": 20.9727,
-        "population_exposed": 21275,
-        "buildings_flooded": 4025,
-        "estimated_damage_usd": 54232352.0,
-        "estimated_damage_lkr": 16269705600.0,
-        "roads_inundated_km": 187.929,
-        "critical_facilities_exposed": 1
+        "inundated_area_km2": 19.0818,
+        "population_exposed": 18913,
+        "buildings_flooded": 3695,
+        "estimated_damage_usd": 49133360.0,
+        "estimated_damage_lkr": 14740008000.0,
+        "roads_inundated_km": 152.539,
+        "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 4.3,
-        "inundated_area_km2": 28.2357,
-        "population_exposed": 32626,
-        "buildings_flooded": 6406,
-        "estimated_damage_usd": 129328864.0,
-        "estimated_damage_lkr": 38798659200.0,
-        "roads_inundated_km": 277.398,
+        "inundated_area_km2": 26.7012,
+        "population_exposed": 30453,
+        "buildings_flooded": 6037,
+        "estimated_damage_usd": 120716512.0,
+        "estimated_damage_lkr": 36214953600.0,
+        "roads_inundated_km": 237.501,
         "critical_facilities_exposed": 3
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 5.8,
-        "inundated_area_km2": 31.4406,
-        "population_exposed": 39097,
-        "buildings_flooded": 7783,
-        "estimated_damage_usd": 183775200.0,
-        "estimated_damage_lkr": 55132560000.0,
-        "roads_inundated_km": 323.256,
+        "inundated_area_km2": 30.1608,
+        "population_exposed": 37372,
+        "buildings_flooded": 7495,
+        "estimated_damage_usd": 175344640.0,
+        "estimated_damage_lkr": 52603392000.0,
+        "roads_inundated_km": 284.498,
         "critical_facilities_exposed": 4
       }
     ],
     "critical_facilities_by_scenario": {
-      "minor_flood_2m": [
-        {
-          "name": "Singhe Hospital",
-          "amenity": "hospital",
-          "depth_m": 0.35
-        }
-      ],
+      "minor_flood_2m": [],
       "major_flood_4m": [
         {
           "name": "Singhe Hospital",
           "amenity": "hospital",
-          "depth_m": 1.25
+          "depth_m": 1.07
         },
         {
           "name": "Sri Rathnakaa Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.98
+          "depth_m": 0.89
         },
         {
           "name": "Sri Sumana Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.45
+          "depth_m": 0.4
         }
       ],
       "critical_flood_6m": [
         {
           "name": "Al Makiya Muslim Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 1.28
+          "depth_m": 1.23
         },
         {
           "name": "Singhe Hospital",
           "amenity": "hospital",
-          "depth_m": 1.92
+          "depth_m": 1.74
         },
         {
           "name": "Sri Rathnakaa Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 1.65
+          "depth_m": 1.56
         },
         {
           "name": "Sri Sumana Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 1.13
+          "depth_m": 1.09
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
     "training_pixels": 20000,
     "positive_flood_fraction": 0.0476,
-    "calibrated_threshold": 0.575,
-    "random_forest_roc_auc": 0.8606,
-    "gradient_boosting_roc_auc": 0.8536,
-    "ensemble_roc_auc": 0.8626,
-    "ensemble_pr_auc": 0.3459,
-    "ensemble_f1_score": 0.4222,
-    "ensemble_precision": 0.3928,
-    "ensemble_recall": 0.4564,
+    "calibrated_threshold": 0.25,
+    "random_forest_roc_auc": 0.8608,
+    "gradient_boosting_roc_auc": 0.8518,
+    "ensemble_roc_auc": 0.7946,
+    "ensemble_pr_auc": 0.3213,
+    "ensemble_brier_score": 0.0385,
+    "ensemble_f1_score": 0.3981,
+    "ensemble_fbeta_07": 0.4167,
+    "ensemble_precision": 0.4577,
+    "ensemble_false_alarm_ratio": 0.5423,
+    "ensemble_recall": 0.3523,
     "feature_importances": {
-      "slope_deg": 0.2215,
-      "dem_conditioned": 0.1796,
-      "hand_m": 0.1312,
-      "twi": 0.0839,
-      "s2_ndwi": 0.0827,
-      "spi": 0.0742,
-      "s2_ndvi": 0.0597,
+      "slope_deg": 0.2237,
+      "dem_conditioned": 0.1767,
+      "hand_m": 0.1342,
+      "s2_ndwi": 0.0845,
+      "twi": 0.0811,
+      "spi": 0.0719,
+      "s2_ndvi": 0.0607,
       "gpm_imerg_extreme_mm": 0.0384,
-      "drainage_density": 0.037,
-      "dist_to_river_m": 0.0308,
-      "flow_accum": 0.0287,
-      "worldcover_lulc": 0.019,
-      "scs_cn": 0.0133
+      "drainage_density": 0.0372,
+      "dist_to_river_m": 0.0309,
+      "flow_accum": 0.0275,
+      "worldcover_lulc": 0.0199,
+      "scs_cn": 0.0132
     }
   },
-  "exported_at_utc": "2026-12-30T17:22:43.004443+00:00"
+  "exported_at_utc": "2027-01-01T02:49:26.698553+00:00"
 }

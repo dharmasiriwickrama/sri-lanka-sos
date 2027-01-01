@@ -30,10 +30,11 @@
     "dem_source": "projects/sat-io/open-datasets/FABDEM",
     "levee_cells_burned": 0,
     "levee_crest_burn_m": 3.2,
+    "protected_minor_polder_km2": 0.0,
     "ocean_water_masked_km2": 0.871,
     "calibrated_attenuation_m_per_km": 1.0,
-    "hand_vs_sar_jrc_csi": 0.1333,
-    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask"
+    "hand_vs_sar_jrc_csi": 0.133,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
     "study_area": "Bulathsinhala / Kalawellawa / Magura (Kuda Ganga - Kalu Corridor), Sri Lanka",
@@ -42,61 +43,61 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 307.9377,
-        "population_exposed": 140707
+        "area_km2": 335.6973,
+        "population_exposed": 152226
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 33.9102,
-        "population_exposed": 13540
+        "area_km2": 12.4137,
+        "population_exposed": 4834
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 8.6319,
-        "population_exposed": 3413
+        "area_km2": 2.5128,
+        "population_exposed": 618
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 0.1692,
-        "population_exposed": 21
+        "area_km2": 0.0252,
+        "population_exposed": 2
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.5,
-        "inundated_area_km2": 27.468,
-        "population_exposed": 15154,
-        "buildings_flooded": 2728,
-        "estimated_damage_usd": 22296050.0,
-        "estimated_damage_lkr": 6688815000.0,
-        "roads_inundated_km": 177.927,
+        "inundated_area_km2": 26.9622,
+        "population_exposed": 14929,
+        "buildings_flooded": 2681,
+        "estimated_damage_usd": 22001280.0,
+        "estimated_damage_lkr": 6600384000.0,
+        "roads_inundated_km": 151.954,
         "critical_facilities_exposed": 5
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 3.0,
-        "inundated_area_km2": 41.3451,
-        "population_exposed": 23669,
-        "buildings_flooded": 4643,
-        "estimated_damage_usd": 64170448.0,
-        "estimated_damage_lkr": 19251134400.0,
-        "roads_inundated_km": 287.508,
+        "inundated_area_km2": 39.5406,
+        "population_exposed": 22819,
+        "buildings_flooded": 4485,
+        "estimated_damage_usd": 62732004.0,
+        "estimated_damage_lkr": 18819601200.0,
+        "roads_inundated_km": 244.517,
         "critical_facilities_exposed": 6
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 4.5,
-        "inundated_area_km2": 51.3549,
-        "population_exposed": 29815,
-        "buildings_flooded": 6155,
-        "estimated_damage_usd": 110858960.0,
-        "estimated_damage_lkr": 33257688000.0,
-        "roads_inundated_km": 364.107,
-        "critical_facilities_exposed": 7
+        "inundated_area_km2": 48.9546,
+        "population_exposed": 28340,
+        "buildings_flooded": 5876,
+        "estimated_damage_usd": 107715136.0,
+        "estimated_damage_lkr": 32314540800.0,
+        "roads_inundated_km": 310.185,
+        "critical_facilities_exposed": 6
       }
     ],
     "critical_facilities_by_scenario": {
@@ -189,42 +190,41 @@
           "name": "Culloden Tamil School",
           "amenity": "school",
           "depth_m": 1.96
-        },
-        {
-          "name": "Pelanda Temil Primary School",
-          "amenity": "school",
-          "depth_m": 0.5
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
     "training_pixels": 20000,
     "positive_flood_fraction": 0.0503,
-    "calibrated_threshold": 0.675,
-    "random_forest_roc_auc": 0.8767,
-    "gradient_boosting_roc_auc": 0.8597,
-    "ensemble_roc_auc": 0.8741,
-    "ensemble_pr_auc": 0.4481,
-    "ensemble_f1_score": 0.4656,
-    "ensemble_precision": 0.4352,
-    "ensemble_recall": 0.5005,
+    "calibrated_threshold": 0.498,
+    "random_forest_roc_auc": 0.8745,
+    "gradient_boosting_roc_auc": 0.8705,
+    "ensemble_roc_auc": 0.8156,
+    "ensemble_pr_auc": 0.4385,
+    "ensemble_brier_score": 0.0374,
+    "ensemble_f1_score": 0.4603,
+    "ensemble_fbeta_07": 0.5071,
+    "ensemble_precision": 0.6304,
+    "ensemble_false_alarm_ratio": 0.3696,
+    "ensemble_recall": 0.3625,
     "feature_importances": {
-      "dem_conditioned": 0.181,
-      "slope_deg": 0.1765,
-      "s2_ndwi": 0.1234,
-      "s2_ndvi": 0.0948,
-      "hand_m": 0.092,
-      "twi": 0.0787,
-      "spi": 0.0573,
-      "gpm_imerg_extreme_mm": 0.043,
-      "drainage_density": 0.0338,
-      "worldcover_lulc": 0.0337,
-      "dist_to_river_m": 0.0333,
-      "flow_accum": 0.0305,
-      "scs_cn": 0.022
+      "dem_conditioned": 0.1707,
+      "slope_deg": 0.1699,
+      "s2_ndwi": 0.118,
+      "hand_m": 0.0983,
+      "s2_ndvi": 0.0944,
+      "twi": 0.0833,
+      "spi": 0.0609,
+      "gpm_imerg_extreme_mm": 0.0464,
+      "drainage_density": 0.0388,
+      "dist_to_river_m": 0.0353,
+      "flow_accum": 0.0321,
+      "worldcover_lulc": 0.0307,
+      "scs_cn": 0.0214
     }
   },
-  "exported_at_utc": "2026-12-30T23:27:23.685544+00:00"
+  "exported_at_utc": "2027-01-01T02:50:44.173941+00:00"
 }

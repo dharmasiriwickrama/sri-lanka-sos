@@ -30,10 +30,11 @@
     "dem_source": "projects/sat-io/open-datasets/FABDEM",
     "levee_cells_burned": 1,
     "levee_crest_burn_m": 3.2,
+    "protected_minor_polder_km2": 0.0,
     "ocean_water_masked_km2": 0.879,
-    "calibrated_attenuation_m_per_km": 1.35,
-    "hand_vs_sar_jrc_csi": 0.1226,
-    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask"
+    "calibrated_attenuation_m_per_km": 2.1,
+    "hand_vs_sar_jrc_csi": 0.1281,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
     "study_area": "Badalgama / Giriulla / Alawwa (Middle Maha Oya Corridor), Sri Lanka",
@@ -42,20 +43,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 285.0354,
-        "population_exposed": 176176
+        "area_km2": 305.4933,
+        "population_exposed": 183298
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 21.3057,
-        "population_exposed": 7215
+        "area_km2": 4.7313,
+        "population_exposed": 800
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 4.0464,
-        "population_exposed": 723
+        "area_km2": 0.1629,
+        "population_exposed": 16
       },
       {
         "hazard_class_id": 4,
@@ -68,35 +69,35 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.0,
-        "inundated_area_km2": 11.907,
-        "population_exposed": 3725,
-        "buildings_flooded": 593,
-        "estimated_damage_usd": 3754498.5,
-        "estimated_damage_lkr": 1126349550.0,
-        "roads_inundated_km": 42.554,
+        "inundated_area_km2": 9.693,
+        "population_exposed": 2842,
+        "buildings_flooded": 401,
+        "estimated_damage_usd": 2607700.0,
+        "estimated_damage_lkr": 782310000.0,
+        "roads_inundated_km": 31.718,
         "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 2.0,
-        "inundated_area_km2": 22.3128,
-        "population_exposed": 7925,
-        "buildings_flooded": 1458,
-        "estimated_damage_usd": 15307803.0,
-        "estimated_damage_lkr": 4592340900.0,
-        "roads_inundated_km": 91.724,
+        "inundated_area_km2": 19.3707,
+        "population_exposed": 6578,
+        "buildings_flooded": 1197,
+        "estimated_damage_usd": 12048596.0,
+        "estimated_damage_lkr": 3614578800.0,
+        "roads_inundated_km": 75.224,
         "critical_facilities_exposed": 1
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 3.2,
-        "inundated_area_km2": 30.3291,
-        "population_exposed": 11975,
-        "buildings_flooded": 2376,
-        "estimated_damage_usd": 33728696.0,
-        "estimated_damage_lkr": 10118608800.0,
-        "roads_inundated_km": 137.363,
-        "critical_facilities_exposed": 2
+        "inundated_area_km2": 26.6256,
+        "population_exposed": 10123,
+        "buildings_flooded": 1978,
+        "estimated_damage_usd": 27785708.0,
+        "estimated_damage_lkr": 8335712400.0,
+        "roads_inundated_km": 114.559,
+        "critical_facilities_exposed": 1
       }
     ],
     "critical_facilities_by_scenario": {
@@ -105,50 +106,49 @@
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 0.73
+          "depth_m": 0.6
         }
       ],
       "critical_flood_6m": [
         {
-          "name": "Wickramashila National School's play ground",
-          "amenity": "school",
-          "depth_m": 0.28
-        },
-        {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 1.32
+          "depth_m": 1.18
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
     "training_pixels": 20000,
     "positive_flood_fraction": 0.024,
-    "calibrated_threshold": 0.675,
-    "random_forest_roc_auc": 0.9402,
-    "gradient_boosting_roc_auc": 0.9271,
-    "ensemble_roc_auc": 0.939,
-    "ensemble_pr_auc": 0.2984,
-    "ensemble_f1_score": 0.3903,
-    "ensemble_precision": 0.2812,
-    "ensemble_recall": 0.6375,
+    "calibrated_threshold": 0.25,
+    "random_forest_roc_auc": 0.9379,
+    "gradient_boosting_roc_auc": 0.94,
+    "ensemble_roc_auc": 0.8315,
+    "ensemble_pr_auc": 0.2969,
+    "ensemble_brier_score": 0.0199,
+    "ensemble_f1_score": 0.3872,
+    "ensemble_fbeta_07": 0.3823,
+    "ensemble_precision": 0.3733,
+    "ensemble_false_alarm_ratio": 0.6267,
+    "ensemble_recall": 0.4021,
     "feature_importances": {
-      "worldcover_lulc": 0.1807,
-      "scs_cn": 0.1684,
-      "s2_ndwi": 0.1456,
-      "s2_ndvi": 0.1052,
-      "hand_m": 0.1018,
-      "dist_to_river_m": 0.0902,
-      "slope_deg": 0.0413,
-      "twi": 0.0411,
-      "dem_conditioned": 0.0357,
-      "spi": 0.0252,
-      "drainage_density": 0.0234,
-      "gpm_imerg_extreme_mm": 0.0218,
-      "flow_accum": 0.0197
+      "worldcover_lulc": 0.1665,
+      "scs_cn": 0.1612,
+      "s2_ndwi": 0.1531,
+      "s2_ndvi": 0.1051,
+      "hand_m": 0.0984,
+      "dist_to_river_m": 0.093,
+      "slope_deg": 0.0439,
+      "twi": 0.0437,
+      "dem_conditioned": 0.0394,
+      "spi": 0.0265,
+      "drainage_density": 0.026,
+      "gpm_imerg_extreme_mm": 0.0237,
+      "flow_accum": 0.0196
     }
   },
-  "exported_at_utc": "2026-12-30T23:02:08.625857+00:00"
+  "exported_at_utc": "2027-01-01T02:56:07.780615+00:00"
 }

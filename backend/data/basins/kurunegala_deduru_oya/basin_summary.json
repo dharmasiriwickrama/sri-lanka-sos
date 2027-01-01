@@ -30,9 +30,11 @@
     "dem_source": "projects/sat-io/open-datasets/FABDEM",
     "levee_cells_burned": 18,
     "levee_crest_burn_m": 3.2,
-    "calibrated_attenuation_m_per_km": 0.35,
-    "hand_vs_sar_jrc_csi": 0.0416,
-    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper"
+    "protected_minor_polder_km2": 0.0,
+    "ocean_water_masked_km2": 0.33,
+    "calibrated_attenuation_m_per_km": 0.75,
+    "hand_vs_sar_jrc_csi": 0.0419,
+    "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
     "study_area": "Kurunegala (Deduru Oya Basin), Sri Lanka",
@@ -41,20 +43,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 202.2759,
-        "population_exposed": 190878
+        "area_km2": 236.5542,
+        "population_exposed": 203072
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 35.6823,
-        "population_exposed": 12697
+        "area_km2": 2.8395,
+        "population_exposed": 901
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 1.4355,
-        "population_exposed": 398
+        "area_km2": 0.0,
+        "population_exposed": 0
       },
       {
         "hazard_class_id": 4,
@@ -67,34 +69,34 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.25,
-        "inundated_area_km2": 19.1007,
-        "population_exposed": 11510,
-        "buildings_flooded": 1925,
-        "estimated_damage_usd": 15630124.0,
-        "estimated_damage_lkr": 4689037200.0,
-        "roads_inundated_km": 102.619,
-        "critical_facilities_exposed": 6
+        "inundated_area_km2": 14.886,
+        "population_exposed": 8147,
+        "buildings_flooded": 1234,
+        "estimated_damage_usd": 10714082.0,
+        "estimated_damage_lkr": 3214224600.0,
+        "roads_inundated_km": 66.999,
+        "critical_facilities_exposed": 3
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 2.25,
-        "inundated_area_km2": 25.8219,
-        "population_exposed": 16419,
-        "buildings_flooded": 2951,
-        "estimated_damage_usd": 38900432.0,
-        "estimated_damage_lkr": 11670129600.0,
-        "roads_inundated_km": 151.53,
+        "inundated_area_km2": 22.9491,
+        "population_exposed": 14707,
+        "buildings_flooded": 2515,
+        "estimated_damage_usd": 30374030.0,
+        "estimated_damage_lkr": 9112209000.0,
+        "roads_inundated_km": 127.347,
         "critical_facilities_exposed": 8
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 3.25,
-        "inundated_area_km2": 30.0645,
-        "population_exposed": 19669,
-        "buildings_flooded": 3602,
-        "estimated_damage_usd": 61511164.0,
-        "estimated_damage_lkr": 18453349200.0,
-        "roads_inundated_km": 183.133,
+        "inundated_area_km2": 28.062,
+        "population_exposed": 18485,
+        "buildings_flooded": 3368,
+        "estimated_damage_usd": 53247840.0,
+        "estimated_damage_lkr": 15974352000.0,
+        "roads_inundated_km": 165.773,
         "critical_facilities_exposed": 9
       }
     ],
@@ -103,12 +105,7 @@
         {
           "name": "Teaching Hospital, Kurunegala",
           "amenity": "hospital",
-          "depth_m": 0.46
-        },
-        {
-          "name": "Cardiology Unit",
-          "amenity": "hospital",
-          "depth_m": 0.27
+          "depth_m": 0.4
         },
         {
           "name": "Durdans Medical Laboratory",
@@ -118,34 +115,24 @@
         {
           "name": "nan",
           "amenity": "hospital",
-          "depth_m": 0.34
-        },
-        {
-          "name": "Wellawa",
-          "amenity": "hospital",
           "depth_m": 0.33
-        },
-        {
-          "name": "Hadirawala Muslim School",
-          "amenity": "school",
-          "depth_m": 0.32
         }
       ],
       "major_flood_4m": [
         {
           "name": "Teaching Hospital, Kurunegala",
           "amenity": "hospital",
-          "depth_m": 1.07
+          "depth_m": 1.01
         },
         {
           "name": "Kurunegala Teaching Hospital",
           "amenity": "hospital",
-          "depth_m": 0.77
+          "depth_m": 0.71
         },
         {
           "name": "Cardiology Unit",
           "amenity": "hospital",
-          "depth_m": 0.88
+          "depth_m": 0.79
         },
         {
           "name": "Durdans Medical Laboratory",
@@ -155,39 +142,39 @@
         {
           "name": "Nawinna Channeling Centre",
           "amenity": "hospital",
-          "depth_m": 0.54
+          "depth_m": 0.49
         },
         {
           "name": "nan",
           "amenity": "hospital",
-          "depth_m": 0.96
+          "depth_m": 0.95
         },
         {
           "name": "Wellawa",
           "amenity": "hospital",
-          "depth_m": 0.89
+          "depth_m": 0.46
         },
         {
           "name": "Hadirawala Muslim School",
           "amenity": "school",
-          "depth_m": 0.8
+          "depth_m": 0.47
         }
       ],
       "critical_flood_6m": [
         {
           "name": "Teaching Hospital, Kurunegala",
           "amenity": "hospital",
-          "depth_m": 1.69
+          "depth_m": 1.63
         },
         {
           "name": "Kurunegala Teaching Hospital",
           "amenity": "hospital",
-          "depth_m": 1.38
+          "depth_m": 1.32
         },
         {
           "name": "Cardiology Unit",
           "amenity": "hospital",
-          "depth_m": 1.5
+          "depth_m": 1.4
         },
         {
           "name": "Durdans Medical Laboratory",
@@ -197,58 +184,62 @@
         {
           "name": "Navinna Hospital",
           "amenity": "hospital",
-          "depth_m": 0.77
+          "depth_m": 0.68
         },
         {
           "name": "Nawinna Channeling Centre",
           "amenity": "hospital",
-          "depth_m": 1.15
+          "depth_m": 1.1
         },
         {
           "name": "nan",
           "amenity": "hospital",
-          "depth_m": 1.59
+          "depth_m": 1.58
         },
         {
           "name": "Wellawa",
           "amenity": "hospital",
-          "depth_m": 1.46
+          "depth_m": 1.03
         },
         {
           "name": "Hadirawala Muslim School",
           "amenity": "school",
-          "depth_m": 1.28
+          "depth_m": 0.95
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
+    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0468,
-    "calibrated_threshold": 0.65,
-    "random_forest_roc_auc": 0.9155,
-    "gradient_boosting_roc_auc": 0.9128,
-    "ensemble_roc_auc": 0.9162,
-    "ensemble_pr_auc": 0.3431,
-    "ensemble_f1_score": 0.3837,
-    "ensemble_precision": 0.2788,
-    "ensemble_recall": 0.6154,
+    "positive_flood_fraction": 0.047,
+    "calibrated_threshold": 0.275,
+    "random_forest_roc_auc": 0.9141,
+    "gradient_boosting_roc_auc": 0.9067,
+    "ensemble_roc_auc": 0.8542,
+    "ensemble_pr_auc": 0.2835,
+    "ensemble_brier_score": 0.0421,
+    "ensemble_f1_score": 0.3416,
+    "ensemble_fbeta_07": 0.3413,
+    "ensemble_precision": 0.3407,
+    "ensemble_false_alarm_ratio": 0.6593,
+    "ensemble_recall": 0.3426,
     "feature_importances": {
-      "worldcover_lulc": 0.1581,
-      "slope_deg": 0.1361,
-      "s2_ndwi": 0.1285,
-      "scs_cn": 0.1257,
-      "s2_ndvi": 0.0904,
-      "spi": 0.0719,
-      "twi": 0.0664,
-      "hand_m": 0.0641,
-      "dem_conditioned": 0.0485,
-      "dist_to_river_m": 0.0484,
-      "drainage_density": 0.0285,
-      "flow_accum": 0.0192,
-      "gpm_imerg_extreme_mm": 0.0143
+      "worldcover_lulc": 0.1562,
+      "slope_deg": 0.1367,
+      "scs_cn": 0.1272,
+      "s2_ndwi": 0.1124,
+      "s2_ndvi": 0.0991,
+      "hand_m": 0.0662,
+      "twi": 0.0639,
+      "spi": 0.0573,
+      "dem_conditioned": 0.0547,
+      "dist_to_river_m": 0.0496,
+      "gpm_imerg_extreme_mm": 0.03,
+      "drainage_density": 0.0297,
+      "flow_accum": 0.0171
     }
   },
-  "exported_at_utc": "2026-12-30T05:30:11.608687+00:00"
+  "exported_at_utc": "2027-01-01T03:01:17.044747+00:00"
 }
