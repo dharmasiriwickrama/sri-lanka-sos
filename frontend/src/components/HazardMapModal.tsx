@@ -103,10 +103,10 @@ const HAZARD_META: Record<
     defaultBasemap: "satellite",
   },
   power: {
-    title: "Power Blackouts Proxy — NASA NOAA-20 VIIRS Nighttime Lights (500m)",
-    subtitle: "Live NASA GIBS Day/Night Band overlay + 25-district nighttime radiance & outage status",
+    title: "Power Blackout Areas — NASA NOAA-20 VIIRS Satellite (610m)",
+    subtitle: "Real satellite-extracted blackout & dimmed areas (BRDF moon-free VIIRS + 01:30 AM clear-sky QC)",
     center: [80.72, 7.85],
-    zoom: 7.0,
+    zoom: 7.1,
     defaultBasemap: "viirs_night",
   },
   air_quality: {
@@ -351,10 +351,12 @@ function buildGeoJsonForHazard(hazard: HazardMapKey, data: HazardMapModalProps["
         ["GN Division", String(p.gn_division ?? "—")],
         ["DS Division", String(p.ds_division ?? "—")],
         ["District", String(p.district ?? "—")],
-        ["Coordinates", `${Number(p.lat).toFixed(5)}, ${Number(p.lon).toFixed(5)}`],
+        ["Satellite Blackout Area", p.blackout_area_km2 != null ? `${Number(p.blackout_area_km2).toFixed(2)} km² (${p.blackout_zones_count ?? 0} zones)` : "0.00 km²"],
+        ["Dimmed Area", p.dimmed_area_km2 != null ? `${Number(p.dimmed_area_km2).toFixed(2)} km²` : "0.00 km²"],
         ["NTL (Now / Base)", `${p.latest_ntl_dn ?? "—"} / ${p.baseline_ntl_dn ?? "—"} DN`],
         ["Radiance Drop", p.radiance_drop_pct != null ? `${p.radiance_drop_pct}%` : "—"],
-        ["Cloud Cover", `${p.current_cloud_cover_pct ?? "—"}%`],
+        ["01:30 AM Cloud Cover", `${p.current_cloud_cover_pct ?? "—"}%`],
+        ["Likely Cause", String(p.likely_cause ?? "—")],
         ["Status", st],
       ];
       features.push({
@@ -362,11 +364,11 @@ function buildGeoJsonForHazard(hazard: HazardMapKey, data: HazardMapModalProps["
         geometry: { type: "Point", coordinates: [Number(p.lon), Number(p.lat)] },
         properties: {
           color,
-          radius: 8,
-          title: `${p.gn_division ?? p.district} — Power Proxy`,
-          subtitle: `${p.ds_division ?? "—"} DS • ${p.district} District`,
+          radius: st === "possible_outage_drop" ? 7.5 : st === "dimmed_watch" ? 6.5 : 5,
+          title: `${p.district} District — VIIRS Station`,
+          subtitle: `${p.gn_division ?? "—"} • ${p.ds_division ?? "—"} DS`,
           metrics_json: JSON.stringify(rows.map(([label, value]) => ({ label, value }))),
-          html: popupHtml(`${p.gn_division ?? p.district} — Power Proxy`, `${p.ds_division ?? "—"} DS • ${p.district}`, rows),
+          html: popupHtml(`${p.district} District — VIIRS Station`, `${p.gn_division ?? "—"} • ${p.ds_division ?? "—"} DS`, rows.slice(0, 7)),
         },
       });
     }
@@ -699,6 +701,44 @@ function enrichFloodFootprints(fpGeo: any): GeoJSON.FeatureCollection {
   return { type: "FeatureCollection", features };
 }
 
+function enrichPowerOutageAreas(rawGeo: any): GeoJSON.FeatureCollection {
+  const feats = (rawGeo?.features || []).map((f: any) => {
+    const p = f.properties || {};
+    const st = String(p.status || "possible_outage_drop");
+    const isOutage = st === "possible_outage_drop";
+    const isDimmed = st === "dimmed_watch";
+    const rows: [string, string][] = [
+      ["Extracted Area", `${Number(p.area_km2 ?? 0).toFixed(2)} km² (${p.pixel_count ?? 0} VIIRS px)`],
+      ["Affected GNs", String(p.affected_gns || p.gn_division || "—")],
+      ["DS / District", `${p.ds_division ?? "—"} DS • ${p.district ?? "—"}`],
+      ["Mean / Peak Light Drop", `-${p.mean_radiance_drop_pct ?? "—"}% (Peak -${p.peak_radiance_drop_pct ?? "—"}%)`],
+      ["BRDF NTL (Now / Base)", `${p.latest_ntl_dn ?? "—"} / ${p.baseline_ntl_dn ?? "—"} DN`],
+      ["01:30 AM Clear-Sky QC", `${p.clear_sky_confidence_pct ?? "—"}%`],
+      ["Detection Confidence", `${p.outage_confidence_pct ?? "—"}%`],
+      ["Likely Cause", String(p.likely_cause ?? "—")],
+      ["VIIRS Overpass Date", `${p.viirs_image_date ?? "—"} (~01:30 SLST)`],
+    ];
+    const title = isOutage
+      ? `Blackout Area — ${p.gn_division ?? p.district}`
+      : isDimmed
+      ? `Dimmed Grid Area — ${p.gn_division ?? p.district}`
+      : `Cloud-Obscured Satellite View — ${p.district ?? "Sri Lanka"}`;
+    const subtitle = `${p.ds_division ?? "—"} DS • ${p.district ?? "—"} • ${Number(p.area_km2 ?? 0).toFixed(2)} km²`;
+    return {
+      ...f,
+      properties: {
+        ...p,
+        title,
+        subtitle,
+        google_severity: isOutage ? "DANGER" : isDimmed ? "WARNING" : "NORMAL",
+        metrics_json: JSON.stringify(rows.map(([label, value]) => ({ label, value }))),
+        html: popupHtml(title, subtitle, rows.slice(0, 7)),
+      },
+    };
+  });
+  return { type: "FeatureCollection", features: feats };
+}
+
 export default function HazardMapModal({ hazard, onClose, data }: HazardMapModalProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
@@ -707,6 +747,8 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
   dataRef.current = data;
   const [basemap, setBasemap] = useState<"osm" | "viirs_night" | "satellite" | "optical_water">("osm");
   const [selected, setSelected] = useState<SelectedFeatureInfo | null>(null);
+  const [powerAreaSummary, setPowerAreaSummary] = useState<any>(null);
+  const [showPowerCloudMask, setShowPowerCloudMask] = useState<boolean>(true);
   const [userCoords, setUserCoords] = useState<UserGpsCoords | null>(null);
   const [userRisk, setUserRisk] = useState<UserLocationRiskProfile | null>(null);
   const [showUserBadge, setShowUserBadge] = useState<boolean>(true);
@@ -762,6 +804,7 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
     if (!hazard) return;
     setBasemap(HAZARD_META[hazard].defaultBasemap);
     setSelected(null);
+    setPowerAreaSummary(null);
     setLocError(null);
   }, [hazard]);
 
@@ -797,11 +840,11 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
           "basemap-viirs-night": {
             type: "raster",
             tiles: [
-              `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_DayNightBand_At_Sensor_Radiance/default/${viirsDate}/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png`,
+              `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_GapFilled_BRDF_Corrected_DayNightBand_Radiance/default/${viirsDate}/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png`,
             ],
             tileSize: 256,
             maxzoom: 8,
-            attribution: "NASA GIBS NOAA-20 VIIRS Nighttime Lights",
+            attribution: "NASA GIBS NOAA-20 VIIRS BRDF-Corrected Black Marble",
           },
           "basemap-optical-water": {
             type: "raster",
@@ -958,6 +1001,133 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
           }
         } catch {
           // ignore if footprint layer fails
+        }
+      }
+
+      // For Power Outages: render real 610m satellite-extracted blackout, dimmed, and 01:30 AM cloud-obscured polygons
+      if (hazard === "power") {
+        try {
+          const poGeo = await apiGet("/api/v1/hazards/power-outages/areas?include_cloud_mask=true").catch(() => null);
+          if (cancelled) return;
+          if (poGeo && map.getStyle()) {
+            setPowerAreaSummary(poGeo.summary || null);
+            const enrichedPo = enrichPowerOutageAreas(poGeo);
+            map.addSource("power-outage-areas", { type: "geojson", data: enrichedPo });
+
+            // 1. 01:30 AM Cloud-obscured electrified zones (subtle slate polygons, toggleable)
+            map.addLayer({
+              id: "power-cloud-fill",
+              type: "fill",
+              source: "power-outage-areas",
+              filter: ["==", ["get", "status"], "cloud_obscured"],
+              layout: { visibility: showPowerCloudMask ? "visible" : "none" },
+              paint: {
+                "fill-color": "#64748b",
+                "fill-opacity": 0.22,
+              },
+            });
+            map.addLayer({
+              id: "power-cloud-outline",
+              type: "line",
+              source: "power-outage-areas",
+              filter: ["==", ["get", "status"], "cloud_obscured"],
+              layout: { visibility: showPowerCloudMask ? "visible" : "none" },
+              paint: {
+                "line-color": "#94a3b8",
+                "line-width": 1.2,
+                "line-dasharray": [3, 2],
+                "line-opacity": 0.75,
+              },
+            });
+
+            // 2. Real clear-sky satellite Blackout (Red) & Dimmed (Amber) area polygons
+            map.addLayer({
+              id: "power-outage-fill",
+              type: "fill",
+              source: "power-outage-areas",
+              filter: ["in", ["get", "status"], ["literal", ["possible_outage_drop", "dimmed_watch"]]],
+              paint: {
+                "fill-color": [
+                  "match",
+                  ["get", "status"],
+                  "possible_outage_drop",
+                  "#ef4444",
+                  "dimmed_watch",
+                  "#f59e0b",
+                  "#ef4444",
+                ],
+                "fill-opacity": [
+                  "match",
+                  ["get", "status"],
+                  "possible_outage_drop",
+                  0.52,
+                  "dimmed_watch",
+                  0.38,
+                  0.4,
+                ],
+              },
+            });
+            map.addLayer({
+              id: "power-outage-outline",
+              type: "line",
+              source: "power-outage-areas",
+              filter: ["in", ["get", "status"], ["literal", ["possible_outage_drop", "dimmed_watch"]]],
+              paint: {
+                "line-color": [
+                  "match",
+                  ["get", "status"],
+                  "possible_outage_drop",
+                  "#fca5a5",
+                  "dimmed_watch",
+                  "#fcd34d",
+                  "#fca5a5",
+                ],
+                "line-width": [
+                  "match",
+                  ["get", "status"],
+                  "possible_outage_drop",
+                  2.2,
+                  1.6,
+                ],
+                "line-opacity": 0.95,
+              },
+            });
+
+            for (const lyr of ["power-outage-fill", "power-cloud-fill"]) {
+              map.on("click", lyr, (e) => {
+                const hitOutage =
+                  lyr === "power-cloud-fill"
+                    ? map.queryRenderedFeatures(e.point, { layers: ["power-outage-fill"] })
+                    : [];
+                if (hitOutage.length > 0) return;
+                openPopupForFeature(e.features?.[0], e.lngLat);
+              });
+              map.on("mouseenter", lyr, () => {
+                map.getCanvas().style.cursor = "pointer";
+              });
+              map.on("mouseleave", lyr, () => {
+                map.getCanvas().style.cursor = "";
+              });
+            }
+
+            // Auto-highlight largest real clear-sky blackout polygon in the drawer
+            const topBlackout = enrichedPo.features.find(
+              (ft: any) => ft?.properties?.status === "possible_outage_drop"
+            ) || enrichedPo.features.find(
+              (ft: any) => ft?.properties?.status === "dimmed_watch"
+            );
+            if (topBlackout?.properties) {
+              const tp = topBlackout.properties;
+              setSelected({
+                title: String(tp.title || "Satellite Blackout Area"),
+                subtitle: String(tp.subtitle || ""),
+                severity: tp.google_severity ? String(tp.google_severity) : undefined,
+                metrics: tp.metrics_json ? JSON.parse(tp.metrics_json) : [],
+              });
+            }
+          }
+        } catch {
+          // ignore if blackout areas endpoint unavailable
         }
       }
 
@@ -1190,6 +1360,14 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
     }
   }, [basemap]);
 
+  useEffect(() => {
+    const map = mapRef.current;
+    if (!map || !map.isStyleLoaded()) return;
+    const vis = showPowerCloudMask ? "visible" : "none";
+    if (map.getLayer("power-cloud-fill")) map.setLayoutProperty("power-cloud-fill", "visibility", vis);
+    if (map.getLayer("power-cloud-outline")) map.setLayoutProperty("power-cloud-outline", "visibility", vis);
+  }, [showPowerCloudMask]);
+
   if (!hazard) return null;
   const meta = HAZARD_META[hazard];
   const pointCount = buildGeoJsonForHazard(hazard, data).features.length;
@@ -1207,7 +1385,7 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
           <div>
             <h3 className="text-base font-bold text-white">{meta.title}</h3>
             <p className="text-xs text-slate-400">
-              {meta.subtitle} • <strong className="text-sky-300">{pointCount}</strong> plotted locations (click any dot{hazard === "rivers" ? " or shaded river basin" : ""})
+              {meta.subtitle} • <strong className="text-sky-300">{pointCount}</strong> plotted locations (click any dot{hazard === "rivers" ? " or shaded river basin" : hazard === "power" ? " or shaded blackout area" : ""})
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1265,6 +1443,56 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
               }}
               onClose={() => setShowUserBadge(false)}
             />
+          )}
+
+          {/* NASA VIIRS 610m Satellite Blackout Area Legend & Cloud Mask Toggle */}
+          {hazard === "power" && (
+            <div className="absolute top-3 left-3 z-10 rounded-xl bg-slate-950/92 backdrop-blur-md border border-slate-700/90 px-3 py-2.5 text-[11px] text-slate-200 space-y-1.5 shadow-xl max-w-[260px]">
+              <div className="font-bold text-white flex items-center justify-between gap-2">
+                <span>Satellite Blackout Areas (610m)</span>
+                <span className="text-[9px] font-mono text-sky-300">
+                  {powerAreaSummary?.viirs_image_date ?? data.powerOutages?.viirs_image_date ?? "Live"}
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-sm bg-red-500/75 border border-red-300 inline-block" />
+                  Blackout (&ge;45% drop)
+                </span>
+                <span className="font-mono text-rose-300 font-semibold">
+                  {powerAreaSummary?.outage_zones_count ?? data.powerOutages?.outage_zones_count ?? 0} •{" "}
+                  {Number(powerAreaSummary?.total_blackout_area_km2 ?? data.powerOutages?.total_blackout_area_km2 ?? 0).toFixed(1)} km²
+                </span>
+              </div>
+              <div className="flex items-center justify-between gap-2">
+                <span className="flex items-center gap-1.5">
+                  <span className="w-3 h-3 rounded-sm bg-amber-500/65 border border-amber-300 inline-block" />
+                  Dimmed (30–45% drop)
+                </span>
+                <span className="font-mono text-amber-300 font-semibold">
+                  {powerAreaSummary?.dimmed_zones_count ?? data.powerOutages?.dimmed_zones_count ?? 0} •{" "}
+                  {Number(powerAreaSummary?.total_dimmed_area_km2 ?? data.powerOutages?.total_dimmed_area_km2 ?? 0).toFixed(1)} km²
+                </span>
+              </div>
+              <label className="flex items-center justify-between gap-2 pt-1 border-t border-slate-800 cursor-pointer text-slate-300">
+                <span className="flex items-center gap-1.5">
+                  <input
+                    type="checkbox"
+                    checked={showPowerCloudMask}
+                    onChange={(e) => setShowPowerCloudMask(e.target.checked)}
+                    className="accent-slate-400"
+                  />
+                  <span className="w-3 h-3 rounded-sm bg-slate-500/40 border border-dashed border-slate-300 inline-block" />
+                  01:30 AM Cloud Mask
+                </span>
+                <span className="font-mono text-[10px] text-slate-400">
+                  {Number(powerAreaSummary?.cloud_obscured_elec_area_km2 ?? data.powerOutages?.cloud_obscured_elec_area_km2 ?? 0).toFixed(0)} km²
+                </span>
+              </label>
+              <div className="text-[9px] text-slate-400 leading-snug pt-0.5">
+                Moon-free BRDF NOAA-20 VIIRS vs 3-wk baseline. Click any red/amber area to inspect affected GNs.
+              </div>
+            </div>
           )}
 
           {/* Google Flood Hub-style Depth & Severity Legend */}

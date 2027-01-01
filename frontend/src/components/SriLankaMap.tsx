@@ -129,6 +129,7 @@ export default function SriLankaMap({
   const [showFires, setShowFires] = useState<boolean>(true);
   const [showRivers, setShowRivers] = useState<boolean>(true);
   const [showWatersheds, setShowWatersheds] = useState<boolean>(false);
+  const [showPowerAreas, setShowPowerAreas] = useState<boolean>(true);
   const [mapReady, setMapReady] = useState<boolean>(false);
   const [userCoords, setUserCoords] = useState<UserGpsCoords | null>(null);
   const [userRisk, setUserRisk] = useState<UserLocationRiskProfile | null>(null);
@@ -216,11 +217,11 @@ export default function SriLankaMap({
           "basemap-viirs-night": {
             type: "raster",
             tiles: [
-              `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_DayNightBand_At_Sensor_Radiance/default/${yesterdayUtc}/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png`,
+              `https://gibs.earthdata.nasa.gov/wmts/epsg3857/best/VIIRS_NOAA20_GapFilled_BRDF_Corrected_DayNightBand_Radiance/default/${yesterdayUtc}/GoogleMapsCompatible_Level8/{z}/{y}/{x}.png`,
             ],
             tileSize: 256,
             maxzoom: 8,
-            attribution: "NASA GIBS NOAA-20 VIIRS Day/Night Band",
+            attribution: "NASA GIBS NOAA-20 VIIRS BRDF-Corrected Black Marble",
           },
         },
         layers: [
@@ -269,6 +270,10 @@ export default function SriLankaMap({
         type: "geojson",
         data: `${API_BASE}/api/v1/hydrology/rivers?geojson=true`,
       });
+      map.addSource("power-outage-areas", {
+        type: "geojson",
+        data: `${API_BASE}/api/v1/hazards/power-outages/areas?include_cloud_mask=false`,
+      });
 
       map.addLayer({
         id: "watersheds-fill",
@@ -286,6 +291,72 @@ export default function SriLankaMap({
           "fill-color": buildColorExpression(initialMetric),
           "fill-opacity": opacity,
         },
+      });
+
+      map.addLayer({
+        id: "power-outage-areas-fill",
+        type: "fill",
+        source: "power-outage-areas",
+        paint: {
+          "fill-color": [
+            "match",
+            ["get", "status"],
+            "possible_outage_drop", "#ef4444",
+            "dimmed_watch", "#f59e0b",
+            "#ef4444",
+          ],
+          "fill-opacity": [
+            "match",
+            ["get", "status"],
+            "possible_outage_drop", 0.52,
+            0.36,
+          ],
+        },
+      });
+
+      map.addLayer({
+        id: "power-outage-areas-outline",
+        type: "line",
+        source: "power-outage-areas",
+        paint: {
+          "line-color": [
+            "match",
+            ["get", "status"],
+            "possible_outage_drop", "#fca5a5",
+            "#fcd34d",
+          ],
+          "line-width": 1.8,
+          "line-opacity": 0.92,
+        },
+      });
+
+      map.on("click", "power-outage-areas-fill", (e) => {
+        const f = e.features?.[0];
+        if (!f?.properties) return;
+        const p = f.properties as Record<string, any>;
+        const isBlackout = p.status === "possible_outage_drop";
+        new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "300px" })
+          .setLngLat(e.lngLat)
+          .setHTML(
+            `<div style="background:#0b1628;color:#f8fafc;padding:10px 12px;border-radius:8px" class="text-xs space-y-1">
+              <div class="font-semibold text-sm ${isBlackout ? "text-rose-300" : "text-amber-300"} pr-5">${isBlackout ? "Satellite Blackout Area" : "Dimmed Grid Area"} — ${p.gn_division ?? p.district}</div>
+              <div class="text-slate-300">${p.ds_division ?? "—"} DS • ${p.district ?? "—"}</div>
+              <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 pt-1">
+                <span class="text-slate-300">Extracted Area:</span><span class="font-mono text-right text-white">${Number(p.area_km2 ?? 0).toFixed(2)} km²</span>
+                <span class="text-slate-300">Light Drop:</span><span class="font-mono text-right ${isBlackout ? "text-rose-300" : "text-amber-300"}">-${p.mean_radiance_drop_pct ?? "—"}% (Peak -${p.peak_radiance_drop_pct ?? "—"}%)</span>
+                <span class="text-slate-300">01:30 AM Clear Sky:</span><span class="font-mono text-right text-emerald-300">${p.clear_sky_confidence_pct ?? "—"}%</span>
+                <span class="text-slate-300">VIIRS Date:</span><span class="font-mono text-right text-sky-300">${p.viirs_image_date ?? "—"}</span>
+              </div>
+              ${p.affected_gns ? `<div class="text-[10px] text-slate-300 pt-1 border-t border-slate-700">GNs: ${p.affected_gns}</div>` : ""}
+            </div>`
+          )
+          .addTo(map);
+      });
+      map.on("mouseenter", "power-outage-areas-fill", () => {
+        map.getCanvas().style.cursor = "pointer";
+      });
+      map.on("mouseleave", "power-outage-areas-fill", () => {
+        map.getCanvas().style.cursor = "";
       });
 
       map.addLayer({
@@ -509,6 +580,12 @@ export default function SriLankaMap({
     if (map.getLayer("watersheds-fill")) {
       map.setLayoutProperty("watersheds-fill", "visibility", showWatersheds ? "visible" : "none");
     }
+    if (map.getLayer("power-outage-areas-fill")) {
+      map.setLayoutProperty("power-outage-areas-fill", "visibility", showPowerAreas ? "visible" : "none");
+    }
+    if (map.getLayer("power-outage-areas-outline")) {
+      map.setLayoutProperty("power-outage-areas-outline", "visibility", showPowerAreas ? "visible" : "none");
+    }
     if (map.getLayer("layer-osm")) {
       map.setLayoutProperty("layer-osm", "visibility", basemap === "osm" ? "visible" : "none");
     }
@@ -521,7 +598,7 @@ export default function SriLankaMap({
     if (map.getLayer("layer-viirs-night")) {
       map.setLayoutProperty("layer-viirs-night", "visibility", basemap === "viirs_night" ? "visible" : "none");
     }
-  }, [showLandslides, showGnRisks, showFires, showRivers, showWatersheds, basemap, mapReady]);
+  }, [showLandslides, showGnRisks, showFires, showRivers, showWatersheds, showPowerAreas, basemap, mapReady]);
 
   const activeMeta = METRIC_META[metric];
 
@@ -642,6 +719,16 @@ export default function SriLankaMap({
             />
             <span className="inline-block w-2.5 h-2.5 border border-cyan-400 bg-cyan-400/20" />
             Major Watersheds
+          </label>
+          <label className="flex items-center gap-2 cursor-pointer text-slate-200">
+            <input
+              type="checkbox"
+              checked={showPowerAreas}
+              onChange={(e) => setShowPowerAreas(e.target.checked)}
+              className="accent-red-500"
+            />
+            <span className="inline-block w-2.5 h-2.5 border border-red-300 bg-red-500/55" />
+            Satellite Blackout Areas (VIIRS 610m)
           </label>
         </div>
       </div>

@@ -1107,13 +1107,13 @@ export default function LankaWeatherLiveDashboard() {
                 </div>
                 <div>
                   <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                    Power Blackouts Proxy (NASA NOAA-20 VIIRS 500m)
+                    Power Blackout Areas (NASA VIIRS 610m Satellite)
                     <span className="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 inline-flex items-center gap-1 group-hover:bg-sky-500/20">
-                      <MapPin className="w-3 h-3" /> Map
+                      <MapPin className="w-3 h-3" /> Area Map
                     </span>
                   </h2>
                   <p className="text-[11px] text-slate-400">
-                    Nighttime Lights ({powerOutages?.viirs_image_date ?? "—"}) vs. 3-Night Median Baseline
+                    Moon-Free BRDF Black Marble ({powerOutages?.viirs_image_date ?? "—"}) vs. 3-Wk Baseline • 01:30 AM Clear-Sky QC
                   </p>
                 </div>
               </div>
@@ -1122,8 +1122,8 @@ export default function LankaWeatherLiveDashboard() {
                   <span className="w-1.5 h-1.5 rounded-full bg-emerald-400 animate-pulse" />
                   Auto-Sync ON
                 </span>
-                <div className={`text-xs font-bold font-mono ${powerAlertCount > 0 ? "text-rose-400" : "text-emerald-400"}`}>
-                  {powerAlertCount} Outage Alerts (25 Districts)
+                <div className={`text-xs font-bold font-mono ${powerAlertCount > 0 || (powerOutages?.outage_zones_count ?? 0) > 0 ? "text-rose-400" : "text-emerald-400"}`}>
+                  {powerOutages?.outage_zones_count ?? 0} Blackout Areas ({Number(powerOutages?.total_blackout_area_km2 ?? 0).toFixed(1)} km²)
                 </div>
               </div>
             </div>
@@ -1133,7 +1133,7 @@ export default function LankaWeatherLiveDashboard() {
                 <thead className="text-slate-400 border-b border-slate-800 sticky top-0 bg-slate-900">
                   <tr>
                     <th className="py-1.5 pr-2">GN / DS / District</th>
-                    <th className="py-1.5 pr-2">Coordinates</th>
+                    <th className="py-1.5 pr-2">Blackout Area</th>
                     <th className="py-1.5 pr-2">NTL (Now/Base)</th>
                     <th className="py-1.5 pr-2">Drop %</th>
                     <th className="py-1.5">Status</th>
@@ -1146,8 +1146,12 @@ export default function LankaWeatherLiveDashboard() {
                         <div className="font-medium text-white">{p.gn_division ?? p.district}</div>
                         <div className="text-[10px] text-slate-400">{p.ds_division ?? "—"} DS • {p.district}</div>
                       </td>
-                      <td className="py-1.5 pr-2 font-mono text-[11px] text-sky-300">
-                        {p.lat != null && p.lon != null ? `${Number(p.lat).toFixed(4)}, ${Number(p.lon).toFixed(4)}` : "—"}
+                      <td className="py-1.5 pr-2 font-mono text-[11px] text-rose-300">
+                        {Number(p.blackout_area_km2 ?? 0) > 0
+                          ? `${Number(p.blackout_area_km2).toFixed(1)} km² (${p.blackout_zones_count ?? 1})`
+                          : Number(p.dimmed_area_km2 ?? 0) > 0
+                          ? `${Number(p.dimmed_area_km2).toFixed(1)} km² dim`
+                          : <span className="text-slate-500">0.0 km²</span>}
                       </td>
                       <td className="py-1.5 pr-2 font-mono text-slate-300">
                         {p.latest_ntl_dn != null ? `${p.latest_ntl_dn} / ${p.baseline_ntl_dn ?? "—"}` : "—"}
