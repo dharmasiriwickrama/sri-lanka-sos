@@ -1204,7 +1204,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
               )}
 
               <div className="relative w-full h-[250px] sm:h-[320px] md:h-[360px] bg-slate-950 shrink-0">
-                <div ref={mapContainerRef} className="w-full h-full" />
+                <div ref={mapContainerRef} className="absolute inset-0 w-full h-full" />
                 {showUserBadge && userRisk && (
                   <UserLocationRiskBadge
                     risk={userRisk}

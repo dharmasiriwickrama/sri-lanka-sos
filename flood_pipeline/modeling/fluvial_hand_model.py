@@ -159,8 +159,9 @@ def _build_ocean_and_permanent_water_mask(
                         large_ids = np.where(counts[1:] >= 25)[0] + 1
                         if large_ids.size > 0:
                             exclude |= np.isin(w_lbl, large_ids)
-                # Exclude coastal mangrove swamps & tidal salt marshes that stay wet monthly (major FAR source in Negombo/Chilaw/Kalutara)
-                tidal_marsh = (wc == 95) | ((wc == 90) & (dem <= 1.5))
+                # Exclude coastal mangrove swamps (class 95) & sea-level ocean/lagoon tidal marshes (class 90 & dem <= 0.6m)
+                # while keeping inland freshwater floodplains (dem > 0.6m) intact for Colombo/Negombo/Matara accuracy.
+                tidal_marsh = (wc == 95) | ((wc == 90) & (dem <= 0.6))
                 if np.any(tidal_marsh):
                     exclude |= tidal_marsh
         except Exception as exc:
@@ -204,22 +205,17 @@ def _compute_stage_depth(
         0.0,
     ).astype(np.float32)
 
-    # 4. Hydrological connectivity filter with 1-pixel morphological leak-breaker:
-    #    Blocks stray 1-pixel (30m) canal/road-cut leaks into distant dry back-basins while preserving
-    #    the continuous trunk river channel & immediate riverbanks.
+    # 4. 4-connected hydrological connectivity filter:
+    #    Blocks stray diagonal 1-pixel corner leaks into isolated dry back-basins while keeping genuine
+    #    tributary channels & narrow floodplain lobes (e.g. Kelani, Maha Oya, Nilwala) fully connected to river_seed.
     raw_wet = raw_depth >= min_depth_m
     cross_struct = np.array([[0, 1, 0], [1, 1, 1], [0, 1, 0]], dtype=bool)
-    river_corridor = binary_dilation(river_seed, iterations=1)
-    # Break isolated 1-pixel narrow bridges away from the trunk river corridor
-    opened_wet = binary_opening(raw_wet, structure=cross_struct)
-    wet_binary = opened_wet | (raw_wet & river_corridor) | river_seed
+    wet_binary = raw_wet | river_seed
     labeled, num_features = label(wet_binary, structure=cross_struct)
     if num_features > 0 and np.any(river_seed):
         connected_labels = np.unique(labeled[river_seed])
         connected_labels = connected_labels[connected_labels > 0]
-        # Re-attach 1-pixel shore rim touching connected main flood body so edges stay smooth
-        core_conn = np.isin(labeled, connected_labels)
-        connected_mask = (core_conn | (binary_dilation(core_conn, structure=cross_struct) & raw_wet)) & raw_wet
+        connected_mask = np.isin(labeled, connected_labels) & raw_wet
         depth_out = np.where(connected_mask, raw_depth, 0.0).astype(np.float32)
     else:
         depth_out = np.where(raw_wet, raw_depth, 0.0).astype(np.float32)
@@ -275,8 +271,8 @@ def _auto_calibrate_attenuation(
         tp = int(np.sum(pred & obs_flood_mask))
         fp = int(np.sum(pred & ~obs_flood_mask))
         fn = int(np.sum(~pred & obs_flood_mask))
-        # FAR-penalized CSI (1.25x FP weight) discourages lateral over-spread into dry valleys
-        csi_pen = tp / max(1.0, tp + 1.25 * fp + fn)
+        # Gentle FAR-penalized CSI (1.10x FP weight) discourages lateral over-spread without cutting real floodplains
+        csi_pen = tp / max(1.0, tp + 1.10 * fp + fn)
         csi_std = tp / max(1, tp + fp + fn)
         if csi_pen > best_csi:
             best_csi = csi_pen

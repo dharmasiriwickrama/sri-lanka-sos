@@ -920,6 +920,10 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
     };
 
     map.on("load", async () => {
+      map.resize();
+      window.setTimeout(() => {
+        if (!cancelled) map.resize();
+      }, 150);
       let fpByGauge: Record<string, any> = {};
 
       // For River Water Levels & Flood Risk, render organic DEM/HAND terrain-following floodplain footprints + River Lines
@@ -1332,8 +1336,17 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
     });
 
     mapRef.current = map;
+    const ro =
+      typeof ResizeObserver !== "undefined" && containerRef.current
+        ? new ResizeObserver(() => {
+            if (!cancelled) map.resize();
+          })
+        : null;
+    if (ro && containerRef.current) ro.observe(containerRef.current);
+
     return () => {
       cancelled = true;
+      if (ro) ro.disconnect();
       if (userMarkerRef.current) {
         userMarkerRef.current.remove();
         userMarkerRef.current = null;
@@ -1425,8 +1438,8 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
           </div>
         )}
 
-        <div className="relative flex-1 min-h-0 h-[62dvh] min-h-[300px] max-h-[540px] w-full bg-slate-950">
-          <div ref={containerRef} className="w-full h-full" />
+        <div className="relative w-full h-[62dvh] min-h-[340px] max-h-[540px] shrink-0 bg-slate-950">
+          <div ref={containerRef} className="absolute inset-0 w-full h-full" />
 
           {showUserBadge && userRisk && (
             <UserLocationRiskBadge

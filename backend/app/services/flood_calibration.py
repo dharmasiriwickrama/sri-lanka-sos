@@ -720,7 +720,7 @@ def compute_ground_truth_calibration(window_days: int = 180) -> dict[str, Any]:
             "engineered_polders_masked": len(SRI_LANKA_PROTECTED_POLDERS),
             "elevated_expressways_carved": True,
             "urban_flash_flood_builtup_gated": True,
-            "ml_pipeline_calibration": "OOF Isotonic + F0.7 Precision-Weighted + 1px Leak-Breaker + Tidal Marsh Mask",
+            "ml_pipeline_calibration": "OOF Smooth Platt/Sigmoid + F0.85 Precision-Weighted + 4-Conn HAND + Mangrove/Tidal Mask",
             "corroboration_rule": river_qc.get(
                 "corroboration_rule",
                 "2-of-5 independent signals OR >=2 consecutive gauge readings",

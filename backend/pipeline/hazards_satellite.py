@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import csv
+import gc
 import io
 import json
 import logging
@@ -92,26 +93,10 @@ SL_Z8_LAND_TILES = [
 SL_Z7_TILES = [(92, 60), (93, 60), (92, 61), (93, 61)]
 
 # Official NASA GIBS VIIRS_Clear_Sky_Confidence_Night OrRd colormap anchors (0.0=cloudy -> 1.0=clear)
-_CSC_ANCHORS = np.array(
-    [
-        [0.0, 255, 247, 236],
-        [0.1, 254, 235, 207],
-        [0.2, 253, 220, 174],
-        [0.3, 253, 202, 148],
-        [0.4, 252, 177, 123],
-        [0.5, 251, 140, 88],
-        [0.6, 241, 109, 75],
-        [0.7, 224, 68, 46],
-        [0.8, 200, 28, 18],
-        [0.9, 167, 0, 0],
-        [1.0, 127, 0, 0],
-    ],
-    dtype=np.float32,
-)
-_CSC_VALS = np.linspace(0.0, 1.0, 101, dtype=np.float32)
-_CSC_LUT = np.column_stack(
-    [np.interp(_CSC_VALS, _CSC_ANCHORS[:, 0], _CSC_ANCHORS[:, k]) for k in (1, 2, 3)]
-).astype(np.float32)
+# R+G is strictly monotonic decreasing from 502 (0.00 cloudy) to 127 (1.00 clear), enabling O(N) 0.3MB RAM decoding!
+_CSC_ANCHOR_CONF = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 0.9, 1.0], dtype=np.float32)
+_CSC_ANCHOR_RG = np.array([502.0, 489.0, 473.0, 455.0, 429.0, 391.0, 350.0, 292.0, 228.0, 167.0, 127.0], dtype=np.float32)
+_CSC_ANCHOR_NEG_RG = -_CSC_ANCHOR_RG
 
 _SL_LAND_MASK_Z8_CACHE: dict[str, Any] = {}
 
@@ -276,12 +261,13 @@ def _extract_satellite_blackout_areas(
                     csc_z7[iy * 256 : (iy + 1) * 256, ix * 256 : (ix + 1) * 256] = arr
                     csc_tiles_ok += 1
 
-    now_lum = mosaics[viirs_image_date][r0:r1, c0:c1]
+    now_lum = mosaics[viirs_image_date][r0:r1, c0:c1].copy()
     valid_base_arrays = [
-        mosaics[bd][r0:r1, c0:c1]
+        mosaics[bd][r0:r1, c0:c1].copy()
         for bd in base_dates
         if float(np.isfinite(mosaics[bd][r0:r1, c0:c1][land_mask]).mean()) > 0.5
     ]
+    del mosaics
     sensor_used = "NASA NOAA-20 VIIRS BRDF-Corrected Black Marble (610m) + 01:30 AM Clear-Sky Mask"
 
     # Fallback: if latest BRDF tiles failed or are blank, fetch NRT At-Sensor Radiance z=8 and align gain+lunar floor
@@ -307,32 +293,37 @@ def _extract_satellite_blackout_areas(
                         )
                 except Exception:
                     continue
-        now_lum = nrt_mosaic[r0:r1, c0:c1]
+        now_lum = nrt_mosaic[r0:r1, c0:c1].copy()
+        del nrt_mosaic
         used_nrt_fallback = True
         sensor_used = "NASA NOAA-20 VIIRS NRT DNB (Lunar+Gain Aligned 610m) + 01:30 AM Clear-Sky Mask"
 
     if not valid_base_arrays or float(np.isfinite(now_lum[land_mask]).mean()) < 0.4:
+        gc.collect()
         return {"ok": False, "features": [], "district_stats": {}, "summary": {}}
 
     with np.errstate(all="ignore"):
-        base_lum = np.nanmedian(np.stack(valid_base_arrays, axis=0), axis=0)
+        base_lum = np.nanmedian(np.stack(valid_base_arrays, axis=0), axis=0).astype(np.float32)
+    del valid_base_arrays
 
-    # Decode simultaneous 01:30 AM NOAA-20 Clear-Sky Confidence at z=7, apply 1-px (~1.2km) cloud-edge erosion, upsample 2x to z=8
+    # Decode simultaneous 01:30 AM NOAA-20 Clear-Sky Confidence at z=7 via O(N) 1D monotonic R+G lookup (<1 MB RAM!)
     if csc_tiles_ok >= 2 and np.any(csc_z7[:, :, 3] >= 128):
-        rgb7 = csc_z7[:, :, :3].reshape(-1, 3).astype(np.float32)
-        d2 = ((rgb7[:, None, :] - _CSC_LUT[None, :, :]) ** 2).sum(axis=2)
+        rg_sum = csc_z7[:, :, 0].astype(np.float32) + csc_z7[:, :, 1].astype(np.float32)
         csc7_prob = np.where(
             csc_z7[:, :, 3] >= 128,
-            _CSC_VALS[d2.argmin(axis=1)].reshape(512, 512),
+            np.interp(-rg_sum, _CSC_ANCHOR_NEG_RG, _CSC_ANCHOR_CONF).astype(np.float32),
             np.nan,
         )
+        del rg_sum
         clear7_strict = binary_erosion(np.isfinite(csc7_prob) & (csc7_prob >= 0.78), iterations=1)
-        csc_prob = np.repeat(np.repeat(csc7_prob, 2, axis=0), 2, axis=1)[r0:r1, c0:c1]
-        clear_strict = np.repeat(np.repeat(clear7_strict, 2, axis=0), 2, axis=1)[r0:r1, c0:c1]
+        csc_prob = np.repeat(np.repeat(csc7_prob, 2, axis=0), 2, axis=1)[r0:r1, c0:c1].copy()
+        clear_strict = np.repeat(np.repeat(clear7_strict, 2, axis=0), 2, axis=1)[r0:r1, c0:c1].copy()
+        del csc7_prob, clear7_strict, csc_z7
     else:
-        # Fallback if Clear-Sky Confidence layer temporarily unavailable: rely on Open-Meteo clear districts
+        del csc_z7
         csc_prob = np.full((H, W), 0.85, dtype=np.float32)
         clear_strict = np.ones((H, W), dtype=bool)
+    gc.collect()
 
     bg_b = float(np.nanpercentile(base_lum[land_mask], 15))
     b_net = np.maximum(0.0, base_lum - bg_b)

@@ -3,6 +3,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import json
+import threading
+import time
 from typing import Any
 from fastapi import APIRouter, Query
 
@@ -224,6 +226,28 @@ def power_outages_proxy(district: str | None = Query(default=None)) -> dict[str,
     }
 
 
+_POWER_AREAS_BG_LOCK = threading.Lock()
+_POWER_AREAS_BG_LAST_START = 0.0
+
+
+def _trigger_power_areas_bg_refresh() -> None:
+    """Kick off a non-blocking single-flight background VIIRS extraction so GET /power-outages/areas never blocks."""
+    global _POWER_AREAS_BG_LAST_START
+    now_mono = time.monotonic()
+    with _POWER_AREAS_BG_LOCK:
+        if now_mono - _POWER_AREAS_BG_LAST_START < 120.0:
+            return
+        _POWER_AREAS_BG_LAST_START = now_mono
+
+    def _worker() -> None:
+        try:
+            ingest_power_outage_proxy()
+        except Exception:
+            pass
+
+    threading.Thread(target=_worker, name="viirs-blackout-areas-bg", daemon=True).start()
+
+
 @router.get("/power-outages/areas")
 def power_outage_satellite_areas(
     include_cloud_mask: bool = Query(default=True, description="Include 01:30 AM cloud-obscured electrified areas"),
@@ -232,11 +256,7 @@ def power_outage_satellite_areas(
     """Return real pixel-vectorized 610m NASA NOAA-20 VIIRS blackout, dimmed, and cloud-obscured polygons."""
     fc = load_power_outage_areas_geojson()
     if not fc.get("features") and not (fc.get("summary") or {}).get("viirs_image_date"):
-        try:
-            ingest_power_outage_proxy()
-            fc = load_power_outage_areas_geojson()
-        except Exception:
-            pass
+        _trigger_power_areas_bg_refresh()
 
     feats = list(fc.get("features") or [])
     if not include_cloud_mask:

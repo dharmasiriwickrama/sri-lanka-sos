@@ -486,7 +486,10 @@ def live_flood_footprints() -> dict[str, Any]:
     with observation timestamp, hydrograph trend (Rising/Peaking/Receding), depth & severity, flood source,
     and full administrative & river-basin context.
     """
-    return compute_realistic_flood_footprints()
+    try:
+        return compute_realistic_flood_footprints()
+    except Exception:
+        return {"type": "FeatureCollection", "count": 0, "features": []}
 
 
 @router.post("/refresh")
