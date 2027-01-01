@@ -32,8 +32,8 @@
     "levee_crest_burn_m": 3.2,
     "protected_minor_polder_km2": 0.0,
     "ocean_water_masked_km2": 0.33,
-    "calibrated_attenuation_m_per_km": 0.75,
-    "hand_vs_sar_jrc_csi": 0.0419,
+    "calibrated_attenuation_m_per_km": 0.7,
+    "hand_vs_sar_jrc_csi": 0.0421,
     "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
@@ -43,14 +43,14 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 236.5542,
-        "population_exposed": 203072
+        "area_km2": 235.4922,
+        "population_exposed": 202906
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 2.8395,
-        "population_exposed": 901
+        "area_km2": 3.9015,
+        "population_exposed": 1067
       },
       {
         "hazard_class_id": 3,
@@ -69,34 +69,34 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.25,
-        "inundated_area_km2": 14.886,
-        "population_exposed": 8147,
-        "buildings_flooded": 1234,
-        "estimated_damage_usd": 10714082.0,
-        "estimated_damage_lkr": 3214224600.0,
-        "roads_inundated_km": 66.999,
+        "inundated_area_km2": 15.3594,
+        "population_exposed": 8456,
+        "buildings_flooded": 1271,
+        "estimated_damage_usd": 11028595.0,
+        "estimated_damage_lkr": 3308578500.0,
+        "roads_inundated_km": 68.802,
         "critical_facilities_exposed": 3
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 2.25,
-        "inundated_area_km2": 22.9491,
-        "population_exposed": 14707,
-        "buildings_flooded": 2515,
-        "estimated_damage_usd": 30374030.0,
-        "estimated_damage_lkr": 9112209000.0,
-        "roads_inundated_km": 127.347,
+        "inundated_area_km2": 23.5098,
+        "population_exposed": 15012,
+        "buildings_flooded": 2576,
+        "estimated_damage_usd": 31299028.0,
+        "estimated_damage_lkr": 9389708400.0,
+        "roads_inundated_km": 130.735,
         "critical_facilities_exposed": 8
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 3.25,
-        "inundated_area_km2": 28.062,
-        "population_exposed": 18485,
-        "buildings_flooded": 3368,
-        "estimated_damage_usd": 53247840.0,
-        "estimated_damage_lkr": 15974352000.0,
-        "roads_inundated_km": 165.773,
+        "inundated_area_km2": 28.6497,
+        "population_exposed": 18755,
+        "buildings_flooded": 3412,
+        "estimated_damage_usd": 54338088.0,
+        "estimated_damage_lkr": 16301426400.0,
+        "roads_inundated_km": 168.543,
         "critical_facilities_exposed": 9
       }
     ],
@@ -105,7 +105,7 @@
         {
           "name": "Teaching Hospital, Kurunegala",
           "amenity": "hospital",
-          "depth_m": 0.4
+          "depth_m": 0.41
         },
         {
           "name": "Durdans Medical Laboratory",
@@ -122,17 +122,17 @@
         {
           "name": "Teaching Hospital, Kurunegala",
           "amenity": "hospital",
-          "depth_m": 1.01
+          "depth_m": 1.02
         },
         {
           "name": "Kurunegala Teaching Hospital",
           "amenity": "hospital",
-          "depth_m": 0.71
+          "depth_m": 0.72
         },
         {
           "name": "Cardiology Unit",
           "amenity": "hospital",
-          "depth_m": 0.79
+          "depth_m": 0.8
         },
         {
           "name": "Durdans Medical Laboratory",
@@ -152,12 +152,12 @@
         {
           "name": "Wellawa",
           "amenity": "hospital",
-          "depth_m": 0.46
+          "depth_m": 0.51
         },
         {
           "name": "Hadirawala Muslim School",
           "amenity": "school",
-          "depth_m": 0.47
+          "depth_m": 0.51
         }
       ],
       "critical_flood_6m": [
@@ -169,12 +169,12 @@
         {
           "name": "Kurunegala Teaching Hospital",
           "amenity": "hospital",
-          "depth_m": 1.32
+          "depth_m": 1.33
         },
         {
           "name": "Cardiology Unit",
           "amenity": "hospital",
-          "depth_m": 1.4
+          "depth_m": 1.41
         },
         {
           "name": "Durdans Medical Laboratory",
@@ -184,12 +184,12 @@
         {
           "name": "Navinna Hospital",
           "amenity": "hospital",
-          "depth_m": 0.68
+          "depth_m": 0.69
         },
         {
           "name": "Nawinna Channeling Centre",
           "amenity": "hospital",
-          "depth_m": 1.1
+          "depth_m": 1.11
         },
         {
           "name": "nan",
@@ -199,47 +199,47 @@
         {
           "name": "Wellawa",
           "amenity": "hospital",
-          "depth_m": 1.03
+          "depth_m": 1.08
         },
         {
           "name": "Hadirawala Muslim School",
           "amenity": "school",
-          "depth_m": 0.95
+          "depth_m": 1.0
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
-    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
+    "calibration_method": "Out-of-Fold Smooth Platt/Sigmoid Calibration + F0.85 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.047,
-    "calibrated_threshold": 0.275,
-    "random_forest_roc_auc": 0.9141,
-    "gradient_boosting_roc_auc": 0.9067,
-    "ensemble_roc_auc": 0.8542,
-    "ensemble_pr_auc": 0.2835,
-    "ensemble_brier_score": 0.0421,
-    "ensemble_f1_score": 0.3416,
-    "ensemble_fbeta_07": 0.3413,
-    "ensemble_precision": 0.3407,
-    "ensemble_false_alarm_ratio": 0.6593,
-    "ensemble_recall": 0.3426,
+    "positive_flood_fraction": 0.0442,
+    "calibrated_threshold": 0.2,
+    "random_forest_roc_auc": 0.9116,
+    "gradient_boosting_roc_auc": 0.9121,
+    "ensemble_roc_auc": 0.9129,
+    "ensemble_pr_auc": 0.278,
+    "ensemble_brier_score": 0.0355,
+    "ensemble_f1_score": 0.343,
+    "ensemble_fbeta_085": 0.328,
+    "ensemble_precision": 0.2668,
+    "ensemble_false_alarm_ratio": 0.7332,
+    "ensemble_recall": 0.4802,
     "feature_importances": {
-      "worldcover_lulc": 0.1562,
-      "slope_deg": 0.1367,
-      "scs_cn": 0.1272,
-      "s2_ndwi": 0.1124,
-      "s2_ndvi": 0.0991,
-      "hand_m": 0.0662,
-      "twi": 0.0639,
-      "spi": 0.0573,
-      "dem_conditioned": 0.0547,
-      "dist_to_river_m": 0.0496,
-      "gpm_imerg_extreme_mm": 0.03,
-      "drainage_density": 0.0297,
-      "flow_accum": 0.0171
+      "worldcover_lulc": 0.1596,
+      "scs_cn": 0.1259,
+      "slope_deg": 0.1245,
+      "s2_ndwi": 0.1192,
+      "s2_ndvi": 0.0894,
+      "hand_m": 0.0714,
+      "twi": 0.0653,
+      "spi": 0.0605,
+      "dem_conditioned": 0.0564,
+      "dist_to_river_m": 0.0455,
+      "gpm_imerg_extreme_mm": 0.0307,
+      "drainage_density": 0.0294,
+      "flow_accum": 0.0222
     }
   },
-  "exported_at_utc": "2027-01-01T03:01:17.044747+00:00"
+  "exported_at_utc": "2027-01-01T05:47:45.347892+00:00"
 }

@@ -32,8 +32,8 @@
     "levee_crest_burn_m": 3.2,
     "protected_minor_polder_km2": 0.0,
     "ocean_water_masked_km2": 0.031,
-    "calibrated_attenuation_m_per_km": 2.1,
-    "hand_vs_sar_jrc_csi": 0.0164,
+    "calibrated_attenuation_m_per_km": 1.6,
+    "hand_vs_sar_jrc_csi": 0.0163,
     "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
@@ -43,20 +43,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 239.2542,
-        "population_exposed": 153169
+        "area_km2": 238.1256,
+        "population_exposed": 153092
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 1.305,
-        "population_exposed": 550
+        "area_km2": 2.4183,
+        "population_exposed": 626
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 0.0,
-        "population_exposed": 0
+        "area_km2": 0.0153,
+        "population_exposed": 1
       },
       {
         "hazard_class_id": 4,
@@ -69,34 +69,34 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.0,
-        "inundated_area_km2": 11.1996,
-        "population_exposed": 7092,
-        "buildings_flooded": 195,
-        "estimated_damage_usd": 1470737.25,
-        "estimated_damage_lkr": 441221175.0,
-        "roads_inundated_km": 55.885,
-        "critical_facilities_exposed": 2
+        "inundated_area_km2": 12.5307,
+        "population_exposed": 8055,
+        "buildings_flooded": 218,
+        "estimated_damage_usd": 1657253.75,
+        "estimated_damage_lkr": 497176125.0,
+        "roads_inundated_km": 65.583,
+        "critical_facilities_exposed": 3
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 2.3,
-        "inundated_area_km2": 17.7237,
-        "population_exposed": 12512,
-        "buildings_flooded": 405,
-        "estimated_damage_usd": 5078943.0,
-        "estimated_damage_lkr": 1523682900.0,
-        "roads_inundated_km": 103.115,
+        "inundated_area_km2": 18.9099,
+        "population_exposed": 13437,
+        "buildings_flooded": 440,
+        "estimated_damage_usd": 5706914.0,
+        "estimated_damage_lkr": 1712074200.0,
+        "roads_inundated_km": 110.298,
         "critical_facilities_exposed": 3
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 3.5,
-        "inundated_area_km2": 19.9728,
-        "population_exposed": 14542,
-        "buildings_flooded": 494,
-        "estimated_damage_usd": 8416449.0,
-        "estimated_damage_lkr": 2524934700.0,
-        "roads_inundated_km": 117.401,
+        "inundated_area_km2": 20.7396,
+        "population_exposed": 15271,
+        "buildings_flooded": 516,
+        "estimated_damage_usd": 9084040.0,
+        "estimated_damage_lkr": 2725212000.0,
+        "roads_inundated_km": 125.124,
         "critical_facilities_exposed": 3
       }
     ],
@@ -105,81 +105,86 @@
         {
           "name": "Matale Police Station",
           "amenity": "police",
-          "depth_m": 0.33
+          "depth_m": 0.38
+        },
+        {
+          "name": "Ankumbura Ayurweda Dispensary",
+          "amenity": "hospital",
+          "depth_m": 0.28
         },
         {
           "name": "Sirimavo Bandaranayake Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.27
+          "depth_m": 0.34
         }
       ],
       "major_flood_4m": [
         {
           "name": "Matale Police Station",
           "amenity": "police",
-          "depth_m": 1.02
+          "depth_m": 1.06
         },
         {
           "name": "Ankumbura Ayurweda Dispensary",
           "amenity": "hospital",
-          "depth_m": 0.81
+          "depth_m": 0.86
         },
         {
           "name": "Sirimavo Bandaranayake Vidyalaya",
           "amenity": "school",
-          "depth_m": 1.03
+          "depth_m": 1.1
         }
       ],
       "critical_flood_6m": [
         {
           "name": "Matale Police Station",
           "amenity": "police",
-          "depth_m": 1.65
+          "depth_m": 1.69
         },
         {
           "name": "Ankumbura Ayurweda Dispensary",
           "amenity": "hospital",
-          "depth_m": 1.35
+          "depth_m": 1.4
         },
         {
           "name": "Sirimavo Bandaranayake Vidyalaya",
           "amenity": "school",
-          "depth_m": 1.73
+          "depth_m": 1.81
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
-    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
+    "calibration_method": "Out-of-Fold Smooth Platt/Sigmoid Calibration + F0.85 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0481,
-    "calibrated_threshold": 0.324,
-    "random_forest_roc_auc": 0.8203,
-    "gradient_boosting_roc_auc": 0.8211,
-    "ensemble_roc_auc": 0.7756,
-    "ensemble_pr_auc": 0.2404,
-    "ensemble_brier_score": 0.0439,
-    "ensemble_f1_score": 0.3404,
-    "ensemble_fbeta_07": 0.338,
-    "ensemble_precision": 0.3333,
-    "ensemble_false_alarm_ratio": 0.6667,
-    "ensemble_recall": 0.3479,
+    "positive_flood_fraction": 0.0466,
+    "calibrated_threshold": 0.2,
+    "random_forest_roc_auc": 0.849,
+    "gradient_boosting_roc_auc": 0.8443,
+    "ensemble_roc_auc": 0.849,
+    "ensemble_pr_auc": 0.2888,
+    "ensemble_brier_score": 0.0378,
+    "ensemble_f1_score": 0.3731,
+    "ensemble_fbeta_085": 0.3674,
+    "ensemble_precision": 0.3404,
+    "ensemble_false_alarm_ratio": 0.6596,
+    "ensemble_recall": 0.4126,
     "feature_importances": {
-      "slope_deg": 0.2992,
-      "spi": 0.1221,
-      "hand_m": 0.0905,
-      "dem_conditioned": 0.0853,
-      "twi": 0.0717,
-      "s2_ndwi": 0.0671,
-      "s2_ndvi": 0.0612,
-      "drainage_density": 0.0581,
-      "gpm_imerg_extreme_mm": 0.0519,
-      "dist_to_river_m": 0.0465,
-      "flow_accum": 0.0325,
-      "scs_cn": 0.0071,
-      "worldcover_lulc": 0.007
+      "slope_deg": 0.316,
+      "spi": 0.1168,
+      "hand_m": 0.0862,
+      "twi": 0.0791,
+      "dem_conditioned": 0.0761,
+      "s2_ndwi": 0.0746,
+      "s2_ndvi": 0.057,
+      "drainage_density": 0.0504,
+      "gpm_imerg_extreme_mm": 0.0473,
+      "dist_to_river_m": 0.044,
+      "flow_accum": 0.0345,
+      "scs_cn": 0.009,
+      "worldcover_lulc": 0.0089
     }
   },
-  "exported_at_utc": "2027-01-01T02:49:26.947765+00:00"
+  "exported_at_utc": "2027-01-01T05:37:23.431139+00:00"
 }

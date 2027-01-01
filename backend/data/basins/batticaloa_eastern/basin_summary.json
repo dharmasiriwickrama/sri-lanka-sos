@@ -31,9 +31,9 @@
     "levee_cells_burned": 0,
     "levee_crest_burn_m": 3.2,
     "protected_minor_polder_km2": 0.0,
-    "ocean_water_masked_km2": 147.811,
-    "calibrated_attenuation_m_per_km": 0.35,
-    "hand_vs_sar_jrc_csi": 0.1504,
+    "ocean_water_masked_km2": 147.153,
+    "calibrated_attenuation_m_per_km": 0.25,
+    "hand_vs_sar_jrc_csi": 0.1693,
     "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
@@ -43,20 +43,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 125.3637,
-        "population_exposed": 195732
+        "area_km2": 242.4375,
+        "population_exposed": 196321
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 169.5735,
-        "population_exposed": 9223
+        "area_km2": 52.5123,
+        "population_exposed": 8642
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 0.234,
-        "population_exposed": 24
+        "area_km2": 0.2214,
+        "population_exposed": 16
       },
       {
         "hazard_class_id": 4,
@@ -69,161 +69,191 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 0.7,
-        "inundated_area_km2": 2.1897,
-        "population_exposed": 501,
-        "buildings_flooded": 53,
-        "estimated_damage_usd": 242028.64,
-        "estimated_damage_lkr": 72608592.0,
-        "roads_inundated_km": 10.07,
+        "inundated_area_km2": 2.5893,
+        "population_exposed": 605,
+        "buildings_flooded": 81,
+        "estimated_damage_usd": 366169.56,
+        "estimated_damage_lkr": 109850869.0,
+        "roads_inundated_km": 11.199,
         "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 1.7,
-        "inundated_area_km2": 13.1004,
-        "population_exposed": 6822,
-        "buildings_flooded": 1586,
-        "estimated_damage_usd": 10982668.0,
-        "estimated_damage_lkr": 3294800400.0,
-        "roads_inundated_km": 72.014,
-        "critical_facilities_exposed": 1
+        "inundated_area_km2": 16.4178,
+        "population_exposed": 14713,
+        "buildings_flooded": 2831,
+        "estimated_damage_usd": 19818166.0,
+        "estimated_damage_lkr": 5945449800.0,
+        "roads_inundated_km": 109.16,
+        "critical_facilities_exposed": 2
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 2.7,
-        "inundated_area_km2": 25.524,
-        "population_exposed": 24109,
-        "buildings_flooded": 5165,
-        "estimated_damage_usd": 47211960.0,
-        "estimated_damage_lkr": 14163588000.0,
-        "roads_inundated_km": 193.067,
-        "critical_facilities_exposed": 16
+        "inundated_area_km2": 28.7775,
+        "population_exposed": 27569,
+        "buildings_flooded": 6725,
+        "estimated_damage_usd": 68282328.0,
+        "estimated_damage_lkr": 20484698400.0,
+        "roads_inundated_km": 226.405,
+        "critical_facilities_exposed": 21
       }
     ],
     "critical_facilities_by_scenario": {
       "minor_flood_2m": [],
       "major_flood_4m": [
         {
+          "name": "Kudiyiruppu Kalaimagal Maha Vidyalayam",
+          "amenity": "school",
+          "depth_m": 0.27
+        },
+        {
           "name": "Zahir Moulana Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.5
+          "depth_m": 0.58
         }
       ],
       "critical_flood_6m": [
         {
+          "name": "Gramodhaya Health Centre",
+          "amenity": "clinic",
+          "depth_m": 0.29
+        },
+        {
           "name": "Kudiyiruppu Kalaimagal Maha Vidyalayam",
           "amenity": "school",
-          "depth_m": 0.55
+          "depth_m": 0.72
         },
         {
           "name": "BT/MW/Kanankuda Kanaki Vidiyalaiyam",
           "amenity": "school",
-          "depth_m": 0.38
+          "depth_m": 0.42
         },
         {
           "name": "BT/MW/Kanankuda Kanaki Vidiyalaiyam",
           "amenity": "school",
-          "depth_m": 0.45
+          "depth_m": 0.49
         },
         {
           "name": "MOH Building",
           "amenity": "clinic",
-          "depth_m": 0.42
+          "depth_m": 0.46
         },
         {
           "name": "MOH Clinic Center",
           "amenity": "clinic",
-          "depth_m": 0.28
+          "depth_m": 0.55
         },
         {
           "name": "Vipulananda Vidyalayam",
           "amenity": "school",
-          "depth_m": 0.3
+          "depth_m": 0.5
         },
         {
           "name": "Powlas Pre school",
           "amenity": "school",
-          "depth_m": 0.48
+          "depth_m": 0.69
         },
         {
           "name": "Mylampavely Police Post",
           "amenity": "police",
-          "depth_m": 0.25
+          "depth_m": 0.53
+        },
+        {
+          "name": "Iyankeny Tamil Maha Vidyalayam",
+          "amenity": "school",
+          "depth_m": 0.51
         },
         {
           "name": "Vipulanantha Puram Pre School",
           "amenity": "school",
-          "depth_m": 0.29
+          "depth_m": 0.55
         },
         {
           "name": "Hispullah Vidyalayam",
           "amenity": "school",
-          "depth_m": 0.42
+          "depth_m": 0.65
+        },
+        {
+          "name": "Co-op Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.41
         },
         {
           "name": "Eravur Tamil Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.32
+          "depth_m": 0.58
         },
         {
           "name": "BT/MW/Kanankuda Kanaki Vidiyalaiyam",
           "amenity": "school",
-          "depth_m": 0.45
+          "depth_m": 0.49
         },
         {
           "name": "MOH Building",
           "amenity": "clinic",
-          "depth_m": 0.42
+          "depth_m": 0.46
+        },
+        {
+          "name": "BT/BC/RAHUMANIYA SCHOOL",
+          "amenity": "school",
+          "depth_m": 0.34
         },
         {
           "name": "Genius Academy Centre",
           "amenity": "school",
-          "depth_m": 0.38
+          "depth_m": 0.62
         },
         {
           "name": "Zahir Moulana Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.95
+          "depth_m": 1.03
         },
         {
           "name": "MMN school ground",
           "amenity": "school",
-          "depth_m": 0.3
+          "depth_m": 0.43
+        },
+        {
+          "name": "BT/BC/RAHUMANIYA MAHA VIDYALAYAM",
+          "amenity": "school",
+          "depth_m": 0.34
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
-    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
+    "calibration_method": "Out-of-Fold Smooth Platt/Sigmoid Calibration + F0.85 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.5793,
-    "calibrated_threshold": 0.672,
-    "random_forest_roc_auc": 0.9356,
-    "gradient_boosting_roc_auc": 0.9373,
-    "ensemble_roc_auc": 0.9374,
-    "ensemble_pr_auc": 0.9496,
-    "ensemble_brier_score": 0.0991,
-    "ensemble_f1_score": 0.8788,
-    "ensemble_fbeta_07": 0.8922,
-    "ensemble_precision": 0.9192,
-    "ensemble_false_alarm_ratio": 0.0808,
-    "ensemble_recall": 0.8417,
+    "positive_flood_fraction": 0.2994,
+    "calibrated_threshold": 0.425,
+    "random_forest_roc_auc": 0.8542,
+    "gradient_boosting_roc_auc": 0.8536,
+    "ensemble_roc_auc": 0.8541,
+    "ensemble_pr_auc": 0.7029,
+    "ensemble_brier_score": 0.1382,
+    "ensemble_f1_score": 0.6505,
+    "ensemble_fbeta_085": 0.6519,
+    "ensemble_precision": 0.659,
+    "ensemble_false_alarm_ratio": 0.341,
+    "ensemble_recall": 0.6423,
     "feature_importances": {
-      "dem_conditioned": 0.2587,
-      "s2_ndwi": 0.1546,
-      "scs_cn": 0.1494,
-      "s2_ndvi": 0.0944,
-      "slope_deg": 0.0895,
-      "worldcover_lulc": 0.084,
-      "hand_m": 0.0669,
-      "gpm_imerg_extreme_mm": 0.0285,
-      "twi": 0.0236,
-      "drainage_density": 0.0154,
-      "flow_accum": 0.0125,
-      "spi": 0.0117,
-      "dist_to_river_m": 0.011
+      "dem_conditioned": 0.2108,
+      "scs_cn": 0.1255,
+      "s2_ndwi": 0.1231,
+      "hand_m": 0.1136,
+      "worldcover_lulc": 0.0962,
+      "s2_ndvi": 0.0959,
+      "gpm_imerg_extreme_mm": 0.0556,
+      "slope_deg": 0.0478,
+      "drainage_density": 0.0384,
+      "twi": 0.0347,
+      "dist_to_river_m": 0.0223,
+      "spi": 0.021,
+      "flow_accum": 0.015
     }
   },
-  "exported_at_utc": "2027-01-01T03:56:31.119669+00:00"
+  "exported_at_utc": "2027-01-01T05:49:11.693359+00:00"
 }

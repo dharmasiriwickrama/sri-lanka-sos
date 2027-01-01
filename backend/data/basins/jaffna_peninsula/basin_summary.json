@@ -31,9 +31,9 @@
     "levee_cells_burned": 0,
     "levee_crest_burn_m": 3.2,
     "protected_minor_polder_km2": 0.0,
-    "ocean_water_masked_km2": 73.266,
-    "calibrated_attenuation_m_per_km": 0.35,
-    "hand_vs_sar_jrc_csi": 0.1395,
+    "ocean_water_masked_km2": 62.535,
+    "calibrated_attenuation_m_per_km": 0.25,
+    "hand_vs_sar_jrc_csi": 0.2599,
     "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
@@ -43,19 +43,19 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 178.0236,
-        "population_exposed": 263131
+        "area_km2": 228.3156,
+        "population_exposed": 264446
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 77.0508,
-        "population_exposed": 3348
+        "area_km2": 26.4042,
+        "population_exposed": 2032
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 0.0,
+        "area_km2": 0.3546,
         "population_exposed": 0
       },
       {
@@ -69,35 +69,35 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 0.45,
-        "inundated_area_km2": 0.3402,
-        "population_exposed": 128,
-        "buildings_flooded": 27,
-        "estimated_damage_usd": 115800.06,
-        "estimated_damage_lkr": 34740019.0,
-        "roads_inundated_km": 2.372,
+        "inundated_area_km2": 0.7164,
+        "population_exposed": 164,
+        "buildings_flooded": 32,
+        "estimated_damage_usd": 137077.72,
+        "estimated_damage_lkr": 41123316.0,
+        "roads_inundated_km": 3.283,
         "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 1.0,
-        "inundated_area_km2": 12.114,
-        "population_exposed": 6429,
-        "buildings_flooded": 1389,
-        "estimated_damage_usd": 8848803.0,
-        "estimated_damage_lkr": 2654640900.0,
-        "roads_inundated_km": 96.864,
+        "inundated_area_km2": 20.9232,
+        "population_exposed": 8225,
+        "buildings_flooded": 1731,
+        "estimated_damage_usd": 10874040.0,
+        "estimated_damage_lkr": 3262212000.0,
+        "roads_inundated_km": 124.498,
         "critical_facilities_exposed": 2
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 1.65,
-        "inundated_area_km2": 25.8588,
-        "population_exposed": 12185,
-        "buildings_flooded": 2791,
-        "estimated_damage_usd": 24554932.0,
-        "estimated_damage_lkr": 7366479600.0,
-        "roads_inundated_km": 200.16,
-        "critical_facilities_exposed": 3
+        "inundated_area_km2": 40.2102,
+        "population_exposed": 14042,
+        "buildings_flooded": 3134,
+        "estimated_damage_usd": 28282908.0,
+        "estimated_damage_lkr": 8484872400.0,
+        "roads_inundated_km": 233.93,
+        "critical_facilities_exposed": 5
       }
     ],
     "critical_facilities_by_scenario": {
@@ -106,64 +106,74 @@
         {
           "name": "J/Atchelu Saivapragasa Vidyalayam",
           "amenity": "school",
-          "depth_m": 0.42
+          "depth_m": 0.44
         },
         {
           "name": "J/Atchelu MMTMS",
           "amenity": "school",
-          "depth_m": 0.26
+          "depth_m": 0.33
         }
       ],
       "critical_flood_6m": [
         {
           "name": "Jaffna Prison",
           "amenity": "police",
-          "depth_m": 0.45
+          "depth_m": 0.54
+        },
+        {
+          "name": "J/Urulu Ganesha Vidyalayam",
+          "amenity": "school",
+          "depth_m": 0.28
         },
         {
           "name": "J/Atchelu Saivapragasa Vidyalayam",
           "amenity": "school",
-          "depth_m": 0.75
+          "depth_m": 0.78
         },
         {
           "name": "J/Atchelu MMTMS",
           "amenity": "school",
-          "depth_m": 0.6
+          "depth_m": 0.67
+        },
+        {
+          "name": "J/Urumpirai Hindu College Ground",
+          "amenity": "school",
+          "depth_m": 0.28
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
-    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
+    "calibration_method": "Out-of-Fold Smooth Platt/Sigmoid Calibration + F0.85 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.3253,
-    "calibrated_threshold": 0.597,
-    "random_forest_roc_auc": 0.9388,
-    "gradient_boosting_roc_auc": 0.9359,
-    "ensemble_roc_auc": 0.9365,
-    "ensemble_pr_auc": 0.8601,
-    "ensemble_brier_score": 0.0975,
-    "ensemble_f1_score": 0.7724,
-    "ensemble_fbeta_07": 0.7875,
-    "ensemble_precision": 0.8184,
-    "ensemble_false_alarm_ratio": 0.1816,
-    "ensemble_recall": 0.7313,
+    "positive_flood_fraction": 0.1685,
+    "calibrated_threshold": 0.375,
+    "random_forest_roc_auc": 0.9097,
+    "gradient_boosting_roc_auc": 0.9097,
+    "ensemble_roc_auc": 0.9111,
+    "ensemble_pr_auc": 0.6534,
+    "ensemble_brier_score": 0.0859,
+    "ensemble_f1_score": 0.6314,
+    "ensemble_fbeta_085": 0.6199,
+    "ensemble_precision": 0.5665,
+    "ensemble_false_alarm_ratio": 0.4335,
+    "ensemble_recall": 0.7131,
     "feature_importances": {
-      "dem_conditioned": 0.2715,
-      "worldcover_lulc": 0.1606,
-      "s2_ndwi": 0.1456,
-      "hand_m": 0.1032,
-      "s2_ndvi": 0.0931,
-      "scs_cn": 0.0776,
-      "slope_deg": 0.0491,
-      "gpm_imerg_extreme_mm": 0.0208,
-      "twi": 0.0206,
-      "drainage_density": 0.0171,
-      "flow_accum": 0.0147,
-      "spi": 0.0134,
-      "dist_to_river_m": 0.0127
+      "dem_conditioned": 0.2641,
+      "scs_cn": 0.1851,
+      "worldcover_lulc": 0.1625,
+      "hand_m": 0.0959,
+      "s2_ndwi": 0.0912,
+      "s2_ndvi": 0.0501,
+      "slope_deg": 0.0384,
+      "gpm_imerg_extreme_mm": 0.0288,
+      "drainage_density": 0.0219,
+      "twi": 0.0197,
+      "dist_to_river_m": 0.0157,
+      "spi": 0.0143,
+      "flow_accum": 0.0123
     }
   },
-  "exported_at_utc": "2027-01-01T03:32:02.108473+00:00"
+  "exported_at_utc": "2027-01-01T05:54:59.305785+00:00"
 }

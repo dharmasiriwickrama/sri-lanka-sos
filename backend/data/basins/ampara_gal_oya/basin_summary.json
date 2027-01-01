@@ -31,9 +31,9 @@
     "levee_cells_burned": 114,
     "levee_crest_burn_m": 3.2,
     "protected_minor_polder_km2": 0.0,
-    "ocean_water_masked_km2": 10.228,
-    "calibrated_attenuation_m_per_km": 0.35,
-    "hand_vs_sar_jrc_csi": 0.2685,
+    "ocean_water_masked_km2": 9.992,
+    "calibrated_attenuation_m_per_km": 0.25,
+    "hand_vs_sar_jrc_csi": 0.2765,
     "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
@@ -43,20 +43,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 276.4305,
-        "population_exposed": 149501
+        "area_km2": 287.163,
+        "population_exposed": 149693
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 52.2954,
-        "population_exposed": 2547
+        "area_km2": 41.2596,
+        "population_exposed": 2414
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 5.3073,
-        "population_exposed": 368
+        "area_km2": 5.6106,
+        "population_exposed": 309
       },
       {
         "hazard_class_id": 4,
@@ -69,34 +69,34 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.5,
-        "inundated_area_km2": 39.3183,
-        "population_exposed": 3861,
-        "buildings_flooded": 76,
-        "estimated_damage_usd": 875704.81,
-        "estimated_damage_lkr": 262711444.0,
-        "roads_inundated_km": 66.437,
+        "inundated_area_km2": 41.1597,
+        "population_exposed": 4057,
+        "buildings_flooded": 81,
+        "estimated_damage_usd": 949616.69,
+        "estimated_damage_lkr": 284885006.0,
+        "roads_inundated_km": 69.411,
         "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 2.5,
-        "inundated_area_km2": 61.8687,
-        "population_exposed": 5777,
-        "buildings_flooded": 138,
-        "estimated_damage_usd": 2284798.75,
-        "estimated_damage_lkr": 685439625.0,
-        "roads_inundated_km": 116.736,
+        "inundated_area_km2": 63.9252,
+        "population_exposed": 5961,
+        "buildings_flooded": 144,
+        "estimated_damage_usd": 2391838.25,
+        "estimated_damage_lkr": 717551475.0,
+        "roads_inundated_km": 119.171,
         "critical_facilities_exposed": 1
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 3.6,
-        "inundated_area_km2": 80.5716,
-        "population_exposed": 7929,
-        "buildings_flooded": 221,
-        "estimated_damage_usd": 4248234.5,
-        "estimated_damage_lkr": 1274470350.0,
-        "roads_inundated_km": 165.824,
+        "inundated_area_km2": 82.7793,
+        "population_exposed": 8171,
+        "buildings_flooded": 231,
+        "estimated_damage_usd": 4383363.0,
+        "estimated_damage_lkr": 1315008900.0,
+        "roads_inundated_km": 169.706,
         "critical_facilities_exposed": 4
       }
     ],
@@ -106,64 +106,64 @@
         {
           "name": "Korakkar Vidyalam",
           "amenity": "school",
-          "depth_m": 0.3
+          "depth_m": 0.38
         }
       ],
       "critical_flood_6m": [
         {
           "name": "Maha Vidyalam (National School)",
           "amenity": "school",
-          "depth_m": 0.32
+          "depth_m": 0.41
         },
         {
           "name": "Korakkar Vidyalam",
           "amenity": "school",
-          "depth_m": 1.4
+          "depth_m": 1.48
         },
         {
           "name": "Veeramunai RKM Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.56
+          "depth_m": 0.6
         },
         {
           "name": "AL- Ameer Vidiyalayam Sammanthurai",
           "amenity": "school",
-          "depth_m": 0.38
+          "depth_m": 0.45
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
-    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
+    "calibration_method": "Out-of-Fold Smooth Platt/Sigmoid Calibration + F0.85 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.1619,
-    "calibrated_threshold": 0.573,
-    "random_forest_roc_auc": 0.8583,
-    "gradient_boosting_roc_auc": 0.8528,
-    "ensemble_roc_auc": 0.8471,
-    "ensemble_pr_auc": 0.5304,
-    "ensemble_brier_score": 0.1026,
-    "ensemble_f1_score": 0.4862,
-    "ensemble_fbeta_07": 0.528,
-    "ensemble_precision": 0.6322,
-    "ensemble_false_alarm_ratio": 0.3678,
-    "ensemble_recall": 0.395,
+    "positive_flood_fraction": 0.1401,
+    "calibrated_threshold": 0.25,
+    "random_forest_roc_auc": 0.8304,
+    "gradient_boosting_roc_auc": 0.8314,
+    "ensemble_roc_auc": 0.8329,
+    "ensemble_pr_auc": 0.4193,
+    "ensemble_brier_score": 0.0976,
+    "ensemble_f1_score": 0.469,
+    "ensemble_fbeta_085": 0.4577,
+    "ensemble_precision": 0.4067,
+    "ensemble_false_alarm_ratio": 0.5933,
+    "ensemble_recall": 0.5537,
     "feature_importances": {
-      "slope_deg": 0.2111,
-      "scs_cn": 0.1205,
-      "worldcover_lulc": 0.1203,
-      "hand_m": 0.1176,
-      "s2_ndwi": 0.0829,
-      "dem_conditioned": 0.0829,
-      "s2_ndvi": 0.0757,
-      "twi": 0.0567,
-      "gpm_imerg_extreme_mm": 0.0425,
-      "drainage_density": 0.0275,
-      "spi": 0.0242,
-      "dist_to_river_m": 0.0215,
-      "flow_accum": 0.0165
+      "slope_deg": 0.197,
+      "hand_m": 0.1251,
+      "scs_cn": 0.1163,
+      "worldcover_lulc": 0.1095,
+      "dem_conditioned": 0.1056,
+      "s2_ndwi": 0.0699,
+      "s2_ndvi": 0.0683,
+      "twi": 0.0538,
+      "gpm_imerg_extreme_mm": 0.0466,
+      "drainage_density": 0.034,
+      "spi": 0.0275,
+      "dist_to_river_m": 0.0262,
+      "flow_accum": 0.0201
     }
   },
-  "exported_at_utc": "2027-01-01T03:56:31.455634+00:00"
+  "exported_at_utc": "2027-01-01T05:49:12.057949+00:00"
 }

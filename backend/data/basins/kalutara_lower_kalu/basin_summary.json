@@ -31,9 +31,9 @@
     "levee_cells_burned": 0,
     "levee_crest_burn_m": 3.2,
     "protected_minor_polder_km2": 0.0,
-    "ocean_water_masked_km2": 39.623,
-    "calibrated_attenuation_m_per_km": 0.75,
-    "hand_vs_sar_jrc_csi": 0.1956,
+    "ocean_water_masked_km2": 39.614,
+    "calibrated_attenuation_m_per_km": 0.5,
+    "hand_vs_sar_jrc_csi": 0.2035,
     "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
@@ -43,20 +43,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 213.7581,
-        "population_exposed": 268738
+        "area_km2": 214.1901,
+        "population_exposed": 268672
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 10.9413,
-        "population_exposed": 3112
+        "area_km2": 10.332,
+        "population_exposed": 3139
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 0.009,
-        "population_exposed": 13
+        "area_km2": 0.1863,
+        "population_exposed": 52
       },
       {
         "hazard_class_id": 4,
@@ -69,34 +69,34 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.0,
-        "inundated_area_km2": 13.0716,
-        "population_exposed": 8017,
-        "buildings_flooded": 1937,
-        "estimated_damage_usd": 11614404.0,
-        "estimated_damage_lkr": 3484321200.0,
-        "roads_inundated_km": 53.287,
+        "inundated_area_km2": 16.8435,
+        "population_exposed": 10452,
+        "buildings_flooded": 2540,
+        "estimated_damage_usd": 15228574.0,
+        "estimated_damage_lkr": 4568572200.0,
+        "roads_inundated_km": 74.737,
         "critical_facilities_exposed": 1
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 2.0,
-        "inundated_area_km2": 27.5229,
-        "population_exposed": 19590,
-        "buildings_flooded": 5116,
-        "estimated_damage_usd": 48774928.0,
-        "estimated_damage_lkr": 14632478400.0,
-        "roads_inundated_km": 151.471,
-        "critical_facilities_exposed": 1
+        "inundated_area_km2": 33.5025,
+        "population_exposed": 27625,
+        "buildings_flooded": 7217,
+        "estimated_damage_usd": 66772896.0,
+        "estimated_damage_lkr": 20031868800.0,
+        "roads_inundated_km": 204.446,
+        "critical_facilities_exposed": 2
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 3.0,
-        "inundated_area_km2": 37.1673,
-        "population_exposed": 33505,
-        "buildings_flooded": 8900,
-        "estimated_damage_usd": 107211984.0,
-        "estimated_damage_lkr": 32163595200.0,
-        "roads_inundated_km": 243.348,
+        "inundated_area_km2": 42.5781,
+        "population_exposed": 45852,
+        "buildings_flooded": 11257,
+        "estimated_damage_usd": 144063792.0,
+        "estimated_damage_lkr": 43219137600.0,
+        "roads_inundated_km": 297.434,
         "critical_facilities_exposed": 3
       }
     ],
@@ -105,10 +105,15 @@
         {
           "name": "Bandaranayake Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.56
+          "depth_m": 0.57
         }
       ],
       "major_flood_4m": [
+        {
+          "name": "Dharmapala Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.36
+        },
         {
           "name": "Bandaranayake Maha Vidyalaya",
           "amenity": "school",
@@ -119,52 +124,52 @@
         {
           "name": "Dharmapala Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.66
+          "depth_m": 0.81
         },
         {
           "name": "Buddhist Primary School",
           "amenity": "school",
-          "depth_m": 0.38
+          "depth_m": 0.58
         },
         {
           "name": "Bandaranayake Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 1.73
+          "depth_m": 1.74
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
-    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
+    "calibration_method": "Out-of-Fold Smooth Platt/Sigmoid Calibration + F0.85 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.1037,
-    "calibrated_threshold": 0.424,
-    "random_forest_roc_auc": 0.8946,
-    "gradient_boosting_roc_auc": 0.8952,
-    "ensemble_roc_auc": 0.87,
-    "ensemble_pr_auc": 0.4402,
-    "ensemble_brier_score": 0.0807,
-    "ensemble_f1_score": 0.4985,
-    "ensemble_fbeta_07": 0.4874,
-    "ensemble_precision": 0.4673,
-    "ensemble_false_alarm_ratio": 0.5327,
-    "ensemble_recall": 0.5342,
+    "positive_flood_fraction": 0.086,
+    "calibrated_threshold": 0.25,
+    "random_forest_roc_auc": 0.9054,
+    "gradient_boosting_roc_auc": 0.9013,
+    "ensemble_roc_auc": 0.8936,
+    "ensemble_pr_auc": 0.3837,
+    "ensemble_brier_score": 0.0647,
+    "ensemble_f1_score": 0.4948,
+    "ensemble_fbeta_085": 0.4849,
+    "ensemble_precision": 0.439,
+    "ensemble_false_alarm_ratio": 0.561,
+    "ensemble_recall": 0.5669,
     "feature_importances": {
-      "dem_conditioned": 0.2391,
-      "hand_m": 0.153,
-      "worldcover_lulc": 0.1103,
-      "s2_ndwi": 0.0806,
-      "twi": 0.078,
-      "scs_cn": 0.0698,
-      "slope_deg": 0.063,
-      "s2_ndvi": 0.0595,
-      "gpm_imerg_extreme_mm": 0.0385,
-      "drainage_density": 0.0353,
-      "dist_to_river_m": 0.0252,
-      "flow_accum": 0.0251,
-      "spi": 0.0226
+      "dem_conditioned": 0.2327,
+      "hand_m": 0.1653,
+      "twi": 0.0961,
+      "worldcover_lulc": 0.0815,
+      "s2_ndwi": 0.0794,
+      "slope_deg": 0.0793,
+      "scs_cn": 0.0704,
+      "s2_ndvi": 0.0507,
+      "gpm_imerg_extreme_mm": 0.0398,
+      "drainage_density": 0.0311,
+      "dist_to_river_m": 0.0279,
+      "spi": 0.0236,
+      "flow_accum": 0.0222
     }
   },
-  "exported_at_utc": "2027-01-01T02:51:51.553118+00:00"
+  "exported_at_utc": "2027-01-01T05:38:48.590973+00:00"
 }

@@ -31,9 +31,9 @@
     "levee_cells_burned": 306,
     "levee_crest_burn_m": 3.2,
     "protected_minor_polder_km2": 0.0,
-    "ocean_water_masked_km2": 0.155,
-    "calibrated_attenuation_m_per_km": 1.35,
-    "hand_vs_sar_jrc_csi": 0.3717,
+    "ocean_water_masked_km2": 0.061,
+    "calibrated_attenuation_m_per_km": 1.25,
+    "hand_vs_sar_jrc_csi": 0.3716,
     "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
@@ -43,20 +43,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 216.5517,
-        "population_exposed": 563439
+        "area_km2": 215.0055,
+        "population_exposed": 562292
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 14.0544,
-        "population_exposed": 8049
+        "area_km2": 13.9086,
+        "population_exposed": 8476
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 6.0894,
-        "population_exposed": 1650
+        "area_km2": 7.7814,
+        "population_exposed": 2370
       },
       {
         "hazard_class_id": 4,
@@ -69,35 +69,35 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.1,
-        "inundated_area_km2": 13.5261,
-        "population_exposed": 8397,
-        "buildings_flooded": 823,
-        "estimated_damage_usd": 7083051.0,
-        "estimated_damage_lkr": 2124915300.0,
-        "roads_inundated_km": 35.808,
+        "inundated_area_km2": 14.0652,
+        "population_exposed": 8829,
+        "buildings_flooded": 880,
+        "estimated_damage_usd": 7436414.0,
+        "estimated_damage_lkr": 2230924200.0,
+        "roads_inundated_km": 37.77,
         "critical_facilities_exposed": 3
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 2.2,
-        "inundated_area_km2": 25.7625,
-        "population_exposed": 22957,
-        "buildings_flooded": 3623,
-        "estimated_damage_usd": 40440608.0,
-        "estimated_damage_lkr": 12132182400.0,
-        "roads_inundated_km": 123.964,
-        "critical_facilities_exposed": 6
+        "inundated_area_km2": 26.4708,
+        "population_exposed": 24140,
+        "buildings_flooded": 3895,
+        "estimated_damage_usd": 43055104.0,
+        "estimated_damage_lkr": 12916531200.0,
+        "roads_inundated_km": 132.916,
+        "critical_facilities_exposed": 7
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 3.2,
-        "inundated_area_km2": 33.9381,
-        "population_exposed": 38272,
-        "buildings_flooded": 6812,
-        "estimated_damage_usd": 94566832.0,
-        "estimated_damage_lkr": 28370049600.0,
-        "roads_inundated_km": 214.975,
-        "critical_facilities_exposed": 11
+        "inundated_area_km2": 35.0415,
+        "population_exposed": 40418,
+        "buildings_flooded": 7228,
+        "estimated_damage_usd": 99983376.0,
+        "estimated_damage_lkr": 29995012800.0,
+        "roads_inundated_km": 230.558,
+        "critical_facilities_exposed": 12
       }
     ],
     "critical_facilities_by_scenario": {
@@ -105,34 +105,39 @@
         {
           "name": "nan",
           "amenity": "clinic",
-          "depth_m": 0.43
+          "depth_m": 0.45
         },
         {
           "name": "ABC_1",
           "amenity": "school",
-          "depth_m": 0.31
+          "depth_m": 0.32
         },
         {
           "name": "ABC_3",
           "amenity": "school",
-          "depth_m": 0.31
+          "depth_m": 0.32
         }
       ],
       "major_flood_4m": [
         {
           "name": "Police staion - Yakkala",
           "amenity": "police",
-          "depth_m": 0.57
+          "depth_m": 0.58
         },
         {
           "name": "nan",
           "amenity": "clinic",
-          "depth_m": 1.32
+          "depth_m": 1.34
         },
         {
           "name": "urban council pre school",
           "amenity": "school",
-          "depth_m": 0.37
+          "depth_m": 0.42
+        },
+        {
+          "name": "Montana Tution Classes",
+          "amenity": "school",
+          "depth_m": 0.28
         },
         {
           "name": "ABC_1",
@@ -154,42 +159,47 @@
         {
           "name": "Police staion - Yakkala",
           "amenity": "police",
-          "depth_m": 1.02
+          "depth_m": 1.03
         },
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 0.49
+          "depth_m": 0.56
         },
         {
           "name": "nan",
           "amenity": "clinic",
-          "depth_m": 2.13
+          "depth_m": 2.15
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.43
+          "depth_m": 0.47
         },
         {
           "name": "Mid Wife Office",
           "amenity": "clinic",
-          "depth_m": 0.45
+          "depth_m": 0.49
         },
         {
           "name": "urban council pre school",
           "amenity": "school",
-          "depth_m": 0.82
+          "depth_m": 0.87
         },
         {
           "name": "nan",
           "amenity": "clinic",
-          "depth_m": 0.55
+          "depth_m": 0.61
         },
         {
           "name": "Montana Tution Classes",
           "amenity": "school",
-          "depth_m": 0.74
+          "depth_m": 0.77
+        },
+        {
+          "name": "Sriwardana school POLPITIMUKALANA",
+          "amenity": "school",
+          "depth_m": 0.32
         },
         {
           "name": "ABC_1",
@@ -204,42 +214,42 @@
         {
           "name": "nan",
           "amenity": "nan",
-          "depth_m": 1.27
+          "depth_m": 1.28
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
-    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
+    "calibration_method": "Out-of-Fold Smooth Platt/Sigmoid Calibration + F0.85 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0803,
-    "calibrated_threshold": 0.424,
-    "random_forest_roc_auc": 0.9695,
-    "gradient_boosting_roc_auc": 0.9674,
-    "ensemble_roc_auc": 0.9264,
-    "ensemble_pr_auc": 0.7199,
-    "ensemble_brier_score": 0.0345,
-    "ensemble_f1_score": 0.7054,
-    "ensemble_fbeta_07": 0.713,
-    "ensemble_precision": 0.7281,
-    "ensemble_false_alarm_ratio": 0.2719,
-    "ensemble_recall": 0.6841,
+    "positive_flood_fraction": 0.0812,
+    "calibrated_threshold": 0.4,
+    "random_forest_roc_auc": 0.9681,
+    "gradient_boosting_roc_auc": 0.9692,
+    "ensemble_roc_auc": 0.9689,
+    "ensemble_pr_auc": 0.7437,
+    "ensemble_brier_score": 0.0341,
+    "ensemble_f1_score": 0.7204,
+    "ensemble_fbeta_085": 0.7168,
+    "ensemble_precision": 0.6989,
+    "ensemble_false_alarm_ratio": 0.3011,
+    "ensemble_recall": 0.7432,
     "feature_importances": {
-      "hand_m": 0.252,
-      "scs_cn": 0.1833,
-      "worldcover_lulc": 0.1697,
-      "slope_deg": 0.0869,
-      "dem_conditioned": 0.0857,
-      "s2_ndwi": 0.0403,
-      "twi": 0.038,
-      "gpm_imerg_extreme_mm": 0.0328,
-      "drainage_density": 0.031,
-      "s2_ndvi": 0.0297,
-      "dist_to_river_m": 0.0273,
-      "spi": 0.0121,
-      "flow_accum": 0.0111
+      "hand_m": 0.2552,
+      "worldcover_lulc": 0.1799,
+      "scs_cn": 0.1789,
+      "slope_deg": 0.0897,
+      "dem_conditioned": 0.0823,
+      "twi": 0.0398,
+      "s2_ndwi": 0.0397,
+      "gpm_imerg_extreme_mm": 0.0339,
+      "s2_ndvi": 0.0298,
+      "dist_to_river_m": 0.0254,
+      "drainage_density": 0.025,
+      "spi": 0.0105,
+      "flow_accum": 0.0097
     }
   },
-  "exported_at_utc": "2027-01-01T02:51:51.341555+00:00"
+  "exported_at_utc": "2027-01-01T05:38:48.350854+00:00"
 }

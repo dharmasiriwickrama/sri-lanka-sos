@@ -32,8 +32,8 @@
     "levee_crest_burn_m": 3.2,
     "protected_minor_polder_km2": 0.0,
     "ocean_water_masked_km2": 8.828,
-    "calibrated_attenuation_m_per_km": 0.35,
-    "hand_vs_sar_jrc_csi": 0.1569,
+    "calibrated_attenuation_m_per_km": 0.25,
+    "hand_vs_sar_jrc_csi": 0.157,
     "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
@@ -43,60 +43,60 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 276.5016,
-        "population_exposed": 79145
+        "area_km2": 283.3497,
+        "population_exposed": 79249
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 29.1195,
-        "population_exposed": 2118
+        "area_km2": 22.2642,
+        "population_exposed": 1989
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 2.8539,
-        "population_exposed": 302
+        "area_km2": 2.8935,
+        "population_exposed": 310
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 0.351,
-        "population_exposed": 77
+        "area_km2": 0.3186,
+        "population_exposed": 94
       }
     ],
     "river_stage_scenarios": [
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.0,
-        "inundated_area_km2": 17.4078,
-        "population_exposed": 3334,
-        "buildings_flooded": 19,
-        "estimated_damage_usd": 118377.36,
-        "estimated_damage_lkr": 35513208.0,
-        "roads_inundated_km": 29.125,
+        "inundated_area_km2": 19.2465,
+        "population_exposed": 3571,
+        "buildings_flooded": 22,
+        "estimated_damage_usd": 133996.31,
+        "estimated_damage_lkr": 40198894.0,
+        "roads_inundated_km": 30.94,
         "critical_facilities_exposed": 1
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 3.0,
-        "inundated_area_km2": 30.024,
-        "population_exposed": 5871,
+        "inundated_area_km2": 30.5208,
+        "population_exposed": 6018,
         "buildings_flooded": 43,
-        "estimated_damage_usd": 615509.19,
-        "estimated_damage_lkr": 184652756.0,
-        "roads_inundated_km": 57.569,
+        "estimated_damage_usd": 628905.81,
+        "estimated_damage_lkr": 188671744.0,
+        "roads_inundated_km": 58.916,
         "critical_facilities_exposed": 2
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 4.5,
-        "inundated_area_km2": 36.9324,
-        "population_exposed": 7774,
+        "inundated_area_km2": 37.4904,
+        "population_exposed": 7937,
         "buildings_flooded": 65,
-        "estimated_damage_usd": 1165915.38,
-        "estimated_damage_lkr": 349774612.0,
-        "roads_inundated_km": 80.099,
+        "estimated_damage_usd": 1181984.0,
+        "estimated_damage_lkr": 354595200.0,
+        "roads_inundated_km": 81.627,
         "critical_facilities_exposed": 3
       }
     ],
@@ -117,14 +117,14 @@
         {
           "name": "nan",
           "amenity": "hospital",
-          "depth_m": 1.87
+          "depth_m": 1.91
         }
       ],
       "critical_flood_6m": [
         {
           "name": "Mahiyangana Base Hospital",
           "amenity": "hospital",
-          "depth_m": 1.52
+          "depth_m": 1.56
         },
         {
           "name": "Mahiyangana Police Station",
@@ -134,42 +134,42 @@
         {
           "name": "nan",
           "amenity": "hospital",
-          "depth_m": 3.23
+          "depth_m": 3.28
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
-    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
+    "calibration_method": "Out-of-Fold Smooth Platt/Sigmoid Calibration + F0.85 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.1164,
-    "calibrated_threshold": 0.573,
-    "random_forest_roc_auc": 0.9154,
-    "gradient_boosting_roc_auc": 0.9163,
-    "ensemble_roc_auc": 0.9017,
-    "ensemble_pr_auc": 0.6642,
-    "ensemble_brier_score": 0.0624,
-    "ensemble_f1_score": 0.5769,
-    "ensemble_fbeta_07": 0.6373,
-    "ensemble_precision": 0.7976,
-    "ensemble_false_alarm_ratio": 0.2024,
-    "ensemble_recall": 0.4519,
+    "positive_flood_fraction": 0.094,
+    "calibrated_threshold": 0.325,
+    "random_forest_roc_auc": 0.8919,
+    "gradient_boosting_roc_auc": 0.8946,
+    "ensemble_roc_auc": 0.8952,
+    "ensemble_pr_auc": 0.5353,
+    "ensemble_brier_score": 0.0603,
+    "ensemble_f1_score": 0.4812,
+    "ensemble_fbeta_085": 0.4863,
+    "ensemble_precision": 0.5152,
+    "ensemble_false_alarm_ratio": 0.4848,
+    "ensemble_recall": 0.4514,
     "feature_importances": {
-      "slope_deg": 0.1715,
-      "s2_ndwi": 0.1389,
-      "scs_cn": 0.1273,
-      "worldcover_lulc": 0.1187,
-      "s2_ndvi": 0.1003,
-      "hand_m": 0.0787,
-      "dem_conditioned": 0.0679,
-      "twi": 0.0561,
-      "spi": 0.0443,
-      "gpm_imerg_extreme_mm": 0.0336,
-      "drainage_density": 0.0249,
-      "flow_accum": 0.0206,
-      "dist_to_river_m": 0.0174
+      "slope_deg": 0.1534,
+      "s2_ndwi": 0.1199,
+      "scs_cn": 0.1146,
+      "worldcover_lulc": 0.108,
+      "hand_m": 0.1026,
+      "dem_conditioned": 0.089,
+      "s2_ndvi": 0.0851,
+      "spi": 0.0532,
+      "twi": 0.052,
+      "gpm_imerg_extreme_mm": 0.0412,
+      "drainage_density": 0.03,
+      "dist_to_river_m": 0.0279,
+      "flow_accum": 0.023
     }
   },
-  "exported_at_utc": "2027-01-01T03:22:12.072932+00:00"
+  "exported_at_utc": "2027-01-01T05:42:39.160041+00:00"
 }

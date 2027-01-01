@@ -31,9 +31,9 @@
     "levee_cells_burned": 0,
     "levee_crest_burn_m": 3.2,
     "protected_minor_polder_km2": 0.0,
-    "ocean_water_masked_km2": 53.661,
-    "calibrated_attenuation_m_per_km": 0.35,
-    "hand_vs_sar_jrc_csi": 0.1484,
+    "ocean_water_masked_km2": 53.637,
+    "calibrated_attenuation_m_per_km": 0.25,
+    "hand_vs_sar_jrc_csi": 0.1535,
     "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
@@ -43,20 +43,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 265.2219,
-        "population_exposed": 103458
+        "area_km2": 262.5201,
+        "population_exposed": 103278
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 11.394,
-        "population_exposed": 2146
+        "area_km2": 13.8132,
+        "population_exposed": 2289
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 0.6057,
-        "population_exposed": 47
+        "area_km2": 0.8883,
+        "population_exposed": 84
       },
       {
         "hazard_class_id": 4,
@@ -69,151 +69,167 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.0,
-        "inundated_area_km2": 18.2628,
-        "population_exposed": 7760,
-        "buildings_flooded": 3129,
-        "estimated_damage_usd": 20893464.0,
-        "estimated_damage_lkr": 6268039200.0,
-        "roads_inundated_km": 136.063,
-        "critical_facilities_exposed": 0
+        "inundated_area_km2": 20.9214,
+        "population_exposed": 9528,
+        "buildings_flooded": 3881,
+        "estimated_damage_usd": 26430744.0,
+        "estimated_damage_lkr": 7929223200.0,
+        "roads_inundated_km": 156.141,
+        "critical_facilities_exposed": 3
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 2.3,
-        "inundated_area_km2": 40.1391,
-        "population_exposed": 20046,
-        "buildings_flooded": 8800,
-        "estimated_damage_usd": 109177264.0,
-        "estimated_damage_lkr": 32753179200.0,
-        "roads_inundated_km": 327.621,
+        "inundated_area_km2": 41.922,
+        "population_exposed": 20676,
+        "buildings_flooded": 9065,
+        "estimated_damage_usd": 115730256.0,
+        "estimated_damage_lkr": 34719076800.0,
+        "roads_inundated_km": 339.107,
         "critical_facilities_exposed": 7
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 3.4,
-        "inundated_area_km2": 55.7676,
-        "population_exposed": 31468,
-        "buildings_flooded": 13351,
-        "estimated_damage_usd": 206408384.0,
-        "estimated_damage_lkr": 61922515200.0,
-        "roads_inundated_km": 476.718,
+        "inundated_area_km2": 57.4839,
+        "population_exposed": 32533,
+        "buildings_flooded": 13760,
+        "estimated_damage_usd": 215036448.0,
+        "estimated_damage_lkr": 64510934400.0,
+        "roads_inundated_km": 490.412,
         "critical_facilities_exposed": 8
       }
     ],
     "critical_facilities_by_scenario": {
-      "minor_flood_2m": [],
-      "major_flood_4m": [
-        {
-          "name": "fire station - chilaw",
-          "amenity": "fire_station",
-          "depth_m": 0.88
-        },
+      "minor_flood_2m": [
         {
           "name": "District General Hospital Chilaw",
           "amenity": "hospital",
-          "depth_m": 1.14
+          "depth_m": 0.31
         },
         {
           "name": "Suwana Private Hospital",
           "amenity": "hospital",
-          "depth_m": 1.14
-        },
-        {
-          "name": "Chilaw International School",
-          "amenity": "school",
-          "depth_m": 1.02
-        },
-        {
-          "name": "nan",
-          "amenity": "fire_station",
-          "depth_m": 0.88
-        },
-        {
-          "name": "District General Hospital",
-          "amenity": "hospital",
-          "depth_m": 1.06
+          "depth_m": 0.3
         },
         {
           "name": "Ananda National School - Chilaw",
           "amenity": "school",
-          "depth_m": 1.01
+          "depth_m": 0.34
+        }
+      ],
+      "major_flood_4m": [
+        {
+          "name": "fire station - chilaw",
+          "amenity": "fire_station",
+          "depth_m": 0.97
+        },
+        {
+          "name": "District General Hospital Chilaw",
+          "amenity": "hospital",
+          "depth_m": 1.21
+        },
+        {
+          "name": "Suwana Private Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.2
+        },
+        {
+          "name": "Chilaw International School",
+          "amenity": "school",
+          "depth_m": 1.11
+        },
+        {
+          "name": "nan",
+          "amenity": "fire_station",
+          "depth_m": 0.97
+        },
+        {
+          "name": "District General Hospital",
+          "amenity": "hospital",
+          "depth_m": 1.12
+        },
+        {
+          "name": "Ananda National School - Chilaw",
+          "amenity": "school",
+          "depth_m": 1.11
         }
       ],
       "critical_flood_6m": [
         {
           "name": "fire station - chilaw",
           "amenity": "fire_station",
-          "depth_m": 1.64
+          "depth_m": 1.73
         },
         {
           "name": "District General Hospital Chilaw",
           "amenity": "hospital",
-          "depth_m": 1.9
+          "depth_m": 1.97
         },
         {
           "name": "Suwana Private Hospital",
           "amenity": "hospital",
-          "depth_m": 1.9
+          "depth_m": 1.96
         },
         {
           "name": "Chilaw International School",
           "amenity": "school",
-          "depth_m": 1.78
+          "depth_m": 1.87
         },
         {
           "name": "nan",
           "amenity": "fire_station",
-          "depth_m": 1.64
+          "depth_m": 1.73
         },
         {
           "name": "District General Hospital",
           "amenity": "hospital",
-          "depth_m": 1.82
+          "depth_m": 1.88
         },
         {
           "name": "Ananda National School - Chilaw",
           "amenity": "school",
-          "depth_m": 1.65
+          "depth_m": 1.75
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.32
+          "depth_m": 0.37
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
-    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
+    "calibration_method": "Out-of-Fold Smooth Platt/Sigmoid Calibration + F0.85 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0815,
-    "calibrated_threshold": 0.349,
-    "random_forest_roc_auc": 0.8926,
-    "gradient_boosting_roc_auc": 0.8958,
-    "ensemble_roc_auc": 0.8578,
-    "ensemble_pr_auc": 0.4006,
-    "ensemble_brier_score": 0.0623,
-    "ensemble_f1_score": 0.3913,
-    "ensemble_fbeta_07": 0.4045,
-    "ensemble_precision": 0.4327,
-    "ensemble_false_alarm_ratio": 0.5673,
-    "ensemble_recall": 0.3571,
+    "positive_flood_fraction": 0.0557,
+    "calibrated_threshold": 0.225,
+    "random_forest_roc_auc": 0.9248,
+    "gradient_boosting_roc_auc": 0.9248,
+    "ensemble_roc_auc": 0.9252,
+    "ensemble_pr_auc": 0.4265,
+    "ensemble_brier_score": 0.0397,
+    "ensemble_f1_score": 0.4393,
+    "ensemble_fbeta_085": 0.4221,
+    "ensemble_precision": 0.3506,
+    "ensemble_false_alarm_ratio": 0.6494,
+    "ensemble_recall": 0.588,
     "feature_importances": {
-      "scs_cn": 0.1878,
-      "worldcover_lulc": 0.1832,
-      "s2_ndwi": 0.1594,
-      "s2_ndvi": 0.0987,
-      "hand_m": 0.0865,
-      "dem_conditioned": 0.0615,
-      "slope_deg": 0.0516,
-      "gpm_imerg_extreme_mm": 0.0364,
-      "dist_to_river_m": 0.0364,
-      "drainage_density": 0.0285,
-      "twi": 0.0262,
-      "spi": 0.0246,
-      "flow_accum": 0.0194
+      "scs_cn": 0.198,
+      "worldcover_lulc": 0.1692,
+      "s2_ndwi": 0.1566,
+      "hand_m": 0.0981,
+      "s2_ndvi": 0.0882,
+      "dem_conditioned": 0.0662,
+      "dist_to_river_m": 0.0469,
+      "slope_deg": 0.0441,
+      "drainage_density": 0.0356,
+      "gpm_imerg_extreme_mm": 0.0339,
+      "spi": 0.0228,
+      "twi": 0.0222,
+      "flow_accum": 0.0182
     }
   },
-  "exported_at_utc": "2027-01-01T03:01:17.391361+00:00"
+  "exported_at_utc": "2027-01-01T05:47:45.705156+00:00"
 }
