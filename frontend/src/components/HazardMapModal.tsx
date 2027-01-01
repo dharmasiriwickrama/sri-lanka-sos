@@ -1206,22 +1206,28 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
         const activeSigs: any[] = currentData.extendedHazards?.lightning?.aviation_weather?.active_sigmets || [];
         const sigFeatures: any[] = [];
         for (const sig of activeSigs) {
+          const affectsLand = Boolean(sig.affects_sri_lanka_land);
           for (const ring of sig.rings || []) {
             if (!Array.isArray(ring) || ring.length < 4) continue;
             const sRows: [string, string][] = [
               ["Official Alert", `${sig.fir_id || "VCCF"} SIGMET ${sig.series_id || ""}`],
+              ["Ground Impact", String(sig.impact_scope || (affectsLand ? "Sri Lanka Land / Coastal" : "Offshore Aviation Only (No Land Impact)"))],
               ["Hazard", String(sig.summary || sig.hazard || "TS")],
               ["Valid Until", String(sig.valid_to_slst || sig.valid_to_utc || "—")],
               ["Raw SIGMET", String(sig.raw_sigmet || "").slice(0, 220)],
             ];
+            const sigTitle = affectsLand
+              ? `Official ${sig.fir_id || "VCCF"} SIGMET (Over Sri Lanka)`
+              : `Offshore Aviation ${sig.fir_id || "VCCF"} SIGMET (No Land Impact)`;
             sigFeatures.push({
               type: "Feature",
               geometry: { type: "Polygon", coordinates: [ring] },
               properties: {
-                title: `Official ${sig.fir_id || "VCCF"} SIGMET`,
+                affects_land: affectsLand,
+                title: sigTitle,
                 subtitle: String(sig.summary || ""),
                 metrics_json: JSON.stringify(sRows.map(([label, value]) => ({ label, value }))),
-                html: popupHtml(`Official ${sig.fir_id || "VCCF"} SIGMET`, String(sig.summary || ""), sRows),
+                html: popupHtml(sigTitle, String(sig.summary || ""), sRows),
               },
             });
           }
@@ -1235,13 +1241,20 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
             id: "vccf-sigmet-fill",
             type: "fill",
             source: "vccf-sigmets",
-            paint: { "fill-color": "#ef4444", "fill-opacity": 0.24 },
+            paint: {
+              "fill-color": ["case", ["==", ["get", "affects_land"], true], "#ef4444", "#38bdf8"],
+              "fill-opacity": ["case", ["==", ["get", "affects_land"], true], 0.24, 0.14],
+            },
           });
           map.addLayer({
             id: "vccf-sigmet-outline",
             type: "line",
             source: "vccf-sigmets",
-            paint: { "line-color": "#facc15", "line-width": 2.5, "line-dasharray": [3, 2] },
+            paint: {
+              "line-color": ["case", ["==", ["get", "affects_land"], true], "#facc15", "#7dd3fc"],
+              "line-width": 2.2,
+              "line-dasharray": [3, 2],
+            },
           });
           map.on("click", "vccf-sigmet-fill", (e) => {
             openPopupForFeature(e.features?.[0], e.lngLat);

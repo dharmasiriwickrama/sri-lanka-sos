@@ -324,16 +324,33 @@ export default function LankaWeatherLiveDashboard() {
     });
   }
 
+  const sigmetAffectsSriLanka = (s: any): boolean => {
+    if (typeof s?.affects_sri_lanka_land === "boolean") return s.affects_sri_lanka_land;
+    // Fallback bbox check against Sri Lanka land + 30km coastal buffer (5.65-10.15N, 79.25-82.15E)
+    const rings: any[] = Array.isArray(s?.rings) ? s.rings : [];
+    for (const ring of rings) {
+      if (!Array.isArray(ring) || ring.length < 3) continue;
+      const lons = ring.map((p: any) => Number(p[0])).filter((v: number) => Number.isFinite(v));
+      const lats = ring.map((p: any) => Number(p[1])).filter((v: number) => Number.isFinite(v));
+      if (!lons.length || !lats.length) continue;
+      const overlaps =
+        !(Math.max(...lons) < 79.25 || Math.min(...lons) > 82.15 || Math.max(...lats) < 5.65 || Math.min(...lats) > 10.15);
+      if (overlaps) return true;
+    }
+    return false;
+  };
+
   const activeSigmets: any[] = extendedHazards?.lightning?.aviation_weather?.active_sigmets || [];
-  if (activeSigmets.length > 0) {
+  const landSigmets = activeSigmets.filter(sigmetAffectsSriLanka);
+  if (landSigmets.length > 0) {
     activeAlerts.push({
       id: "sigmet",
-      severity: activeSigmets.some((s: any) => s.is_thunderstorm) ? "CRITICAL" : "HIGH",
+      severity: landSigmets.some((s: any) => s.is_thunderstorm) ? "CRITICAL" : "HIGH",
       hazardKey: "lightning",
-      title: `Official Colombo FIR (VCCF) SIGMET (${activeSigmets.length} Active)`,
-      detail: activeSigmets
+      title: `Official Colombo FIR (VCCF) SIGMET Over Sri Lanka (${landSigmets.length} Active)`,
+      detail: landSigmets
         .slice(0, 3)
-        .map((s: any) => `${s.summary}${s.valid_to_slst ? ` • Valid until ${s.valid_to_slst}` : ""}`)
+        .map((s: any) => `${s.summary}${s.affected_districts?.length ? ` • ${s.affected_districts.slice(0, 3).join(", ")}` : ""}${s.valid_to_slst ? ` • Until ${s.valid_to_slst}` : ""}`)
         .join(" • "),
       detectedAt: formatDetectedTime(extendedHazards?.lightning?.aviation_weather?.fetched_at),
     });
@@ -1393,15 +1410,20 @@ export default function LankaWeatherLiveDashboard() {
               const avWx = extendedHazards?.lightning?.aviation_weather;
               const liveLt = extendedHazards?.lightning?.live_strikes;
               const sigs: any[] = avWx?.active_sigmets || [];
+              const landSigs = sigs.filter(sigmetAffectsSriLanka);
+              const offshoreSigs = sigs.filter((s: any) => !sigmetAffectsSriLanka(s));
               const metars: any[] = avWx?.metars || [];
               const tafs: any[] = avWx?.tafs || [];
               const strikes60m = Number(liveLt?.count_60m ?? 0);
               const land60m = Number(liveLt?.land_strikes_60m ?? 0);
+              const hasLandStorm = landSigs.length > 0 || land60m > 0;
               return (
                 <div
                   className={`rounded-xl border px-3 py-2 text-[11px] space-y-1.5 ${
-                    sigs.length > 0 || land60m > 0
+                    hasLandStorm
                       ? "bg-rose-950/50 border-rose-500/50"
+                      : offshoreSigs.length > 0
+                      ? "bg-slate-950/85 border-sky-500/35"
                       : "bg-slate-950/80 border-slate-800"
                   }`}
                   onClick={(e) => e.stopPropagation()}
@@ -1410,12 +1432,28 @@ export default function LankaWeatherLiveDashboard() {
                     <span className="font-semibold text-white flex items-center gap-1.5">
                       <span
                         className={`w-2 h-2 rounded-full ${
-                          sigs.length > 0 || land60m > 0 ? "bg-rose-400 animate-ping" : "bg-emerald-400"
+                          hasLandStorm
+                            ? "bg-rose-400 animate-ping"
+                            : offshoreSigs.length > 0
+                            ? "bg-sky-400"
+                            : "bg-emerald-400"
                         }`}
                       />
                       Colombo FIR (VCCF) SIGMET:
-                      <span className={sigs.length > 0 ? "text-rose-300 font-mono" : "text-emerald-300 font-mono"}>
-                        {sigs.length > 0 ? `${sigs.length} Active` : "0 Active"}
+                      <span
+                        className={
+                          landSigs.length > 0
+                            ? "text-rose-300 font-mono"
+                            : offshoreSigs.length > 0
+                            ? "text-sky-300 font-mono"
+                            : "text-emerald-300 font-mono"
+                        }
+                      >
+                        {landSigs.length > 0
+                          ? `${landSigs.length} Over SL`
+                          : offshoreSigs.length > 0
+                          ? `${offshoreSigs.length} Offshore (Aviation Only)`
+                          : "0 Active"}
                       </span>
                     </span>
                     <div className="flex flex-wrap items-center gap-1.5">
@@ -1446,9 +1484,23 @@ export default function LankaWeatherLiveDashboard() {
                       )}
                     </div>
                   </div>
-                  {sigs.length > 0 && (
+                  {landSigs.length > 0 && (
                     <div className="text-[11px] font-mono text-rose-200">
-                      ⚡ {sigs.map((s: any) => `${s.summary}${s.valid_to_slst ? ` (until ${s.valid_to_slst})` : ""}`).join(" • ")}
+                      ⚡ OVER SRI LANKA: {landSigs.map((s: any) => `${s.summary}${s.valid_to_slst ? ` (until ${s.valid_to_slst})` : ""}`).join(" • ")}
+                    </div>
+                  )}
+                  {offshoreSigs.length > 0 && (
+                    <div className="text-[11px] font-mono text-sky-200/90">
+                      ✈ OFFSHORE OCEAN ONLY (No Land Impact):{" "}
+                      {offshoreSigs
+                        .map((s: any) => {
+                          const distTag =
+                            s.distance_to_sl_km != null
+                              ? ` • ~${Math.round(Number(s.distance_to_sl_km))} km ${s.bearing_from_sl || ""} of SL`
+                              : "";
+                          return `${s.summary}${distTag}${s.valid_to_slst ? ` (until ${s.valid_to_slst})` : ""}`;
+                        })
+                        .join(" • ")}
                     </div>
                   )}
                   {metars.length > 0 && (

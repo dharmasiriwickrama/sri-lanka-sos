@@ -246,6 +246,112 @@ def _extract_sigmet_rings(coords_raw: Any) -> list[list[list[float]]]:
     return rings
 
 
+_SL_LAND_POLY_CACHE: dict[str, Any] = {"loaded": False, "poly": None}
+
+
+def _get_sl_land_polygon() -> Any:
+    """Load and cache Sri Lanka terrestrial coastline polygon for exact SIGMET land-vs-offshore checks."""
+    if _SL_LAND_POLY_CACHE["loaded"]:
+        return _SL_LAND_POLY_CACHE["poly"]
+    _SL_LAND_POLY_CACHE["loaded"] = True
+    try:
+        from shapely.geometry import shape
+        from shapely.ops import unary_union
+
+        p_mask = settings.static_dir / "sri_lanka_land_mask.geojson"
+        if p_mask.exists():
+            gj = json.loads(p_mask.read_text(encoding="utf-8"))
+            geoms = [shape(f["geometry"]) for f in (gj.get("features") or []) if f.get("geometry")]
+            if geoms:
+                _SL_LAND_POLY_CACHE["poly"] = unary_union(geoms)
+    except Exception:
+        _SL_LAND_POLY_CACHE["poly"] = None
+    return _SL_LAND_POLY_CACHE["poly"]
+
+
+def _assess_sigmet_sri_lanka_impact(rings: list[list[list[float]]]) -> dict[str, Any]:
+    """Determine whether a Colombo FIR (VCCF) SIGMET polygon actually impacts Sri Lanka land/coast (<=30 km)
+    or is strictly an offshore Indian Ocean aviation hazard with no ground impact."""
+    if not rings:
+        return {
+            "affects_sri_lanka_land": False,
+            "distance_to_sl_km": None,
+            "bearing_from_sl": "",
+            "affected_districts": [],
+            "impact_scope": "Offshore Aviation Only (No Land Impact)",
+        }
+
+    sl_poly = _get_sl_land_polygon()
+    min_dist_km: float | None = None
+    cent_lat, cent_lon = 7.87, 80.77
+    affected_dists: list[str] = []
+
+    try:
+        from shapely.geometry import Point, Polygon
+        from shapely.ops import unary_union
+
+        sig_polys = []
+        for ring in rings:
+            if len(ring) >= 4:
+                pg = Polygon(ring)
+                if not pg.is_valid:
+                    pg = pg.buffer(0)
+                if not pg.is_empty:
+                    sig_polys.append(pg)
+        if sig_polys:
+            sig_union = unary_union(sig_polys)
+            c = sig_union.centroid
+            cent_lon, cent_lat = float(c.x), float(c.y)
+            if sl_poly is not None:
+                if sig_union.intersects(sl_poly):
+                    min_dist_km = 0.0
+                else:
+                    # 1 deg ~ 111.1 km at Sri Lanka's equatorial latitude (~6-9 deg N)
+                    min_dist_km = round(float(sig_union.distance(sl_poly)) * 111.1, 1)
+            else:
+                # Fallback box check (Sri Lanka land ~5.92-9.85N, 79.52-81.88E)
+                bx0, by0, bx1, by1 = sig_union.bounds
+                dx = max(0.0, 79.52 - bx1, bx0 - 81.88)
+                dy = max(0.0, 5.92 - by1, by0 - 9.85)
+                min_dist_km = round(math.hypot(dx, dy) * 111.1, 1)
+
+            for d in SRI_LANKA_DISTRICTS:
+                pt = Point(float(d["lon"]), float(d["lat"]))
+                if sig_union.contains(pt) or (float(sig_union.distance(pt)) * 111.1 <= 30.0):
+                    affected_dists.append(str(d["name"]))
+    except Exception:
+        # Pure-Python fallback
+        all_lons = [p[0] for r in rings for p in r]
+        all_lats = [p[1] for r in rings for p in r]
+        if all_lons and all_lats:
+            cent_lon = sum(all_lons) / len(all_lons)
+            cent_lat = sum(all_lats) / len(all_lats)
+            dx = max(0.0, 79.52 - max(all_lons), min(all_lons) - 81.88)
+            dy = max(0.0, 5.92 - max(all_lats), min(all_lats) - 9.85)
+            min_dist_km = round(math.hypot(dx, dy) * 111.1, 1)
+
+    # Cardinal direction from Sri Lanka center (7.87N, 80.77E)
+    ang = math.degrees(math.atan2(cent_lon - 80.77, cent_lat - 7.87)) % 360.0
+    dirs8 = ["N", "NE", "E", "SE", "S", "SW", "W", "NW"]
+    bearing = dirs8[int((ang + 22.5) // 45) % 8]
+
+    affects_land = bool((min_dist_km is not None and min_dist_km <= 30.0) or len(affected_dists) > 0)
+    if affects_land:
+        scope = "Sri Lanka Land / Coastal"
+    elif min_dist_km is not None:
+        scope = f"Offshore Aviation Only (~{int(round(min_dist_km))} km {bearing} of SL — No Land Impact)"
+    else:
+        scope = "Offshore Aviation Only (No Land Impact)"
+
+    return {
+        "affects_sri_lanka_land": affects_land,
+        "distance_to_sl_km": min_dist_km,
+        "bearing_from_sl": bearing,
+        "affected_districts": affected_dists,
+        "impact_scope": scope,
+    }
+
+
 def _fetch_sri_lanka_sigmets_and_metars(now: datetime) -> dict[str, Any]:
     """Fetch live official Colombo FIR (VCCF) SIGMETs + VCBI/VCCC/VCRI airport METARs & TAFs from NOAA AviationWeather."""
     import re
@@ -301,6 +407,7 @@ def _fetch_sri_lanka_sigmets_and_metars(now: datetime) -> dict[str, Any]:
                     if chng:
                         details.append(chng)
                     summary = " • ".join(details)
+                    sl_impact = _assess_sigmet_sri_lanka_impact(rings)
                     active_sigmets.append(
                         {
                             "series_id": str(item.get("seriesId") or ""),
@@ -309,6 +416,11 @@ def _fetch_sri_lanka_sigmets_and_metars(now: datetime) -> dict[str, Any]:
                             "hazard": hazard,
                             "qualifier": qualifier,
                             "is_thunderstorm": ("TS" in hazard or "TS" in qualifier or "TC" in hazard),
+                            "affects_sri_lanka_land": sl_impact["affects_sri_lanka_land"],
+                            "distance_to_sl_km": sl_impact["distance_to_sl_km"],
+                            "bearing_from_sl": sl_impact["bearing_from_sl"],
+                            "affected_districts": sl_impact["affected_districts"],
+                            "impact_scope": sl_impact["impact_scope"],
                             "top_ft": int(top_ft) if top_ft else None,
                             "top_fl": top_fl,
                             "move_dir": mv_dir,
@@ -390,7 +502,10 @@ def _fetch_sri_lanka_sigmets_and_metars(now: datetime) -> dict[str, Any]:
         "source": "NOAA AviationWeather.gov (Colombo FIR VCCF SIGMETs + Dept. of Meteorology VCBI/VCCC/VCRI METAR & TAF)",
         "fetched_at": now.isoformat(),
         "sigmet_count": len(active_sigmets),
+        "land_sigmet_count": sum(1 for s in active_sigmets if s.get("affects_sri_lanka_land")),
+        "offshore_sigmet_count": sum(1 for s in active_sigmets if not s.get("affects_sri_lanka_land")),
         "ts_sigmet_count": sum(1 for s in active_sigmets if s["is_thunderstorm"]),
+        "land_ts_sigmet_count": sum(1 for s in active_sigmets if s["is_thunderstorm"] and s.get("affects_sri_lanka_land")),
         "active_sigmets": active_sigmets,
         "metars": metars_out,
         "tafs": tafs_out,
