@@ -182,6 +182,7 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
   useEffect(() => {
     if (!isModalOpen || !mapContainerRef.current) return;
     let cancelled = false;
+    let aheadIsLiveNow = false;
     setGeojsonLoading(true);
     setModalAheadLoading(true);
     setGeojsonError(null);
@@ -190,131 +191,58 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
     setModalAheadIsLive(false);
     setModalAheadFilter(null);
 
+    const buildGnCollection = (gns: any[]) => ({
+      type: "FeatureCollection" as const,
+      features: gns
+        .filter((gn) => gn.lat != null && gn.lon != null)
+        .map((gn) => ({
+          type: "Feature" as const,
+          geometry: {
+            type: "Point" as const,
+            coordinates: [Number(gn.lon), Number(gn.lat)],
+          },
+          properties: {
+            gn_code: gn.gn_code,
+            gn_division: gn.gn_division,
+            ds_division: gn.ds_division,
+            district: gn.district,
+            hand_30m_m: gn.hand_30m_m,
+            distance_from_gauge_km: gn.distance_from_gauge_km,
+            eta_hours_min: Number(gn.eta_hours_min ?? 0),
+            eta_hours_max: Number(gn.eta_hours_max ?? 0),
+            eta_label: gn.eta_label,
+            eta_clock_slst: gn.eta_clock_slst,
+            eta_origin_location: gn.eta_origin_location || "",
+            eta_origin_label: gn.eta_origin_label || "",
+            arrival_basis: gn.arrival_basis,
+            reach_name: gn.reach_name || "",
+            gauge: gn.gauge || "",
+            builtup_pct: gn.builtup_pct,
+            population: gn.population,
+            exposure_class: gn.exposure_class || "",
+            bund_status: gn.bund_status || "",
+            polder_name: gn.polder_name || "",
+          },
+        })),
+    });
+
     (async () => {
       try {
         const maplibregl = (await import("maplibre-gl")).default;
+        if (cancelled || !mapContainerRef.current) return;
         maplibreRef.current = maplibregl;
-        const expresswaysPromise = loadExpresswaysGeoJsonOnce();
-        let combinedGj: any = { type: "FeatureCollection", features: [] };
-        let bbox: [number, number, number, number] = [79.8, 6.0, 81.8, 9.8];
-        let fetchedAheadGns: any[] = [];
-        let fetchedAheadLive = false;
-        let fetchedAheadFilter: any = null;
+
+        const emptyFc: any = { type: "FeatureCollection", features: [] };
+        const bbox: [number, number, number, number] =
+          selectedCorridor?.bbox_wgs84 || selectedBasin?.bbox_wgs84 || [79.8, 6.0, 81.8, 9.8];
+        const [west, south, east, north] = bbox;
         const nonResParam = includeNonResidential ? "true" : "false";
 
-        if (selectedCorridor) {
-          bbox = selectedCorridor.bbox_wgs84 || bbox;
-          const gaugesList: any[] = selectedCorridor.gauges || [];
-          const fetchTasks: Promise<any>[] = [];
-
-          for (const g of gaugesList) {
-            const targetStage: StageKey | null =
-              mapStage === "live_per_reach"
-                ? ((g.active_stage_key || g.alert_stage_key) as StageKey) || null
-                : mapStage;
-            if (!targetStage) continue;
-            fetchTasks.push(
-              apiGet(`/api/v1/hydrology/basin-models/${encodeURIComponent(g.reach_key)}/geojson?stage=${targetStage}`)
-                .then((gj) => ({ gj, g, stage: targetStage }))
-                .catch(() => null)
-            );
-          }
-
-          const gnsPromise = apiGet(
-            `/api/v1/hydrology/river-corridors/${encodeURIComponent(selectedCorridor.corridor_key)}/affected-gns?stage=${mapStage}&limit=45&include_non_residential=${nonResParam}`
-          ).catch(() => null);
-
-          if (fetchTasks.length === 0 && mapStage === "live_per_reach") {
-            setLiveCorridorNormalNotice(
-              `All ${selectedCorridor.total_reaches} reaches along ${selectedCorridor.river_name} are currently Normal (below DMC Alert). Click Minor / Major / Critical Flood above to preview the continuous full-river inundation corridor & ahead GN ETAs.`
-            );
-            const gnsRes = await gnsPromise;
-            fetchedAheadGns = gnsRes?.items || [];
-            fetchedAheadLive = Boolean(gnsRes?.has_active_alert);
-            fetchedAheadFilter = gnsRes?.filter_summary || null;
-          } else {
-            const [results, gnsRes] = await Promise.all([Promise.all(fetchTasks), gnsPromise]);
-            fetchedAheadGns = gnsRes?.items || [];
-            fetchedAheadLive = Boolean(gnsRes?.has_active_alert);
-            fetchedAheadFilter = gnsRes?.filter_summary || null;
-            const allFeatures: any[] = [];
-            for (const res of results) {
-              if (!res?.gj?.features) continue;
-              for (const feat of res.gj.features) {
-                allFeatures.push({
-                  ...feat,
-                  properties: {
-                    ...(feat.properties || {}),
-                    reach_name: res.g.reach_name,
-                    live_gauge: res.g.gauge,
-                    live_status: res.g.live_status,
-                    reach_stage: STAGE_LABELS[res.stage as StageKey]?.short || res.stage,
-                  },
-                });
-              }
-            }
-            combinedGj = { type: "FeatureCollection", features: allFeatures };
-          }
-        } else if (selectedBasin) {
-          bbox = selectedBasin.bbox_wgs84 || bbox;
-          const stageToFetch: StageKey = mapStage === "live_per_reach" ? "minor_flood_2m" : mapStage;
-          const [gj, gnsRes] = await Promise.all([
-            apiGet(`/api/v1/hydrology/basin-models/${encodeURIComponent(selectedBasin.basin_key)}/geojson?stage=${stageToFetch}`),
-            apiGet(`/api/v1/hydrology/basin-models/${encodeURIComponent(selectedBasin.basin_key)}/affected-gns?stage=${stageToFetch}&limit=35&include_non_residential=${nonResParam}`).catch(() => null),
-          ]);
-          combinedGj = gj;
-          fetchedAheadGns = gnsRes?.items || [];
-          fetchedAheadLive = Boolean(gnsRes?.is_live_alert);
-          fetchedAheadFilter = gnsRes?.filter_summary || null;
-        }
-
-        if (cancelled || !mapContainerRef.current) return;
-        const expresswaysGj = await expresswaysPromise;
-        if (cancelled || !mapContainerRef.current) return;
-        setModalAheadGns(fetchedAheadGns);
-        setModalAheadIsLive(fetchedAheadLive);
-        setModalAheadFilter(fetchedAheadFilter);
-        setModalAheadLoading(false);
-
-        const gnPointFeatures = fetchedAheadGns
-          .filter((gn) => gn.lat != null && gn.lon != null)
-          .map((gn) => ({
-            type: "Feature" as const,
-            geometry: {
-              type: "Point" as const,
-              coordinates: [Number(gn.lon), Number(gn.lat)],
-            },
-            properties: {
-              gn_code: gn.gn_code,
-              gn_division: gn.gn_division,
-              ds_division: gn.ds_division,
-              district: gn.district,
-              hand_30m_m: gn.hand_30m_m,
-              distance_from_gauge_km: gn.distance_from_gauge_km,
-              eta_hours_min: Number(gn.eta_hours_min ?? 0),
-              eta_hours_max: Number(gn.eta_hours_max ?? 0),
-              eta_label: gn.eta_label,
-              eta_clock_slst: gn.eta_clock_slst,
-              eta_origin_location: gn.eta_origin_location || "",
-              eta_origin_label: gn.eta_origin_label || "",
-              arrival_basis: gn.arrival_basis,
-              reach_name: gn.reach_name || "",
-              gauge: gn.gauge || "",
-              builtup_pct: gn.builtup_pct,
-              population: gn.population,
-              exposure_class: gn.exposure_class || "",
-              bund_status: gn.bund_status || "",
-              polder_name: gn.polder_name || "",
-            },
-          }));
-        const gnPointCollection = { type: "FeatureCollection" as const, features: gnPointFeatures };
-
+        // 1. Mount MapLibre map IMMEDIATELY so OSM basemap renders in <100ms without waiting on backend GeoJSON/GN calls
         if (mapRef.current) {
           mapRef.current.remove();
           mapRef.current = null;
         }
-
-        const [west, south, east, north] = bbox;
         const map = new maplibregl.Map({
           container: mapContainerRef.current,
           style: {
@@ -335,227 +263,362 @@ export default function BasinFloodModelsCard({ basinModels }: Props) {
         mapRef.current = map;
         map.addControl(new maplibregl.NavigationControl(), "top-right");
 
-        map.on("load", () => {
-          if (cancelled) return;
-          const fallbackStyle = STAGE_LABELS[mapStage === "live_per_reach" ? "major_flood_4m" : mapStage];
-          map.addSource("hand-flood", { type: "geojson", data: combinedGj });
-          map.addLayer({
-            id: "hand-flood-fill",
-            type: "fill",
-            source: "hand-flood",
-            paint: {
-              "fill-color": [
-                "match",
-                ["get", "depth_band"],
-                "ankle_knee",
-                "#38bdf8",
-                "waist_chest",
-                "#2563eb",
-                "severe",
-                "#9333ea",
-                fallbackStyle.fill,
-              ],
-              "fill-opacity": [
-                "case",
-                ["==", ["get", "confidence_tier"], "Secondary (Terrain Envelope)"],
-                0.24,
-                [
+        const mapReady = new Promise<void>((resolve) => {
+          map.on("load", () => {
+            if (cancelled) {
+              resolve();
+              return;
+            }
+            map.resize();
+            const fallbackStyle = STAGE_LABELS[mapStage === "live_per_reach" ? "major_flood_4m" : mapStage];
+            map.addSource("hand-flood", { type: "geojson", data: emptyFc });
+            map.addLayer({
+              id: "hand-flood-fill",
+              type: "fill",
+              source: "hand-flood",
+              paint: {
+                "fill-color": [
                   "match",
                   ["get", "depth_band"],
                   "ankle_knee",
-                  0.46,
+                  "#38bdf8",
                   "waist_chest",
-                  0.60,
+                  "#2563eb",
                   "severe",
-                  0.72,
-                  0.52,
+                  "#9333ea",
+                  fallbackStyle.fill,
                 ],
-              ],
-            },
-          });
-          map.addLayer({
-            id: "hand-flood-line",
-            type: "line",
-            source: "hand-flood",
-            paint: {
-              "line-color": [
-                "match",
-                ["get", "depth_band"],
-                "severe",
-                "#dc2626",
-                "waist_chest",
-                "#1d4ed8",
-                fallbackStyle.stroke,
-              ],
-              "line-width": [
-                "case",
-                ["==", ["get", "confidence_tier"], "Secondary (Terrain Envelope)"],
-                0.7,
-                1.3,
-              ],
-              "line-opacity": [
-                "case",
-                ["==", ["get", "confidence_tier"], "Secondary (Terrain Envelope)"],
-                0.45,
-                0.92,
-              ],
-            },
-          });
-          if (highConfidenceOnly) {
-            const hcFilter: any = ["==", ["get", "confidence_tier"], "High (SAR/JRC Confirmed)"];
-            map.setFilter("hand-flood-fill", hcFilter);
-            map.setFilter("hand-flood-line", hcFilter);
-          }
-
-          // Elevated Sri Lanka Expressway Mainlines (E01-E04/E06 highway=motorway only; interchange ramps stay unmasked)
-          map.addSource("elevated-expressways", { type: "geojson", data: expresswaysGj });
-          map.addLayer({
-            id: "elevated-expressways-casing",
-            type: "line",
-            source: "elevated-expressways",
-            layout: { "line-join": "round", "line-cap": "round" },
-            paint: {
-              "line-color": "#0f172a",
-              "line-width": ["interpolate", ["linear"], ["zoom"], 8, 3.0, 12, 5.5, 15, 8.0],
-              "line-opacity": 0.92,
-            },
-          });
-          map.addLayer({
-            id: "elevated-expressways-deck",
-            type: "line",
-            source: "elevated-expressways",
-            layout: { "line-join": "round", "line-cap": "round" },
-            paint: {
-              "line-color": "#fbbf24",
-              "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.6, 12, 3.0, 15, 4.8],
-              "line-opacity": 0.95,
-            },
-          });
-          map.on("click", "elevated-expressways-deck", (e: any) => {
-            const gnHit = map.queryRenderedFeatures(e.point, { layers: ["ahead-gn-circles"] });
-            if (gnHit && gnHit.length > 0) return;
-            const props = e.features?.[0]?.properties || {};
-            if (activePopupRef.current) {
-              activePopupRef.current.remove();
+                "fill-opacity": [
+                  "case",
+                  ["==", ["get", "confidence_tier"], "Secondary (Terrain Envelope)"],
+                  0.24,
+                  [
+                    "match",
+                    ["get", "depth_band"],
+                    "ankle_knee",
+                    0.46,
+                    "waist_chest",
+                    0.60,
+                    "severe",
+                    0.72,
+                    0.52,
+                  ],
+                ],
+              },
+            });
+            map.addLayer({
+              id: "hand-flood-line",
+              type: "line",
+              source: "hand-flood",
+              paint: {
+                "line-color": [
+                  "match",
+                  ["get", "depth_band"],
+                  "severe",
+                  "#dc2626",
+                  "waist_chest",
+                  "#1d4ed8",
+                  fallbackStyle.stroke,
+                ],
+                "line-width": [
+                  "case",
+                  ["==", ["get", "confidence_tier"], "Secondary (Terrain Envelope)"],
+                  0.7,
+                  1.3,
+                ],
+                "line-opacity": [
+                  "case",
+                  ["==", ["get", "confidence_tier"], "Secondary (Terrain Envelope)"],
+                  0.45,
+                  0.92,
+                ],
+              },
+            });
+            if (highConfidenceOnly) {
+              const hcFilter: any = ["==", ["get", "confidence_tier"], "High (SAR/JRC Confirmed)"];
+              map.setFilter("hand-flood-fill", hcFilter);
+              map.setFilter("hand-flood-line", hcFilter);
             }
-            activePopupRef.current = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "310px" })
-              .setLngLat(e.lngLat)
-              .setHTML(
-                `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:12px;background:#0b1628;color:#f8fafc;line-height:1.45;padding:10px 12px;border-radius:8px">
-                  <div style="font-weight:800;color:#fbbf24;margin-bottom:3px;padding-right:22px">${escapeHtml(props.name || "Elevated Expressway")}</div>
-                  <div style="font-size:11px;color:#e2e8f0;margin-bottom:5px">${escapeHtml(props.design_clearance_note || "Raised embankment/viaduct mainline (~3–8m above floodplain). Low-lying interchange ramps & town access roads remain UNMASKED and may flood.")}</div>
-                  <div style="font-size:10px;color:#93c5fd;border-top:1px solid #334155;padding-top:4px">Verify interchange open/closed status with RDA (1969) / DMC (117).</div>
-                </div>`
-              )
-              .addTo(map);
-          });
-          map.on("mouseenter", "elevated-expressways-deck", () => {
-            map.getCanvas().style.cursor = "pointer";
-          });
-          map.on("mouseleave", "elevated-expressways-deck", () => {
-            map.getCanvas().style.cursor = "";
-          });
 
-          // Ahead Flooding GN Divisions with ETA markers
-          map.addSource("ahead-gns", { type: "geojson", data: gnPointCollection });
-          map.addLayer({
-            id: "ahead-gn-circles",
-            type: "circle",
-            source: "ahead-gns",
-            paint: {
-              "circle-radius": fetchedAheadLive ? 6.5 : 5.5,
-              "circle-color": [
-                "case",
-                ["<=", ["get", "eta_hours_min"], 1.0],
-                "#f43f5e",
-                ["<=", ["get", "eta_hours_min"], 6.0],
-                "#f59e0b",
-                "#06b6d4",
+            // Elevated Sri Lanka Expressway Mainlines (E01-E04/E06 highway=motorway only; interchange ramps stay unmasked)
+            map.addSource("elevated-expressways", { type: "geojson", data: emptyFc });
+            map.addLayer({
+              id: "elevated-expressways-casing",
+              type: "line",
+              source: "elevated-expressways",
+              layout: { "line-join": "round", "line-cap": "round" },
+              paint: {
+                "line-color": "#0f172a",
+                "line-width": ["interpolate", ["linear"], ["zoom"], 8, 3.0, 12, 5.5, 15, 8.0],
+                "line-opacity": 0.92,
+              },
+            });
+            map.addLayer({
+              id: "elevated-expressways-deck",
+              type: "line",
+              source: "elevated-expressways",
+              layout: { "line-join": "round", "line-cap": "round" },
+              paint: {
+                "line-color": "#fbbf24",
+                "line-width": ["interpolate", ["linear"], ["zoom"], 8, 1.6, 12, 3.0, 15, 4.8],
+                "line-opacity": 0.95,
+              },
+            });
+            map.on("click", "elevated-expressways-deck", (e: any) => {
+              const gnHit = map.queryRenderedFeatures(e.point, { layers: ["ahead-gn-circles"] });
+              if (gnHit && gnHit.length > 0) return;
+              const props = e.features?.[0]?.properties || {};
+              if (activePopupRef.current) activePopupRef.current.remove();
+              activePopupRef.current = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "310px" })
+                .setLngLat(e.lngLat)
+                .setHTML(
+                  `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:12px;background:#0b1628;color:#f8fafc;line-height:1.45;padding:10px 12px;border-radius:8px">
+                    <div style="font-weight:800;color:#fbbf24;margin-bottom:3px;padding-right:22px">${escapeHtml(props.name || "Elevated Expressway")}</div>
+                    <div style="font-size:11px;color:#e2e8f0;margin-bottom:5px">${escapeHtml(props.design_clearance_note || "Raised embankment/viaduct mainline (~3–8m above floodplain). Low-lying interchange ramps & town access roads remain UNMASKED and may flood.")}</div>
+                    <div style="font-size:10px;color:#93c5fd;border-top:1px solid #334155;padding-top:4px">Verify interchange open/closed status with RDA (1969) / DMC (117).</div>
+                  </div>`
+                )
+                .addTo(map);
+            });
+            map.on("mouseenter", "elevated-expressways-deck", () => {
+              map.getCanvas().style.cursor = "pointer";
+            });
+            map.on("mouseleave", "elevated-expressways-deck", () => {
+              map.getCanvas().style.cursor = "";
+            });
+
+            // Ahead Flooding GN Divisions with ETA markers (populated independently as soon as /affected-gns returns)
+            map.addSource("ahead-gns", { type: "geojson", data: emptyFc });
+            map.addLayer({
+              id: "ahead-gn-circles",
+              type: "circle",
+              source: "ahead-gns",
+              paint: {
+                "circle-radius": 6.0,
+                "circle-color": [
+                  "case",
+                  ["<=", ["get", "eta_hours_min"], 1.0],
+                  "#f43f5e",
+                  ["<=", ["get", "eta_hours_min"], 6.0],
+                  "#f59e0b",
+                  "#06b6d4",
+                ],
+                "circle-stroke-color": "#ffffff",
+                "circle-stroke-width": 1.6,
+                "circle-opacity": 0.95,
+              },
+            });
+
+            map.on("click", "ahead-gn-circles", (e: any) => {
+              const feat = e.features?.[0];
+              if (!feat) return;
+              const props = feat.properties || {};
+              const coords = feat.geometry?.coordinates || [e.lngLat.lng, e.lngLat.lat];
+              if (activePopupRef.current) activePopupRef.current.remove();
+              activePopupRef.current = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "320px" })
+                .setLngLat(coords)
+                .setHTML(buildGnPopupHtml(props, aheadIsLiveNow))
+                .addTo(map);
+            });
+            map.on("mouseenter", "ahead-gn-circles", () => {
+              map.getCanvas().style.cursor = "pointer";
+            });
+            map.on("mouseleave", "ahead-gn-circles", () => {
+              map.getCanvas().style.cursor = "";
+            });
+
+            map.on("click", "hand-flood-fill", (e: any) => {
+              const topHit = map.queryRenderedFeatures(e.point, { layers: ["ahead-gn-circles", "elevated-expressways-deck"] });
+              if (topHit && topHit.length > 0) return;
+              const props = e.features?.[0]?.properties || {};
+              const rangeTxt = props.depth_range_m || fallbackStyle.short;
+              const guidance =
+                props.safety_guidance || "Potential flood inundation zone. Follow official DMC (117) guidance.";
+              const conf = props.confidence_tier || "30m Bare-Earth FABDEM HAND";
+              const areaTxt = props.area_km2 != null ? `${Number(props.area_km2).toFixed(2)} km²` : "";
+              const reachHeader = props.reach_name
+                ? `<div style="font-size:11px;color:#7dd3fc;font-weight:700;margin-bottom:3px;padding-right:22px">${escapeHtml(props.reach_name)} (${escapeHtml(props.live_gauge || "Local Gauge")}: ${escapeHtml(props.live_status || "Normal")})</div>`
+                : "";
+              if (activePopupRef.current) activePopupRef.current.remove();
+              activePopupRef.current = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "310px" })
+                .setLngLat(e.lngLat)
+                .setHTML(
+                  `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:12px;background:#0b1628;color:#f8fafc;line-height:1.45;padding:10px 12px;border-radius:8px">
+                    ${reachHeader}
+                    <div style="font-weight:800;color:#ffffff;margin-bottom:3px;padding-right:20px">Flood Depth: ${escapeHtml(rangeTxt)}</div>
+                    <div style="color:#f1f5f9;margin-bottom:5px">${escapeHtml(guidance)}</div>
+                    <div style="font-size:11px;color:#cbd5e1;border-top:1px solid #334155;padding-top:4px">Confidence: <b style="color:#7dd3fc">${escapeHtml(conf)}</b>${areaTxt ? ` • Band area: ${areaTxt}` : ""}</div>
+                  </div>`
+                )
+                .addTo(map);
+            });
+            map.on("mouseenter", "hand-flood-fill", () => {
+              map.getCanvas().style.cursor = "pointer";
+            });
+            map.on("mouseleave", "hand-flood-fill", () => {
+              map.getCanvas().style.cursor = "";
+            });
+
+            map.fitBounds(
+              [
+                [west, south],
+                [east, north],
               ],
-              "circle-stroke-color": "#ffffff",
-              "circle-stroke-width": 1.6,
-              "circle-opacity": 0.95,
-            },
-          });
+              { padding: 28, duration: 350 }
+            );
 
-          map.on("click", "ahead-gn-circles", (e: any) => {
-            const feat = e.features?.[0];
-            if (!feat) return;
-            const props = feat.properties || {};
-            const coords = feat.geometry?.coordinates || [e.lngLat.lng, e.lngLat.lat];
-            if (activePopupRef.current) {
-              activePopupRef.current.remove();
+            const cached = loadCachedUserLocation();
+            if (cached) {
+              setUserCoords(cached);
+              fetchUserLocationRisk(cached.lat, cached.lon)
+                .then((risk) => {
+                  if (cancelled || !mapRef.current) return;
+                  setUserRisk(risk);
+                  renderUserMarkerOnHandMap(maplibregl, mapRef.current, cached, risk, false);
+                })
+                .catch(() => {});
             }
-            activePopupRef.current = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "320px" })
-              .setLngLat(coords)
-              .setHTML(buildGnPopupHtml(props, fetchedAheadLive))
-              .addTo(map);
+            resolve();
           });
-          map.on("mouseenter", "ahead-gn-circles", () => {
-            map.getCanvas().style.cursor = "pointer";
-          });
-          map.on("mouseleave", "ahead-gn-circles", () => {
-            map.getCanvas().style.cursor = "";
-          });
-
-          map.on("click", "hand-flood-fill", (e: any) => {
-            const topHit = map.queryRenderedFeatures(e.point, { layers: ["ahead-gn-circles", "elevated-expressways-deck"] });
-            if (topHit && topHit.length > 0) return;
-            const props = e.features?.[0]?.properties || {};
-            const rangeTxt = props.depth_range_m || fallbackStyle.short;
-            const guidance =
-              props.safety_guidance || "Potential flood inundation zone. Follow official DMC (117) guidance.";
-            const conf = props.confidence_tier || "30m Bare-Earth FABDEM HAND";
-            const areaTxt = props.area_km2 != null ? `${Number(props.area_km2).toFixed(2)} km²` : "";
-            const reachHeader = props.reach_name
-              ? `<div style="font-size:11px;color:#7dd3fc;font-weight:700;margin-bottom:3px;padding-right:22px">${escapeHtml(props.reach_name)} (${escapeHtml(props.live_gauge || "Local Gauge")}: ${escapeHtml(props.live_status || "Normal")})</div>`
-              : "";
-            if (activePopupRef.current) {
-              activePopupRef.current.remove();
-            }
-            activePopupRef.current = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "310px" })
-              .setLngLat(e.lngLat)
-              .setHTML(
-                `<div style="font-family:system-ui,-apple-system,sans-serif;font-size:12px;background:#0b1628;color:#f8fafc;line-height:1.45;padding:10px 12px;border-radius:8px">
-                  ${reachHeader}
-                  <div style="font-weight:800;color:#ffffff;margin-bottom:3px;padding-right:20px">Flood Depth: ${escapeHtml(rangeTxt)}</div>
-                  <div style="color:#f1f5f9;margin-bottom:5px">${escapeHtml(guidance)}</div>
-                  <div style="font-size:11px;color:#cbd5e1;border-top:1px solid #334155;padding-top:4px">Confidence: <b style="color:#7dd3fc">${escapeHtml(conf)}</b>${areaTxt ? ` • Band area: ${areaTxt}` : ""}</div>
-                </div>`
-              )
-              .addTo(map);
-          });
-          map.on("mouseenter", "hand-flood-fill", () => {
-            map.getCanvas().style.cursor = "pointer";
-          });
-          map.on("mouseleave", "hand-flood-fill", () => {
-            map.getCanvas().style.cursor = "";
-          });
-
-          map.fitBounds(
-            [
-              [west, south],
-              [east, north],
-            ],
-            { padding: 28, duration: 400 }
-          );
-
-          const cached = loadCachedUserLocation();
-          if (cached) {
-            setUserCoords(cached);
-            fetchUserLocationRisk(cached.lat, cached.lon)
-              .then((risk) => {
-                if (cancelled || !mapRef.current) return;
-                setUserRisk(risk);
-                renderUserMarkerOnHandMap(maplibregl, mapRef.current, cached, risk, false);
-              })
-              .catch(() => {});
-          }
         });
+
+        // 2. Load Expressways overlay independently
+        loadExpresswaysGeoJsonOnce()
+          .then(async (expGj) => {
+            await mapReady;
+            if (cancelled || !mapRef.current) return;
+            const src: any = mapRef.current.getSource("elevated-expressways");
+            if (src && expGj) src.setData(expGj);
+          })
+          .catch(() => {});
+
+        // 3. Stream 30m HAND flood polygons AND Ahead Flooding GNs independently in parallel (never block one on the other!)
+        if (selectedCorridor) {
+          const gaugesList: any[] = selectedCorridor.gauges || [];
+          const fetchTasks: Promise<any>[] = [];
+          for (const g of gaugesList) {
+            const targetStage: StageKey | null =
+              mapStage === "live_per_reach"
+                ? ((g.active_stage_key || g.alert_stage_key) as StageKey) || null
+                : mapStage;
+            if (!targetStage) continue;
+            fetchTasks.push(
+              apiGet(`/api/v1/hydrology/basin-models/${encodeURIComponent(g.reach_key)}/geojson?stage=${targetStage}`)
+                .then((gj) => ({ gj, g, stage: targetStage }))
+                .catch(() => null)
+            );
+          }
+
+          const gnsTask = apiGet(
+            `/api/v1/hydrology/river-corridors/${encodeURIComponent(selectedCorridor.corridor_key)}/affected-gns?stage=${mapStage}&limit=45&include_non_residential=${nonResParam}`
+          )
+            .then(async (gnsRes) => {
+              if (cancelled) return;
+              const items = gnsRes?.items || [];
+              aheadIsLiveNow = Boolean(gnsRes?.has_active_alert);
+              setModalAheadGns(items);
+              setModalAheadIsLive(aheadIsLiveNow);
+              setModalAheadFilter(gnsRes?.filter_summary || null);
+              setModalAheadLoading(false);
+              await mapReady;
+              if (cancelled || !mapRef.current) return;
+              const src: any = mapRef.current.getSource("ahead-gns");
+              if (src) src.setData(buildGnCollection(items));
+              if (mapRef.current.getLayer("ahead-gn-circles")) {
+                mapRef.current.setPaintProperty("ahead-gn-circles", "circle-radius", aheadIsLiveNow ? 6.5 : 5.5);
+              }
+            })
+            .catch(() => {
+              if (!cancelled) setModalAheadLoading(false);
+            });
+
+          if (fetchTasks.length === 0 && mapStage === "live_per_reach") {
+            setLiveCorridorNormalNotice(
+              `All ${selectedCorridor.total_reaches} reaches along ${selectedCorridor.river_name} are currently Normal (below DMC Alert). Click Minor / Major / Critical Flood above to preview the continuous full-river inundation corridor & ahead GN ETAs.`
+            );
+            setGeojsonLoading(false);
+            await gnsTask;
+          } else {
+            const polyTask = Promise.all(fetchTasks)
+              .then(async (results) => {
+                if (cancelled) return;
+                const allFeatures: any[] = [];
+                for (const res of results) {
+                  if (!res?.gj?.features) continue;
+                  for (const feat of res.gj.features) {
+                    allFeatures.push({
+                      ...feat,
+                      properties: {
+                        ...(feat.properties || {}),
+                        reach_name: res.g.reach_name,
+                        live_gauge: res.g.gauge,
+                        live_status: res.g.live_status,
+                        reach_stage: STAGE_LABELS[res.stage as StageKey]?.short || res.stage,
+                      },
+                    });
+                  }
+                }
+                await mapReady;
+                if (cancelled || !mapRef.current) return;
+                const src: any = mapRef.current.getSource("hand-flood");
+                if (src) src.setData({ type: "FeatureCollection", features: allFeatures });
+                setGeojsonLoading(false);
+              })
+              .catch((err: any) => {
+                if (!cancelled) {
+                  setGeojsonError(err?.message || "Failed to load 30m HAND flood corridor");
+                  setGeojsonLoading(false);
+                }
+              });
+            await Promise.all([polyTask, gnsTask]);
+          }
+        } else if (selectedBasin) {
+          const stageToFetch: StageKey = mapStage === "live_per_reach" ? "minor_flood_2m" : mapStage;
+          const polyTask = apiGet(
+            `/api/v1/hydrology/basin-models/${encodeURIComponent(selectedBasin.basin_key)}/geojson?stage=${stageToFetch}`
+          )
+            .then(async (gj) => {
+              await mapReady;
+              if (cancelled || !mapRef.current) return;
+              const src: any = mapRef.current.getSource("hand-flood");
+              if (src && gj) src.setData(gj);
+              setGeojsonLoading(false);
+            })
+            .catch((err: any) => {
+              if (!cancelled) {
+                setGeojsonError(err?.message || "Failed to load 30m HAND flood polygon");
+                setGeojsonLoading(false);
+              }
+            });
+
+          const gnsTask = apiGet(
+            `/api/v1/hydrology/basin-models/${encodeURIComponent(selectedBasin.basin_key)}/affected-gns?stage=${stageToFetch}&limit=35&include_non_residential=${nonResParam}`
+          )
+            .then(async (gnsRes) => {
+              if (cancelled) return;
+              const items = gnsRes?.items || [];
+              aheadIsLiveNow = Boolean(gnsRes?.is_live_alert);
+              setModalAheadGns(items);
+              setModalAheadIsLive(aheadIsLiveNow);
+              setModalAheadFilter(gnsRes?.filter_summary || null);
+              setModalAheadLoading(false);
+              await mapReady;
+              if (cancelled || !mapRef.current) return;
+              const src: any = mapRef.current.getSource("ahead-gns");
+              if (src) src.setData(buildGnCollection(items));
+              if (mapRef.current.getLayer("ahead-gn-circles")) {
+                mapRef.current.setPaintProperty("ahead-gn-circles", "circle-radius", aheadIsLiveNow ? 6.5 : 5.5);
+              }
+            })
+            .catch(() => {
+              if (!cancelled) setModalAheadLoading(false);
+            });
+
+          await Promise.all([polyTask, gnsTask]);
+        }
       } catch (err: any) {
-        if (!cancelled) setGeojsonError(err?.message || "Failed to load 30m HAND flood polygon");
-      } finally {
         if (!cancelled) {
+          setGeojsonError(err?.message || "Failed to load 30m HAND flood polygon");
           setGeojsonLoading(false);
           setModalAheadLoading(false);
         }

@@ -161,16 +161,21 @@ def _compute_ahead_flooding_gns(
     if floodable.empty:
         return []
 
-    # Gate candidate GNs against the actual connected, bund-masked 30m HAND flood polygon (+~350m centroid tolerance)
+    # Gate candidate GNs against the actual connected 30m HAND flood polygons (+~350m STRtree dwithin tolerance)
     # so unrelated coastal/inland GNs inside the square bbox (e.g. Bambalapitiya, Galle Fort) are excluded.
     prep_footprint = get_prepared_hand_flood_footprint(_BASINS_DATA_DIR, reach_key, stage_key)
     if prep_footprint is not None:
-        from shapely.geometry import Point
+        lons_arr = floodable["lon"].to_numpy(dtype=float)
+        lats_arr = floodable["lat"].to_numpy(dtype=float)
+        if hasattr(prep_footprint, "filter_coords"):
+            in_hand = prep_footprint.filter_coords(lons_arr, lats_arr)
+        else:
+            from shapely.geometry import Point
 
+            in_hand = [bool(prep_footprint.contains(Point(float(lo), float(la)))) for lo, la in zip(lons_arr, lats_arr)]
         in_fp_mask = [
-            bool(prep_footprint.contains(Point(float(lon_v), float(lat_v))))
-            or bool(check_polder_protection(float(lon_v), float(lat_v), stage_key)["is_protected_at_stage"])
-            for lon_v, lat_v in zip(floodable["lon"], floodable["lat"])
+            bool(hit) or bool(check_polder_protection(float(lon_v), float(lat_v), stage_key)["is_protected_at_stage"])
+            for hit, lon_v, lat_v in zip(in_hand, lons_arr, lats_arr)
         ]
         fp_floodable = floodable[in_fp_mask]
         if len(fp_floodable) >= 2:
