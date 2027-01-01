@@ -43,14 +43,14 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 177.8796,
-        "population_exposed": 263086
+        "area_km2": 178.0236,
+        "population_exposed": 263131
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 77.1948,
-        "population_exposed": 3393
+        "area_km2": 77.0508,
+        "population_exposed": 3348
       },
       {
         "hazard_class_id": 3,
@@ -138,32 +138,32 @@
     "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
     "training_pixels": 20000,
     "positive_flood_fraction": 0.3253,
-    "calibrated_threshold": 0.573,
-    "random_forest_roc_auc": 0.9389,
+    "calibrated_threshold": 0.597,
+    "random_forest_roc_auc": 0.9388,
     "gradient_boosting_roc_auc": 0.9359,
     "ensemble_roc_auc": 0.9365,
-    "ensemble_pr_auc": 0.8603,
-    "ensemble_brier_score": 0.0974,
-    "ensemble_f1_score": 0.7785,
-    "ensemble_fbeta_07": 0.7874,
-    "ensemble_precision": 0.8051,
-    "ensemble_false_alarm_ratio": 0.1949,
-    "ensemble_recall": 0.7536,
+    "ensemble_pr_auc": 0.8601,
+    "ensemble_brier_score": 0.0975,
+    "ensemble_f1_score": 0.7724,
+    "ensemble_fbeta_07": 0.7875,
+    "ensemble_precision": 0.8184,
+    "ensemble_false_alarm_ratio": 0.1816,
+    "ensemble_recall": 0.7313,
     "feature_importances": {
       "dem_conditioned": 0.2715,
-      "worldcover_lulc": 0.1613,
-      "s2_ndwi": 0.147,
-      "hand_m": 0.103,
-      "s2_ndvi": 0.0915,
-      "scs_cn": 0.0765,
-      "slope_deg": 0.0496,
-      "gpm_imerg_extreme_mm": 0.0205,
-      "twi": 0.0205,
-      "drainage_density": 0.0174,
-      "flow_accum": 0.015,
+      "worldcover_lulc": 0.1606,
+      "s2_ndwi": 0.1456,
+      "hand_m": 0.1032,
+      "s2_ndvi": 0.0931,
+      "scs_cn": 0.0776,
+      "slope_deg": 0.0491,
+      "gpm_imerg_extreme_mm": 0.0208,
+      "twi": 0.0206,
+      "drainage_density": 0.0171,
+      "flow_accum": 0.0147,
       "spi": 0.0134,
       "dist_to_river_m": 0.0127
     }
   },
-  "exported_at_utc": "2026-12-31T17:10:14.424589+00:00"
+  "exported_at_utc": "2027-01-01T03:32:02.108473+00:00"
 }

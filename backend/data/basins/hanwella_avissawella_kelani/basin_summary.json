@@ -43,25 +43,25 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 316.8837,
-        "population_exposed": 319951
+        "area_km2": 316.8657,
+        "population_exposed": 319964
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 17.0757,
-        "population_exposed": 11342
+        "area_km2": 17.0658,
+        "population_exposed": 11314
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 4.5729,
-        "population_exposed": 1917
+        "area_km2": 4.6017,
+        "population_exposed": 1933
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 0.0261,
+        "area_km2": 0.0252,
         "population_exposed": 6
       }
     ],
@@ -155,31 +155,31 @@
     "training_pixels": 20000,
     "positive_flood_fraction": 0.049,
     "calibrated_threshold": 0.597,
-    "random_forest_roc_auc": 0.9428,
+    "random_forest_roc_auc": 0.9427,
     "gradient_boosting_roc_auc": 0.9365,
     "ensemble_roc_auc": 0.8996,
-    "ensemble_pr_auc": 0.5488,
+    "ensemble_pr_auc": 0.5477,
     "ensemble_brier_score": 0.0319,
-    "ensemble_f1_score": 0.52,
-    "ensemble_fbeta_07": 0.5627,
-    "ensemble_precision": 0.6683,
-    "ensemble_false_alarm_ratio": 0.3317,
-    "ensemble_recall": 0.4255,
+    "ensemble_f1_score": 0.5141,
+    "ensemble_fbeta_07": 0.5585,
+    "ensemble_precision": 0.6694,
+    "ensemble_false_alarm_ratio": 0.3306,
+    "ensemble_recall": 0.4173,
     "feature_importances": {
-      "dem_conditioned": 0.204,
-      "hand_m": 0.1925,
-      "slope_deg": 0.1637,
-      "twi": 0.0937,
+      "dem_conditioned": 0.203,
+      "hand_m": 0.193,
+      "slope_deg": 0.1636,
+      "twi": 0.094,
       "scs_cn": 0.0568,
       "worldcover_lulc": 0.0517,
       "spi": 0.0398,
-      "s2_ndwi": 0.0386,
-      "gpm_imerg_extreme_mm": 0.0361,
+      "s2_ndwi": 0.0388,
+      "gpm_imerg_extreme_mm": 0.0364,
       "s2_ndvi": 0.0353,
-      "flow_accum": 0.0337,
-      "dist_to_river_m": 0.0313,
+      "flow_accum": 0.0336,
+      "dist_to_river_m": 0.0311,
       "drainage_density": 0.0228
     }
   },
-  "exported_at_utc": "2026-12-31T16:41:51.059644+00:00"
+  "exported_at_utc": "2027-01-01T02:50:44.572613+00:00"
 }

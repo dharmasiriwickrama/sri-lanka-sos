@@ -43,20 +43,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 221.4252,
-        "population_exposed": 998636
+        "area_km2": 221.3928,
+        "population_exposed": 998608
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 0.4149,
-        "population_exposed": 218
+        "area_km2": 0.4464,
+        "population_exposed": 245
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 0.0369,
-        "population_exposed": 11
+        "area_km2": 0.0378,
+        "population_exposed": 12
       },
       {
         "hazard_class_id": 4,
@@ -83,8 +83,8 @@
         "inundated_area_km2": 14.2713,
         "population_exposed": 81756,
         "buildings_flooded": 7124,
-        "estimated_damage_usd": 59422996.0,
-        "estimated_damage_lkr": 17826898800.0,
+        "estimated_damage_usd": 59422992.0,
+        "estimated_damage_lkr": 17826897600.0,
         "roads_inundated_km": 303.07,
         "critical_facilities_exposed": 19
       },
@@ -359,31 +359,31 @@
     "training_pixels": 20000,
     "positive_flood_fraction": 0.0459,
     "calibrated_threshold": 0.25,
-    "random_forest_roc_auc": 0.9142,
+    "random_forest_roc_auc": 0.9141,
     "gradient_boosting_roc_auc": 0.9104,
-    "ensemble_roc_auc": 0.8463,
-    "ensemble_pr_auc": 0.2654,
-    "ensemble_brier_score": 0.0418,
-    "ensemble_f1_score": 0.3567,
-    "ensemble_fbeta_07": 0.3405,
-    "ensemble_precision": 0.3131,
-    "ensemble_false_alarm_ratio": 0.6869,
-    "ensemble_recall": 0.4146,
+    "ensemble_roc_auc": 0.8461,
+    "ensemble_pr_auc": 0.2675,
+    "ensemble_brier_score": 0.0416,
+    "ensemble_f1_score": 0.3537,
+    "ensemble_fbeta_07": 0.3426,
+    "ensemble_precision": 0.3231,
+    "ensemble_false_alarm_ratio": 0.6769,
+    "ensemble_recall": 0.3906,
     "feature_importances": {
       "hand_m": 0.1867,
       "worldcover_lulc": 0.1487,
-      "slope_deg": 0.1259,
-      "dem_conditioned": 0.1164,
-      "scs_cn": 0.0972,
+      "slope_deg": 0.1253,
+      "dem_conditioned": 0.1162,
+      "scs_cn": 0.098,
       "gpm_imerg_extreme_mm": 0.0675,
-      "twi": 0.0597,
+      "twi": 0.0598,
       "s2_ndwi": 0.0552,
-      "s2_ndvi": 0.0445,
-      "dist_to_river_m": 0.0314,
-      "flow_accum": 0.0244,
+      "s2_ndvi": 0.0444,
+      "dist_to_river_m": 0.031,
+      "flow_accum": 0.0245,
       "drainage_density": 0.0227,
-      "spi": 0.0198
+      "spi": 0.02
     }
   },
-  "exported_at_utc": "2026-12-31T16:34:50.468602+00:00"
+  "exported_at_utc": "2027-01-01T02:51:51.089200+00:00"
 }

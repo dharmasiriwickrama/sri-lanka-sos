@@ -43,25 +43,25 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 335.7045,
-        "population_exposed": 152227
+        "area_km2": 335.6973,
+        "population_exposed": 152226
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 12.411,
-        "population_exposed": 4832
+        "area_km2": 12.4137,
+        "population_exposed": 4834
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 2.5074,
-        "population_exposed": 619
+        "area_km2": 2.5128,
+        "population_exposed": 618
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 0.0261,
+        "area_km2": 0.0252,
         "population_exposed": 2
       }
     ],
@@ -202,8 +202,8 @@
     "calibrated_threshold": 0.498,
     "random_forest_roc_auc": 0.8745,
     "gradient_boosting_roc_auc": 0.8705,
-    "ensemble_roc_auc": 0.8157,
-    "ensemble_pr_auc": 0.4388,
+    "ensemble_roc_auc": 0.8156,
+    "ensemble_pr_auc": 0.4385,
     "ensemble_brier_score": 0.0374,
     "ensemble_f1_score": 0.4603,
     "ensemble_fbeta_07": 0.5071,
@@ -211,20 +211,20 @@
     "ensemble_false_alarm_ratio": 0.3696,
     "ensemble_recall": 0.3625,
     "feature_importances": {
-      "slope_deg": 0.1709,
-      "dem_conditioned": 0.1698,
-      "s2_ndwi": 0.1178,
-      "hand_m": 0.0987,
-      "s2_ndvi": 0.0946,
-      "twi": 0.0832,
-      "spi": 0.0604,
-      "gpm_imerg_extreme_mm": 0.0465,
-      "drainage_density": 0.0386,
+      "dem_conditioned": 0.1707,
+      "slope_deg": 0.1699,
+      "s2_ndwi": 0.118,
+      "hand_m": 0.0983,
+      "s2_ndvi": 0.0944,
+      "twi": 0.0833,
+      "spi": 0.0609,
+      "gpm_imerg_extreme_mm": 0.0464,
+      "drainage_density": 0.0388,
       "dist_to_river_m": 0.0353,
-      "flow_accum": 0.0322,
-      "worldcover_lulc": 0.0306,
-      "scs_cn": 0.0213
+      "flow_accum": 0.0321,
+      "worldcover_lulc": 0.0307,
+      "scs_cn": 0.0214
     }
   },
-  "exported_at_utc": "2026-12-31T16:41:50.643043+00:00"
+  "exported_at_utc": "2027-01-01T02:50:44.173941+00:00"
 }
