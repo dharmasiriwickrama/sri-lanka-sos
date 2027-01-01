@@ -32,8 +32,8 @@
     "levee_crest_burn_m": 3.2,
     "protected_minor_polder_km2": 0.0,
     "ocean_water_masked_km2": 0.274,
-    "calibrated_attenuation_m_per_km": 2.1,
-    "hand_vs_sar_jrc_csi": 0.017,
+    "calibrated_attenuation_m_per_km": 1.6,
+    "hand_vs_sar_jrc_csi": 0.0165,
     "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
@@ -43,25 +43,25 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 332.5455,
-        "population_exposed": 101716
+        "area_km2": 332.3673,
+        "population_exposed": 101725
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 4.9113,
-        "population_exposed": 984
+        "area_km2": 5.13,
+        "population_exposed": 989
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 0.2709,
-        "population_exposed": 94
+        "area_km2": 0.2313,
+        "population_exposed": 81
       },
       {
         "hazard_class_id": 4,
         "hazard_class": "Very High",
-        "area_km2": 0.0009,
+        "area_km2": 0.0,
         "population_exposed": 0
       }
     ],
@@ -69,34 +69,34 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.0,
-        "inundated_area_km2": 5.4297,
-        "population_exposed": 3049,
-        "buildings_flooded": 132,
-        "estimated_damage_usd": 924027.19,
-        "estimated_damage_lkr": 277208156.0,
-        "roads_inundated_km": 24.147,
+        "inundated_area_km2": 5.9886,
+        "population_exposed": 3460,
+        "buildings_flooded": 158,
+        "estimated_damage_usd": 1099686.5,
+        "estimated_damage_lkr": 329905950.0,
+        "roads_inundated_km": 26.977,
         "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 3.0,
-        "inundated_area_km2": 9.4581,
-        "population_exposed": 6971,
-        "buildings_flooded": 227,
-        "estimated_damage_usd": 3707410.75,
-        "estimated_damage_lkr": 1112223225.0,
-        "roads_inundated_km": 54.477,
-        "critical_facilities_exposed": 4
+        "inundated_area_km2": 10.8495,
+        "population_exposed": 7843,
+        "buildings_flooded": 259,
+        "estimated_damage_usd": 4250523.5,
+        "estimated_damage_lkr": 1275157050.0,
+        "roads_inundated_km": 62.566,
+        "critical_facilities_exposed": 5
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 4.5,
-        "inundated_area_km2": 11.2608,
-        "population_exposed": 8365,
-        "buildings_flooded": 284,
-        "estimated_damage_usd": 5773976.5,
-        "estimated_damage_lkr": 1732192950.0,
-        "roads_inundated_km": 66.989,
+        "inundated_area_km2": 12.1437,
+        "population_exposed": 8928,
+        "buildings_flooded": 305,
+        "estimated_damage_usd": 6298842.0,
+        "estimated_damage_lkr": 1889652600.0,
+        "roads_inundated_km": 73.994,
         "critical_facilities_exposed": 6
       }
     ],
@@ -104,91 +104,96 @@
       "minor_flood_2m": [],
       "major_flood_4m": [
         {
+          "name": "Mayadunna Maha Vidyalaya - Atulugama",
+          "amenity": "school",
+          "depth_m": 0.27
+        },
+        {
           "name": "Police Station Deraniyagala",
           "amenity": "police",
-          "depth_m": 0.86
+          "depth_m": 1.02
         },
         {
           "name": "Deraniyagala Primary School",
           "amenity": "school",
-          "depth_m": 1.17
+          "depth_m": 1.26
         },
         {
           "name": "Deraniyagala Divisional Hospital",
           "amenity": "hospital",
-          "depth_m": 0.98
+          "depth_m": 1.12
         },
         {
           "name": "Dehiowita Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.91
+          "depth_m": 1.02
         }
       ],
       "critical_flood_6m": [
         {
           "name": "Atulugama Primary School",
           "amenity": "school",
-          "depth_m": 0.32
+          "depth_m": 0.38
         },
         {
           "name": "Mayadunna Maha Vidyalaya - Atulugama",
           "amenity": "school",
-          "depth_m": 0.96
+          "depth_m": 1.02
         },
         {
           "name": "Police Station Deraniyagala",
           "amenity": "police",
-          "depth_m": 1.63
+          "depth_m": 1.8
         },
         {
           "name": "Deraniyagala Primary School",
           "amenity": "school",
-          "depth_m": 1.95
+          "depth_m": 2.04
         },
         {
           "name": "Deraniyagala Divisional Hospital",
           "amenity": "hospital",
-          "depth_m": 1.76
+          "depth_m": 1.89
         },
         {
           "name": "Dehiowita Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 1.88
+          "depth_m": 1.99
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
-    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
+    "calibration_method": "Out-of-Fold Smooth Platt/Sigmoid Calibration + F0.85 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0634,
-    "calibrated_threshold": 0.3,
-    "random_forest_roc_auc": 0.8401,
-    "gradient_boosting_roc_auc": 0.839,
-    "ensemble_roc_auc": 0.8102,
-    "ensemble_pr_auc": 0.3416,
-    "ensemble_brier_score": 0.0516,
-    "ensemble_f1_score": 0.4,
-    "ensemble_fbeta_07": 0.3995,
-    "ensemble_precision": 0.3986,
-    "ensemble_false_alarm_ratio": 0.6014,
-    "ensemble_recall": 0.4014,
+    "positive_flood_fraction": 0.0644,
+    "calibrated_threshold": 0.25,
+    "random_forest_roc_auc": 0.8515,
+    "gradient_boosting_roc_auc": 0.8506,
+    "ensemble_roc_auc": 0.853,
+    "ensemble_pr_auc": 0.3418,
+    "ensemble_brier_score": 0.05,
+    "ensemble_f1_score": 0.3857,
+    "ensemble_fbeta_085": 0.3864,
+    "ensemble_precision": 0.3899,
+    "ensemble_false_alarm_ratio": 0.6101,
+    "ensemble_recall": 0.3817,
     "feature_importances": {
-      "slope_deg": 0.3327,
-      "spi": 0.1422,
-      "twi": 0.0877,
-      "hand_m": 0.0863,
-      "dem_conditioned": 0.0639,
-      "s2_ndvi": 0.0592,
-      "s2_ndwi": 0.0588,
-      "gpm_imerg_extreme_mm": 0.0469,
-      "drainage_density": 0.0417,
-      "dist_to_river_m": 0.0375,
-      "flow_accum": 0.0359,
-      "scs_cn": 0.0042,
-      "worldcover_lulc": 0.003
+      "slope_deg": 0.3419,
+      "spi": 0.1614,
+      "twi": 0.083,
+      "hand_m": 0.0811,
+      "dem_conditioned": 0.063,
+      "s2_ndwi": 0.0564,
+      "s2_ndvi": 0.0539,
+      "gpm_imerg_extreme_mm": 0.0442,
+      "drainage_density": 0.0389,
+      "dist_to_river_m": 0.0373,
+      "flow_accum": 0.0357,
+      "scs_cn": 0.0023,
+      "worldcover_lulc": 0.0009
     }
   },
-  "exported_at_utc": "2027-01-01T02:50:44.714288+00:00"
+  "exported_at_utc": "2027-01-01T05:37:12.058170+00:00"
 }

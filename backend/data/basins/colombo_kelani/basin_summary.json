@@ -31,9 +31,9 @@
     "levee_cells_burned": 715,
     "levee_crest_burn_m": 3.2,
     "protected_minor_polder_km2": 43.045,
-    "ocean_water_masked_km2": 39.345,
-    "calibrated_attenuation_m_per_km": 0.35,
-    "hand_vs_sar_jrc_csi": 0.0758,
+    "ocean_water_masked_km2": 39.34,
+    "calibrated_attenuation_m_per_km": 0.25,
+    "hand_vs_sar_jrc_csi": 0.0762,
     "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
@@ -43,20 +43,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 221.3928,
-        "population_exposed": 998608
+        "area_km2": 220.4721,
+        "population_exposed": 997887
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 0.4464,
-        "population_exposed": 245
+        "area_km2": 1.4049,
+        "population_exposed": 978
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 0.0378,
-        "population_exposed": 12
+        "area_km2": 0.0,
+        "population_exposed": 0
       },
       {
         "hazard_class_id": 4,
@@ -69,35 +69,35 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 0.45,
-        "inundated_area_km2": 0.3564,
-        "population_exposed": 1321,
-        "buildings_flooded": 129,
-        "estimated_damage_usd": 887518.31,
-        "estimated_damage_lkr": 266255494.0,
-        "roads_inundated_km": 7.0,
+        "inundated_area_km2": 0.4518,
+        "population_exposed": 1550,
+        "buildings_flooded": 144,
+        "estimated_damage_usd": 994212.94,
+        "estimated_damage_lkr": 298263881.0,
+        "roads_inundated_km": 9.57,
         "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 0.95,
-        "inundated_area_km2": 14.2713,
-        "population_exposed": 81756,
-        "buildings_flooded": 7124,
-        "estimated_damage_usd": 59422992.0,
-        "estimated_damage_lkr": 17826897600.0,
-        "roads_inundated_km": 303.07,
-        "critical_facilities_exposed": 19
+        "inundated_area_km2": 16.0857,
+        "population_exposed": 92063,
+        "buildings_flooded": 8216,
+        "estimated_damage_usd": 69059168.0,
+        "estimated_damage_lkr": 20717750400.0,
+        "roads_inundated_km": 343.63,
+        "critical_facilities_exposed": 20
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 1.65,
-        "inundated_area_km2": 24.4476,
-        "population_exposed": 138484,
-        "buildings_flooded": 13702,
-        "estimated_damage_usd": 161117632.0,
-        "estimated_damage_lkr": 48335289600.0,
-        "roads_inundated_km": 549.126,
-        "critical_facilities_exposed": 30
+        "inundated_area_km2": 26.4582,
+        "population_exposed": 147597,
+        "buildings_flooded": 14970,
+        "estimated_damage_usd": 178617728.0,
+        "estimated_damage_lkr": 53585318400.0,
+        "roads_inundated_km": 592.914,
+        "critical_facilities_exposed": 32
       }
     ],
     "critical_facilities_by_scenario": {
@@ -106,92 +106,97 @@
         {
           "name": "Maligawatta Mahavidyalaya",
           "amenity": "school",
-          "depth_m": 0.62
+          "depth_m": 0.65
         },
         {
           "name": "Vidyakeerthi Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.38
+          "depth_m": 0.4
         },
         {
           "name": "Sri Parakumbha Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.43
+          "depth_m": 0.44
         },
         {
           "name": "ColHenry Olcat Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.62
+          "depth_m": 0.64
         },
         {
           "name": "Kiribathgoda Police Station",
           "amenity": "police",
-          "depth_m": 0.41
+          "depth_m": 0.42
         },
         {
           "name": "Catholic Tamil School",
           "amenity": "school",
-          "depth_m": 0.3
+          "depth_m": 0.35
         },
         {
           "name": "Rajasingha Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.57
+          "depth_m": 0.61
+        },
+        {
+          "name": "Parakramabahu Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.28
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.44
+          "depth_m": 0.45
         },
         {
           "name": "nan",
           "amenity": "police",
-          "depth_m": 0.53
+          "depth_m": 0.55
         },
         {
           "name": "Mattakkuliya Police Station",
           "amenity": "police",
-          "depth_m": 0.26
+          "depth_m": 0.29
         },
         {
           "name": "Air Force Hospital - Colombo",
           "amenity": "hospital",
-          "depth_m": 0.57
+          "depth_m": 0.63
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.37
+          "depth_m": 0.45
         },
         {
           "name": "Medi Channel Centre",
           "amenity": "hospital",
-          "depth_m": 0.37
+          "depth_m": 0.45
         },
         {
           "name": "Kelanitissa Switch Yard",
           "amenity": "nan",
-          "depth_m": 0.78
+          "depth_m": 0.79
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.38
+          "depth_m": 0.42
         },
         {
           "name": "President's College",
           "amenity": "school",
-          "depth_m": 0.3
+          "depth_m": 0.35
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.35
+          "depth_m": 0.45
         },
         {
           "name": "Stanley Substation",
           "amenity": "nan",
-          "depth_m": 0.77
+          "depth_m": 0.78
         },
         {
           "name": "nan",
@@ -203,37 +208,37 @@
         {
           "name": "St. Josephs College",
           "amenity": "school",
-          "depth_m": 0.75
+          "depth_m": 0.8
         },
         {
           "name": "Maligawatta Mahavidyalaya",
           "amenity": "school",
-          "depth_m": 1.2
+          "depth_m": 1.23
         },
         {
           "name": "Nurses Training Institute",
           "amenity": "school",
-          "depth_m": 0.3
+          "depth_m": 0.42
         },
         {
           "name": "Vidyakeerthi Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.73
+          "depth_m": 0.75
         },
         {
           "name": "Sri Parakumbha Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.78
+          "depth_m": 0.79
         },
         {
           "name": "ColHenry Olcat Vidyalaya",
           "amenity": "school",
-          "depth_m": 1.14
+          "depth_m": 1.16
         },
         {
           "name": "Waragoda Junior school",
           "amenity": "school",
-          "depth_m": 0.56
+          "depth_m": 0.63
         },
         {
           "name": "Kiribathgoda Police Station",
@@ -243,72 +248,77 @@
         {
           "name": "Darus Salam Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.53
+          "depth_m": 0.64
         },
         {
           "name": "Catholic Tamil School",
           "amenity": "school",
-          "depth_m": 0.65
+          "depth_m": 0.7
+        },
+        {
+          "name": "Darus Salam Maha Vidyalaya",
+          "amenity": "school",
+          "depth_m": 0.27
         },
         {
           "name": "Rajasingha Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 1.16
+          "depth_m": 1.19
         },
         {
           "name": "Parakramabahu Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.53
+          "depth_m": 0.59
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.79
+          "depth_m": 0.8
         },
         {
           "name": "St. Josephs Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.79
+          "depth_m": 0.83
         },
         {
           "name": "Waragoda Kanishta Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.47
+          "depth_m": 0.53
         },
         {
           "name": "Alexor international college",
           "amenity": "school",
-          "depth_m": 0.58
+          "depth_m": 0.68
         },
         {
           "name": "nan",
           "amenity": "police",
-          "depth_m": 0.96
+          "depth_m": 0.98
         },
         {
           "name": "Mattakkuliya Police Station",
           "amenity": "police",
-          "depth_m": 0.96
+          "depth_m": 0.99
         },
         {
           "name": "Air Force Hospital - Colombo",
           "amenity": "hospital",
-          "depth_m": 1.14
+          "depth_m": 1.2
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.95
+          "depth_m": 1.04
         },
         {
           "name": "Medi Channel Centre",
           "amenity": "hospital",
-          "depth_m": 0.95
+          "depth_m": 1.04
         },
         {
           "name": "Siddhartha Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.55
+          "depth_m": 0.58
         },
         {
           "name": "Kelanitissa Switch Yard",
@@ -318,22 +328,27 @@
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.98
+          "depth_m": 1.02
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.75
+          "depth_m": 0.79
         },
         {
           "name": "President's College",
           "amenity": "school",
-          "depth_m": 0.65
+          "depth_m": 0.7
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.86
+          "depth_m": 0.96
+        },
+        {
+          "name": "Ninewells Hospital",
+          "amenity": "hospital",
+          "depth_m": 0.27
         },
         {
           "name": "Stanley Substation",
@@ -343,47 +358,47 @@
         {
           "name": "nan",
           "amenity": "fire_station",
-          "depth_m": 1.2
+          "depth_m": 1.21
         },
         {
           "name": "Kings Hospital",
           "amenity": "hospital",
-          "depth_m": 0.34
+          "depth_m": 0.41
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
-    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
+    "calibration_method": "Out-of-Fold Smooth Platt/Sigmoid Calibration + F0.85 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.0459,
-    "calibrated_threshold": 0.25,
-    "random_forest_roc_auc": 0.9141,
-    "gradient_boosting_roc_auc": 0.9104,
-    "ensemble_roc_auc": 0.8461,
-    "ensemble_pr_auc": 0.2675,
-    "ensemble_brier_score": 0.0416,
-    "ensemble_f1_score": 0.3537,
-    "ensemble_fbeta_07": 0.3426,
-    "ensemble_precision": 0.3231,
-    "ensemble_false_alarm_ratio": 0.6769,
-    "ensemble_recall": 0.3906,
+    "positive_flood_fraction": 0.0197,
+    "calibrated_threshold": 0.35,
+    "random_forest_roc_auc": 0.9287,
+    "gradient_boosting_roc_auc": 0.9207,
+    "ensemble_roc_auc": 0.9158,
+    "ensemble_pr_auc": 0.3059,
+    "ensemble_brier_score": 0.0164,
+    "ensemble_f1_score": 0.3394,
+    "ensemble_fbeta_085": 0.3503,
+    "ensemble_precision": 0.4211,
+    "ensemble_false_alarm_ratio": 0.5789,
+    "ensemble_recall": 0.2843,
     "feature_importances": {
-      "hand_m": 0.1867,
-      "worldcover_lulc": 0.1487,
-      "slope_deg": 0.1253,
-      "dem_conditioned": 0.1162,
-      "scs_cn": 0.098,
-      "gpm_imerg_extreme_mm": 0.0675,
-      "twi": 0.0598,
-      "s2_ndwi": 0.0552,
-      "s2_ndvi": 0.0444,
-      "dist_to_river_m": 0.031,
-      "flow_accum": 0.0245,
-      "drainage_density": 0.0227,
-      "spi": 0.02
+      "dem_conditioned": 0.1677,
+      "hand_m": 0.1571,
+      "scs_cn": 0.127,
+      "gpm_imerg_extreme_mm": 0.1049,
+      "slope_deg": 0.0965,
+      "twi": 0.068,
+      "worldcover_lulc": 0.0587,
+      "s2_ndwi": 0.048,
+      "dist_to_river_m": 0.0403,
+      "s2_ndvi": 0.0401,
+      "flow_accum": 0.034,
+      "drainage_density": 0.0323,
+      "spi": 0.0253
     }
   },
-  "exported_at_utc": "2027-01-01T02:51:51.089200+00:00"
+  "exported_at_utc": "2027-01-01T05:38:48.109988+00:00"
 }

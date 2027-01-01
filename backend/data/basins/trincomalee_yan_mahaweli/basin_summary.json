@@ -31,9 +31,9 @@
     "levee_cells_burned": 278,
     "levee_crest_burn_m": 3.2,
     "protected_minor_polder_km2": 0.0,
-    "ocean_water_masked_km2": 128.588,
-    "calibrated_attenuation_m_per_km": 0.35,
-    "hand_vs_sar_jrc_csi": 0.0633,
+    "ocean_water_masked_km2": 128.425,
+    "calibrated_attenuation_m_per_km": 0.25,
+    "hand_vs_sar_jrc_csi": 0.0733,
     "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
@@ -43,20 +43,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 193.0329,
-        "population_exposed": 155107
+        "area_km2": 298.899,
+        "population_exposed": 157761
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 119.4273,
-        "population_exposed": 4064
+        "area_km2": 13.2984,
+        "population_exposed": 1409
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 0.297,
-        "population_exposed": 3
+        "area_km2": 0.5598,
+        "population_exposed": 4
       },
       {
         "hazard_class_id": 4,
@@ -69,34 +69,34 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.5,
-        "inundated_area_km2": 8.1396,
-        "population_exposed": 530,
-        "buildings_flooded": 57,
-        "estimated_damage_usd": 484206.5,
-        "estimated_damage_lkr": 145261950.0,
-        "roads_inundated_km": 14.117,
+        "inundated_area_km2": 8.4609,
+        "population_exposed": 561,
+        "buildings_flooded": 63,
+        "estimated_damage_usd": 522273.78,
+        "estimated_damage_lkr": 156682134.0,
+        "roads_inundated_km": 15.013,
         "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 3.5,
-        "inundated_area_km2": 19.2555,
-        "population_exposed": 3248,
-        "buildings_flooded": 662,
-        "estimated_damage_usd": 7717280.0,
-        "estimated_damage_lkr": 2315184000.0,
-        "roads_inundated_km": 63.297,
-        "critical_facilities_exposed": 1
+        "inundated_area_km2": 21.1635,
+        "population_exposed": 5231,
+        "buildings_flooded": 1045,
+        "estimated_damage_usd": 11364107.0,
+        "estimated_damage_lkr": 3409232100.0,
+        "roads_inundated_km": 78.096,
+        "critical_facilities_exposed": 2
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 5.0,
-        "inundated_area_km2": 28.9377,
-        "population_exposed": 11064,
-        "buildings_flooded": 2607,
-        "estimated_damage_usd": 33911708.0,
-        "estimated_damage_lkr": 10173512400.0,
-        "roads_inundated_km": 150.855,
+        "inundated_area_km2": 30.6576,
+        "population_exposed": 13349,
+        "buildings_flooded": 3133,
+        "estimated_damage_usd": 38407436.0,
+        "estimated_damage_lkr": 11522230800.0,
+        "roads_inundated_km": 162.73,
         "critical_facilities_exposed": 4
       }
     ],
@@ -106,64 +106,69 @@
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.93
+          "depth_m": 0.71
+        },
+        {
+          "name": "nan",
+          "amenity": "school",
+          "depth_m": 1.0
         }
       ],
       "critical_flood_6m": [
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.62
+          "depth_m": 0.71
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 2.43
+          "depth_m": 2.5
         },
         {
           "name": "Mathumai Amabal School",
           "amenity": "school",
-          "depth_m": 0.61
+          "depth_m": 0.74
         },
         {
           "name": "Methodist Pre School",
           "amenity": "school",
-          "depth_m": 0.86
+          "depth_m": 0.99
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
-    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
+    "calibration_method": "Out-of-Fold Smooth Platt/Sigmoid Calibration + F0.85 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.2382,
-    "calibrated_threshold": 0.324,
-    "random_forest_roc_auc": 0.8874,
-    "gradient_boosting_roc_auc": 0.8917,
-    "ensemble_roc_auc": 0.8812,
-    "ensemble_pr_auc": 0.6206,
-    "ensemble_brier_score": 0.1163,
-    "ensemble_f1_score": 0.7141,
-    "ensemble_fbeta_07": 0.6718,
-    "ensemble_precision": 0.603,
-    "ensemble_false_alarm_ratio": 0.397,
-    "ensemble_recall": 0.8756,
+    "positive_flood_fraction": 0.0553,
+    "calibrated_threshold": 0.25,
+    "random_forest_roc_auc": 0.8875,
+    "gradient_boosting_roc_auc": 0.878,
+    "ensemble_roc_auc": 0.8875,
+    "ensemble_pr_auc": 0.3477,
+    "ensemble_brier_score": 0.0429,
+    "ensemble_f1_score": 0.3276,
+    "ensemble_fbeta_085": 0.3304,
+    "ensemble_precision": 0.3457,
+    "ensemble_false_alarm_ratio": 0.6543,
+    "ensemble_recall": 0.3113,
     "feature_importances": {
-      "s2_ndwi": 0.2095,
-      "scs_cn": 0.1592,
-      "dem_conditioned": 0.1325,
-      "s2_ndvi": 0.1265,
-      "hand_m": 0.1032,
-      "slope_deg": 0.0832,
-      "worldcover_lulc": 0.0747,
-      "gpm_imerg_extreme_mm": 0.0275,
-      "twi": 0.0247,
-      "drainage_density": 0.017,
-      "dist_to_river_m": 0.0159,
-      "flow_accum": 0.0134,
-      "spi": 0.0128
+      "scs_cn": 0.1856,
+      "worldcover_lulc": 0.1723,
+      "s2_ndwi": 0.1474,
+      "s2_ndvi": 0.0995,
+      "hand_m": 0.0864,
+      "dem_conditioned": 0.0782,
+      "slope_deg": 0.0596,
+      "gpm_imerg_extreme_mm": 0.0401,
+      "twi": 0.0351,
+      "drainage_density": 0.0324,
+      "dist_to_river_m": 0.0291,
+      "spi": 0.0218,
+      "flow_accum": 0.0126
     }
   },
-  "exported_at_utc": "2027-01-01T03:56:31.585940+00:00"
+  "exported_at_utc": "2027-01-01T05:49:12.211708+00:00"
 }

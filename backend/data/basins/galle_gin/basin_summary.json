@@ -31,9 +31,9 @@
     "levee_cells_burned": 813,
     "levee_crest_burn_m": 3.2,
     "protected_minor_polder_km2": 23.511,
-    "ocean_water_masked_km2": 43.166,
-    "calibrated_attenuation_m_per_km": 1.0,
-    "hand_vs_sar_jrc_csi": 0.1134,
+    "ocean_water_masked_km2": 42.097,
+    "calibrated_attenuation_m_per_km": 1.25,
+    "hand_vs_sar_jrc_csi": 0.1123,
     "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
@@ -43,14 +43,14 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 273.5712,
-        "population_exposed": 345214
+        "area_km2": 274.3272,
+        "population_exposed": 345575
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 1.953,
-        "population_exposed": 685
+        "area_km2": 1.197,
+        "population_exposed": 324
       },
       {
         "hazard_class_id": 3,
@@ -69,34 +69,34 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 0.55,
-        "inundated_area_km2": 1.4805,
-        "population_exposed": 531,
-        "buildings_flooded": 5,
-        "estimated_damage_usd": 23496.09,
-        "estimated_damage_lkr": 7048826.0,
-        "roads_inundated_km": 6.13,
+        "inundated_area_km2": 1.4193,
+        "population_exposed": 501,
+        "buildings_flooded": 4,
+        "estimated_damage_usd": 19239.58,
+        "estimated_damage_lkr": 5771875.0,
+        "roads_inundated_km": 5.415,
         "critical_facilities_exposed": 0
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 1.5,
-        "inundated_area_km2": 16.2018,
-        "population_exposed": 19919,
-        "buildings_flooded": 1834,
-        "estimated_damage_usd": 13977431.0,
-        "estimated_damage_lkr": 4193229300.0,
-        "roads_inundated_km": 108.753,
-        "critical_facilities_exposed": 3
+        "inundated_area_km2": 16.1055,
+        "population_exposed": 18186,
+        "buildings_flooded": 1680,
+        "estimated_damage_usd": 12540903.0,
+        "estimated_damage_lkr": 3762270900.0,
+        "roads_inundated_km": 100.009,
+        "critical_facilities_exposed": 2
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 2.5,
-        "inundated_area_km2": 24.4494,
-        "population_exposed": 32811,
-        "buildings_flooded": 3688,
-        "estimated_damage_usd": 39658912.0,
-        "estimated_damage_lkr": 11897673600.0,
-        "roads_inundated_km": 185.778,
+        "inundated_area_km2": 24.3927,
+        "population_exposed": 31148,
+        "buildings_flooded": 3371,
+        "estimated_damage_usd": 35325552.0,
+        "estimated_damage_lkr": 10597665600.0,
+        "roads_inundated_km": 174.314,
         "critical_facilities_exposed": 5
       }
     ],
@@ -106,79 +106,74 @@
         {
           "name": "Anuladevi girl school",
           "amenity": "school",
-          "depth_m": 0.58
-        },
-        {
-          "name": "nan",
-          "amenity": "police",
-          "depth_m": 0.31
+          "depth_m": 0.56
         },
         {
           "name": "Malharasulliya Boys College",
           "amenity": "school",
-          "depth_m": 0.39
+          "depth_m": 0.32
         }
       ],
       "critical_flood_6m": [
         {
           "name": "Anuladevi girl school",
           "amenity": "school",
-          "depth_m": 1.03
+          "depth_m": 1.01
         },
         {
           "name": "nan",
           "amenity": "police",
-          "depth_m": 0.76
+          "depth_m": 0.67
         },
         {
           "name": "Malharasulliya Boys College",
           "amenity": "school",
-          "depth_m": 0.84
+          "depth_m": 0.77
         },
         {
           "name": "Jennath International School",
           "amenity": "school",
-          "depth_m": 0.55
+          "depth_m": 0.41
         },
         {
           "name": "Sudarma College",
           "amenity": "school",
-          "depth_m": 0.54
+          "depth_m": 0.39
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
-    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
+    "calibration_method": "Out-of-Fold Smooth Platt/Sigmoid Calibration + F0.85 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.081,
-    "calibrated_threshold": 0.275,
-    "random_forest_roc_auc": 0.9068,
-    "gradient_boosting_roc_auc": 0.9044,
-    "ensemble_roc_auc": 0.8576,
-    "ensemble_pr_auc": 0.3486,
-    "ensemble_brier_score": 0.0632,
-    "ensemble_f1_score": 0.3933,
-    "ensemble_fbeta_07": 0.3963,
-    "ensemble_precision": 0.4021,
-    "ensemble_false_alarm_ratio": 0.5979,
-    "ensemble_recall": 0.3849,
+    "positive_flood_fraction": 0.0264,
+    "calibrated_threshold": 0.2,
+    "random_forest_roc_auc": 0.8816,
+    "gradient_boosting_roc_auc": 0.8755,
+    "ensemble_roc_auc": 0.8742,
+    "ensemble_pr_auc": 0.152,
+    "ensemble_brier_score": 0.0241,
+    "ensemble_f1_score": 0.201,
+    "ensemble_fbeta_085": 0.2023,
+    "ensemble_precision": 0.2094,
+    "ensemble_false_alarm_ratio": 0.7906,
+    "ensemble_recall": 0.1932,
     "feature_importances": {
-      "slope_deg": 0.1751,
-      "hand_m": 0.1635,
-      "worldcover_lulc": 0.1443,
-      "scs_cn": 0.1205,
-      "dem_conditioned": 0.1085,
-      "s2_ndwi": 0.0679,
-      "s2_ndvi": 0.0535,
-      "twi": 0.0473,
-      "gpm_imerg_extreme_mm": 0.0361,
-      "drainage_density": 0.0323,
-      "flow_accum": 0.0188,
-      "spi": 0.0168,
-      "dist_to_river_m": 0.0154
+      "hand_m": 0.1926,
+      "slope_deg": 0.1458,
+      "twi": 0.1079,
+      "drainage_density": 0.0803,
+      "dem_conditioned": 0.0789,
+      "s2_ndwi": 0.0743,
+      "gpm_imerg_extreme_mm": 0.0713,
+      "s2_ndvi": 0.0647,
+      "worldcover_lulc": 0.0619,
+      "spi": 0.0377,
+      "scs_cn": 0.0319,
+      "dist_to_river_m": 0.0308,
+      "flow_accum": 0.022
     }
   },
-  "exported_at_utc": "2027-01-01T03:20:12.471375+00:00"
+  "exported_at_utc": "2027-01-01T05:44:25.666852+00:00"
 }

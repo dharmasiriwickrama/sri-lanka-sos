@@ -32,8 +32,8 @@
     "levee_crest_burn_m": 3.2,
     "protected_minor_polder_km2": 0.0,
     "ocean_water_masked_km2": 6.451,
-    "calibrated_attenuation_m_per_km": 1.0,
-    "hand_vs_sar_jrc_csi": 0.0482,
+    "calibrated_attenuation_m_per_km": 0.95,
+    "hand_vs_sar_jrc_csi": 0.0484,
     "hydraulic_scaling": "Leopold-Maddock (A/A_max)^0.35 + Coastal Tidal Taper + Ocean/Lagoon Mask + Protected Bund Polders"
   },
   "exposure_risk_summary": {
@@ -43,20 +43,20 @@
       {
         "hazard_class_id": 1,
         "hazard_class": "Low",
-        "area_km2": 248.013,
-        "population_exposed": 160042
+        "area_km2": 256.9797,
+        "population_exposed": 160758
       },
       {
         "hazard_class_id": 2,
         "hazard_class": "Moderate",
-        "area_km2": 10.1313,
-        "population_exposed": 1572
+        "area_km2": 1.2951,
+        "population_exposed": 920
       },
       {
         "hazard_class_id": 3,
         "hazard_class": "High",
-        "area_km2": 0.1305,
-        "population_exposed": 65
+        "area_km2": 0.0,
+        "population_exposed": 0
       },
       {
         "hazard_class_id": 4,
@@ -69,34 +69,34 @@
       {
         "scenario": "minor_flood_2m",
         "stage_rise_m": 1.5,
-        "inundated_area_km2": 9.8928,
-        "population_exposed": 12507,
-        "buildings_flooded": 851,
-        "estimated_damage_usd": 6693430.0,
-        "estimated_damage_lkr": 2008029000.0,
-        "roads_inundated_km": 105.156,
+        "inundated_area_km2": 10.1277,
+        "population_exposed": 12817,
+        "buildings_flooded": 872,
+        "estimated_damage_usd": 6898599.0,
+        "estimated_damage_lkr": 2069579700.0,
+        "roads_inundated_km": 107.434,
         "critical_facilities_exposed": 7
       },
       {
         "scenario": "major_flood_4m",
         "stage_rise_m": 3.0,
-        "inundated_area_km2": 14.0553,
-        "population_exposed": 17108,
-        "buildings_flooded": 1147,
-        "estimated_damage_usd": 17171896.0,
-        "estimated_damage_lkr": 5151568800.0,
-        "roads_inundated_km": 141.796,
+        "inundated_area_km2": 14.292,
+        "population_exposed": 17520,
+        "buildings_flooded": 1168,
+        "estimated_damage_usd": 17454304.0,
+        "estimated_damage_lkr": 5236291200.0,
+        "roads_inundated_km": 144.339,
         "critical_facilities_exposed": 10
       },
       {
         "scenario": "critical_flood_6m",
         "stage_rise_m": 4.2,
-        "inundated_area_km2": 15.7725,
-        "population_exposed": 19718,
-        "buildings_flooded": 1326,
-        "estimated_damage_usd": 24763704.0,
-        "estimated_damage_lkr": 7429111200.0,
-        "roads_inundated_km": 160.016,
+        "inundated_area_km2": 16.0875,
+        "population_exposed": 19954,
+        "buildings_flooded": 1327,
+        "estimated_damage_usd": 25054584.0,
+        "estimated_damage_lkr": 7516375200.0,
+        "roads_inundated_km": 164.088,
         "critical_facilities_exposed": 11
       }
     ],
@@ -115,17 +115,17 @@
         {
           "name": "Lindula Divisional Hospital",
           "amenity": "hospital",
-          "depth_m": 0.61
+          "depth_m": 0.62
         },
         {
           "name": "CP/N/Talawakele T.M.V",
           "amenity": "school",
-          "depth_m": 0.58
+          "depth_m": 0.59
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.61
+          "depth_m": 0.62
         },
         {
           "name": "Dell Tamil Vidyayam",
@@ -142,7 +142,7 @@
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 1.28
+          "depth_m": 1.29
         },
         {
           "name": "nan",
@@ -152,7 +152,7 @@
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.43
+          "depth_m": 0.48
         },
         {
           "name": "Lindula Divisional Hospital",
@@ -172,29 +172,29 @@
         {
           "name": "Holbrook Tamil Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 0.69
+          "depth_m": 0.7
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.45
+          "depth_m": 0.49
         },
         {
           "name": "Dell Tamil Vidyayam",
           "amenity": "school",
-          "depth_m": 1.28
+          "depth_m": 1.29
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 1.25
+          "depth_m": 1.26
         }
       ],
       "critical_flood_6m": [
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 1.82
+          "depth_m": 1.83
         },
         {
           "name": "nan",
@@ -204,7 +204,7 @@
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.97
+          "depth_m": 1.02
         },
         {
           "name": "Lindula Divisional Hospital",
@@ -224,12 +224,12 @@
         {
           "name": "Holbrook Tamil Maha Vidyalaya",
           "amenity": "school",
-          "depth_m": 1.23
+          "depth_m": 1.24
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 0.99
+          "depth_m": 1.03
         },
         {
           "name": "nan",
@@ -239,47 +239,47 @@
         {
           "name": "Dell Tamil Vidyayam",
           "amenity": "school",
-          "depth_m": 1.82
+          "depth_m": 1.83
         },
         {
           "name": "nan",
           "amenity": "school",
-          "depth_m": 1.79
+          "depth_m": 1.8
         }
       ]
     }
   },
   "ml_validation_metrics": {
     "validation_strategy": "5-fold Spatial Block GroupKFold",
-    "calibration_method": "Out-of-Fold Isotonic Probability Calibration + F0.7 Precision-Weighted Threshold",
+    "calibration_method": "Out-of-Fold Smooth Platt/Sigmoid Calibration + F0.85 Precision-Weighted Threshold",
     "training_pixels": 20000,
-    "positive_flood_fraction": 0.064,
-    "calibrated_threshold": 0.622,
-    "random_forest_roc_auc": 0.8268,
-    "gradient_boosting_roc_auc": 0.8252,
-    "ensemble_roc_auc": 0.8209,
-    "ensemble_pr_auc": 0.5273,
-    "ensemble_brier_score": 0.0414,
-    "ensemble_f1_score": 0.5417,
-    "ensemble_fbeta_07": 0.6161,
-    "ensemble_precision": 0.8369,
-    "ensemble_false_alarm_ratio": 0.1631,
-    "ensemble_recall": 0.4005,
+    "positive_flood_fraction": 0.0413,
+    "calibrated_threshold": 0.2,
+    "random_forest_roc_auc": 0.7323,
+    "gradient_boosting_roc_auc": 0.7417,
+    "ensemble_roc_auc": 0.7385,
+    "ensemble_pr_auc": 0.1404,
+    "ensemble_brier_score": 0.0377,
+    "ensemble_f1_score": 0.1114,
+    "ensemble_fbeta_085": 0.1219,
+    "ensemble_precision": 0.239,
+    "ensemble_false_alarm_ratio": 0.761,
+    "ensemble_recall": 0.0726,
     "feature_importances": {
-      "slope_deg": 0.1653,
-      "s2_ndwi": 0.0972,
-      "dem_conditioned": 0.0967,
-      "scs_cn": 0.0945,
-      "worldcover_lulc": 0.0904,
-      "s2_ndvi": 0.0839,
-      "hand_m": 0.0796,
-      "spi": 0.073,
-      "twi": 0.0675,
-      "gpm_imerg_extreme_mm": 0.0486,
-      "drainage_density": 0.0444,
-      "dist_to_river_m": 0.0367,
-      "flow_accum": 0.0223
+      "slope_deg": 0.211,
+      "spi": 0.1044,
+      "dem_conditioned": 0.0999,
+      "hand_m": 0.0985,
+      "twi": 0.0914,
+      "s2_ndwi": 0.0782,
+      "s2_ndvi": 0.0712,
+      "gpm_imerg_extreme_mm": 0.0656,
+      "drainage_density": 0.0629,
+      "dist_to_river_m": 0.0593,
+      "flow_accum": 0.0342,
+      "scs_cn": 0.0148,
+      "worldcover_lulc": 0.0086
     }
   },
-  "exported_at_utc": "2027-01-01T03:20:12.848887+00:00"
+  "exported_at_utc": "2027-01-01T05:44:25.989864+00:00"
 }
