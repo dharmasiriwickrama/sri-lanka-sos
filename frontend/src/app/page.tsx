@@ -1,10 +1,13 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import Link from "next/link";
 import {
   Activity,
   AlertTriangle,
   Anchor,
+  ArrowRight,
+  Award,
   Bug,
   CheckCircle2,
   CloudLightning,
@@ -970,8 +973,8 @@ export default function LankaWeatherLiveDashboard() {
           {/* 30m HAND + SENTINEL-1 ML COMPOUND BASIN FLOOD MODELS (RIVER + URBAN FLASH) */}
           <BasinFloodModelsCard basinModels={basinModels} />
 
-          {/* HISTORICAL EVENT HINDCAST SCORECARD & LIVE GROUND VERIFICATION ("IS IT FLOODING HERE?") */}
-          <FloodValidationAndReportsCard />
+          {/* LIVE GROUND VERIFICATION ("IS IT FLOODING HERE?") — Full Hindcast Scorecard moved to /model-scorecard */}
+          <FloodValidationAndReportsCard mode="verify_only" />
 
           {/* CARD 3: CYCLONE RISKS */}
           <section className={cardBase} onClick={() => setActiveMapHazard("cyclone")}>
@@ -2156,6 +2159,35 @@ export default function LankaWeatherLiveDashboard() {
               Last detected radar: <span className="text-slate-200">{formatDetectedTime(avData?.last_detected_at)}</span>
             </p>
           </section>
+
+          {/* BOTTOM LINK TO DEDICATED MODEL HINDCAST SCORECARD & VALIDATION PAGE */}
+          <section className="lg:col-span-2 rounded-2xl border border-emerald-500/30 bg-slate-900/90 hover:border-emerald-400/60 transition p-4 sm:p-5 shadow-lg">
+            <Link
+              href="/model-scorecard"
+              className="flex flex-wrap items-center justify-between gap-3 group"
+            >
+              <div className="flex items-center gap-3">
+                <div className="p-2.5 rounded-xl bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                  <Award className="w-5 h-5" />
+                </div>
+                <div>
+                  <h2 className="text-sm font-semibold text-white group-hover:text-emerald-200 transition flex flex-wrap items-center gap-2">
+                    Model Hindcast Scorecard &amp; Live Ground Verification (&ldquo;Is It Flooding Here?&rdquo;)
+                    <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                      37 Reaches • 10-Yr SAR + 31-Yr GloFAS
+                    </span>
+                  </h2>
+                  <p className="text-[11px] text-slate-400 mt-0.5">
+                    Inspect full ROC-AUC, Precision / FAR, 2016 Roanu / 2017 SW Monsoon / 2025 Cyclone Ditwah hindcasts, Tier 1–3 false-alarm guards &amp; engineered flood bunds
+                  </p>
+                </div>
+              </div>
+              <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-500/15 group-hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/40 text-xs font-semibold shrink-0 transition">
+                Open Full Scorecard
+                <ArrowRight className="w-4 h-4 group-hover:translate-x-0.5 transition-transform" />
+              </span>
+            </Link>
+          </section>
         </div>
       </main>
 
@@ -2199,9 +2231,14 @@ export default function LankaWeatherLiveDashboard() {
           <span>
             Sri Lanka SOS Live Command Dashboard • Observed: {formatSriLankaDateTime(weather?.observed_at)}
           </span>
-          <span>
-            Modelled & satellite indicators only — always follow official DMC, NBRO, Met Dept, GSMB, and CEA advisories.
-          </span>
+          <div className="flex flex-wrap items-center gap-3">
+            <Link href="/model-scorecard" className="text-emerald-400 hover:text-emerald-300 font-semibold transition">
+              Model Hindcast Scorecard &amp; Validation →
+            </Link>
+            <span>
+              Modelled &amp; satellite indicators only — always follow official DMC, NBRO, Met Dept, GSMB, and CEA advisories.
+            </span>
+          </div>
         </div>
       </footer>
     </div>

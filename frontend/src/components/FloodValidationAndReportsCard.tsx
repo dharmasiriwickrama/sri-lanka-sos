@@ -1,7 +1,9 @@
 "use client";
 
 import React, { useEffect, useState } from "react";
+import Link from "next/link";
 import {
+  ArrowRight,
   Award,
   Camera,
   CheckCircle2,
@@ -17,6 +19,7 @@ import { apiGet, apiPost } from "@/lib/api";
 import { formatSriLankaDateTime } from "@/lib/time";
 
 type PanelTab = "verify" | "hindcast";
+export type ValidationCardMode = "both" | "verify_only" | "hindcast_only";
 
 const DEPTH_OPTIONS = [
   { key: "dry", short: "Dry / No Flood", desc: "Calibrates false alarms", color: "border-emerald-500/40 bg-emerald-500/15 text-emerald-200" },
@@ -63,8 +66,12 @@ async function compressPhotoToDataUrl(file: File): Promise<string> {
   }
 }
 
-export default function FloodValidationAndReportsCard() {
-  const [tab, setTab] = useState<PanelTab>("hindcast");
+export default function FloodValidationAndReportsCard({
+  mode = "both",
+}: {
+  mode?: ValidationCardMode;
+}) {
+  const [tab, setTab] = useState<PanelTab>(mode === "verify_only" ? "verify" : "hindcast");
   const [scorecard, setScorecard] = useState<any | null>(null);
   const [reportsData, setReportsData] = useState<any | null>(null);
   const [reachSearch, setReachSearch] = useState("");
@@ -86,13 +93,15 @@ export default function FloodValidationAndReportsCard() {
   const [expandedPhoto, setExpandedPhoto] = useState<string | null>(null);
 
   const loadAll = () => {
-    apiGet("/api/v1/validation/hindcast-scorecard").then(setScorecard).catch(() => {});
+    if (mode !== "verify_only") {
+      apiGet("/api/v1/validation/hindcast-scorecard").then(setScorecard).catch(() => {});
+    }
     apiGet("/api/v1/validation/field-reports?hours=168&limit=40").then(setReportsData).catch(() => {});
   };
 
   useEffect(() => {
     loadAll();
-  }, []);
+  }, [mode]);
 
   const handleUseGps = () => {
     if (!navigator.geolocation) {
@@ -203,55 +212,89 @@ export default function FloodValidationAndReportsCard() {
     : allReaches;
   const reports: any[] = reportsData?.items || [];
 
+  const activeTab: PanelTab = mode === "verify_only" ? "verify" : mode === "hindcast_only" ? "hindcast" : tab;
+
   return (
-    <section className="lg:col-span-2 rounded-2xl border border-emerald-500/30 bg-slate-900/90 p-5 shadow-lg space-y-4">
+    <section
+      className={`lg:col-span-2 rounded-2xl border ${
+        mode === "verify_only" ? "border-cyan-500/30" : "border-emerald-500/30"
+      } bg-slate-900/90 p-5 shadow-lg space-y-4`}
+    >
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div className="flex items-center gap-2.5">
-          <div className="p-2 rounded-lg bg-emerald-500/15 text-emerald-300">
-            <Award className="w-5 h-5" />
+          <div
+            className={`p-2 rounded-lg ${
+              mode === "verify_only" ? "bg-cyan-500/15 text-cyan-300" : "bg-emerald-500/15 text-emerald-300"
+            }`}
+          >
+            {mode === "verify_only" ? <Droplets className="w-5 h-5" /> : <Award className="w-5 h-5" />}
           </div>
           <div>
             <h2 className="text-sm font-semibold text-white flex flex-wrap items-center gap-2">
-              Model Hindcast Scorecard &amp; Live Ground Verification (&ldquo;Is It Flooding Here?&rdquo;)
-              <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
-                10-Yr SAR + 31-Yr GloFAS + Citizen Truth
-              </span>
+              {mode === "verify_only" ? (
+                <>
+                  Live Ground Verification (&ldquo;Is It Flooding Here?&rdquo;)
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-cyan-500/15 text-cyan-200 border border-cyan-500/30">
+                    {liveCal.reports_7d_total ?? 0} Reports (7d)
+                  </span>
+                </>
+              ) : (
+                <>
+                  Model Hindcast Scorecard &amp; Live Ground Verification (&ldquo;Is It Flooding Here?&rdquo;)
+                  <span className="text-[10px] font-mono px-2 py-0.5 rounded-full bg-emerald-500/15 text-emerald-300 border border-emerald-500/30">
+                    10-Yr SAR + 31-Yr GloFAS + Citizen Truth
+                  </span>
+                </>
+              )}
             </h2>
             <p className="text-[11px] text-slate-400">
-              Transparent validation across 2016 Roanu, 2017 SW Monsoon &amp; 2025 Cyclone Ditwah + live citizen depth/dry calibration
+              {mode === "verify_only"
+                ? "Report live dry or flooded conditions with depth & photo to verify alerts and auto-calibrate 30m flood accuracy"
+                : "Transparent validation across 2016 Roanu, 2017 SW Monsoon & 2025 Cyclone Ditwah + live citizen depth/dry calibration"}
             </p>
           </div>
         </div>
 
-        <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800">
-          <button
-            type="button"
-            onClick={() => setTab("hindcast")}
-            className={`px-3 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition ${
-              tab === "hindcast"
-                ? "bg-emerald-500/20 text-emerald-200 border border-emerald-500/40"
-                : "text-slate-400 hover:text-white"
-            }`}
+        {mode === "verify_only" ? (
+          <Link
+            href="/model-scorecard"
+            className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-emerald-500/15 hover:bg-emerald-500/25 text-emerald-200 border border-emerald-500/35 text-xs font-semibold transition"
           >
-            <ShieldCheck className="w-3.5 h-3.5" />
-            Hindcast Scorecard ({nat.reaches_evaluated ?? 37} Reaches)
-          </button>
-          <button
-            type="button"
-            onClick={() => setTab("verify")}
-            className={`px-3 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition ${
-              tab === "verify"
-                ? "bg-cyan-500/20 text-cyan-200 border border-cyan-500/40"
-                : "text-slate-400 hover:text-white"
-            }`}
-          >
-            <Droplets className="w-3.5 h-3.5" />
-            Is It Flooding Here? ({liveCal.reports_7d_total ?? 0})
-          </button>
-        </div>
+            <Award className="w-3.5 h-3.5" />
+            Model Hindcast Scorecard
+            <ArrowRight className="w-3.5 h-3.5" />
+          </Link>
+        ) : mode === "both" ? (
+          <div className="inline-flex rounded-lg bg-slate-950 p-1 border border-slate-800">
+            <button
+              type="button"
+              onClick={() => setTab("hindcast")}
+              className={`px-3 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition ${
+                activeTab === "hindcast"
+                  ? "bg-emerald-500/20 text-emerald-200 border border-emerald-500/40"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              Hindcast Scorecard ({nat.reaches_evaluated ?? 37} Reaches)
+            </button>
+            <button
+              type="button"
+              onClick={() => setTab("verify")}
+              className={`px-3 py-1 rounded-md text-xs font-semibold inline-flex items-center gap-1.5 transition ${
+                activeTab === "verify"
+                  ? "bg-cyan-500/20 text-cyan-200 border border-cyan-500/40"
+                  : "text-slate-400 hover:text-white"
+              }`}
+            >
+              <Droplets className="w-3.5 h-3.5" />
+              Is It Flooding Here? ({liveCal.reports_7d_total ?? 0})
+            </button>
+          </div>
+        ) : null}
       </div>
 
-      {tab === "hindcast" ? (
+      {activeTab === "hindcast" ? (
         <div className="space-y-4">
           {/* National Empirical Accuracy KPI Strip */}
           <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-6 gap-2.5 text-xs">
