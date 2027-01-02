@@ -23,17 +23,19 @@ class LandslidePredictRequest(BaseModel):
     Raw_Aspect: float = Field(ge=0, le=360, default=180.0)
     Raw_Plan_Curvature: float = Field(default=0.0)
     Raw_Profile_Curvature: float = Field(default=0.0)
-    Raw_NDVI: float = Field(ge=-1.0, le=1.0, default=0.72)
-    Raw_Sand: float = Field(ge=0, le=100, default=65.0)
-    Raw_Clay: float = Field(ge=0, le=100, default=20.0)
-    Raw_Silt: float = Field(ge=0, le=100, default=15.0)
-    Raw_BD: float = Field(ge=0.5, le=2.5, default=1.30)
+    Raw_NDVI: float = Field(ge=-1.0, le=1.0, default=0.75)
+    Raw_Sand: float = Field(ge=0, le=100, default=42.0)
+    Raw_Clay: float = Field(ge=0, le=100, default=30.0)
+    Raw_Silt: float = Field(ge=0, le=100, default=25.0)
+    Raw_BD: float = Field(ge=0.5, le=2.5, default=1.18)
     Raw_Soil_Depth: float = Field(ge=0, le=500, default=150.0)
-    Raw_Road_Distance: float = Field(ge=0, le=1, default=0.35)
+    Raw_Road_Distance: float = Field(ge=0, le=1, default=0.42)
     Raw_IMERG_48hr: float = Field(ge=0, le=1500, default=180.0)
     Raw_IMERG_7day: float = Field(ge=0, le=3000, default=350.0)
     Raw_SMAP_Moisture: float = Field(ge=0.0, le=0.7, default=0.42)
     Calculated_E_Wind_Factor: float = Field(ge=-1.0, le=1.0, default=0.2)
+    nbro_zonation_score: float = Field(ge=0.05, le=1.0, default=0.40)
+    nbro_zonation_max_300m: float = Field(ge=0.05, le=1.0, default=0.40)
 
 
 @router.get("/landslide/susceptibility")
@@ -87,13 +89,14 @@ def landslide_monitoring(district: str | None = Query(default=None)) -> dict[str
             pass
     return {
         "product_type": "dynamic_landslide_risk_indicator",
-        "model_engine": "RandomForest + XGBoost Ensemble (Ground-Gauge Calibrated)",
+        "model_engine": "RF + Monotonic XGBoost (30m FABDEM v1.2 + NBRO LRIP 1:10k/50k + Multi-Storm Monsoon Calibrated)",
         "is_official_warning": False,
         "official_authority": "National Building Research Organisation (NBRO) — Sri Lanka",
         "ground_rain_summary": gr_summary,
         "disclaimer": (
-            "Dynamic ML risk indicator (Random Forest + XGBoost) combining terrain features, live NBRO & Met Dept ground rain gauges, "
-            "trailing 48h/7d rainfall, and soil moisture. NOT an official NBRO landslide warning or evacuation order."
+            "Dynamic ML risk indicator (Random Forest + Monotonic XGBoost) trained on 30m FABDEM terrain, NBRO LRIP 1:10k/1:50k "
+            "geological hazard zonation, 7,645 SPI investigations, 2021-2025 monsoon incidents & Cyclone Ditwah, fused with live rain gauges. "
+            "Live alerts are produced strictly by our ML model; NOT an official NBRO warning."
         ),
         "count": len(rows),
         "items": rows,

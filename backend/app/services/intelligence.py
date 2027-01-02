@@ -47,16 +47,21 @@ def _wind_exposure_factor(wind_dir_deg: float | None, aspect_deg: float | None) 
 
 
 def _enrich_dynamic_dict(row: dict[str, float], medians: dict[str, float]) -> dict[str, float]:
-    """Attach physically-grounded hydro-geomorphic interaction features to a feature dict."""
+    """Attach physically-grounded hydro-geomorphic & NBRO geological zonation interaction features."""
     out = dict(row)
     slope = max(0.0, float(out.get("Raw_Slope_Value", medians.get("Raw_Slope_Value", 10.0))))
     r48 = max(0.0, float(out.get("Raw_IMERG_48hr", medians.get("Raw_IMERG_48hr", 0.0))))
     r7d = max(0.0, float(out.get("Raw_IMERG_7day", medians.get("Raw_IMERG_7day", 0.0))))
     sm = max(0.05, float(out.get("Raw_SMAP_Moisture", medians.get("Raw_SMAP_Moisture", 0.25))))
+    z_pt = max(0.05, min(1.0, float(out.get("nbro_zonation_score", medians.get("nbro_zonation_score", 0.10)))))
+    z_max = max(0.05, min(1.0, float(out.get("nbro_zonation_max_300m", medians.get("nbro_zonation_max_300m", z_pt)))))
+    out["nbro_zonation_score"] = round(z_pt, 3)
+    out["nbro_zonation_max_300m"] = round(z_max, 3)
     out.setdefault("rain_intensity_ratio", round(r48 / (r7d + 1.0), 4))
     out.setdefault("slope_x_rain48", round(slope * math.log1p(r48), 4))
     out.setdefault("slope_x_moisture", round(slope * sm, 4))
     out.setdefault("antecedent_saturation_index", round(math.log1p(r7d) * sm, 4))
+    out.setdefault("zonation_x_rain48", round(z_max * math.log1p(r48), 4))
     return out
 
 
@@ -68,17 +73,39 @@ def _coupled_dynamic_risk(
     rain_7d: float | np.ndarray,
     sm_root: float | np.ndarray,
 ) -> float | np.ndarray:
-    """2-stage Static x Dynamic coupling (NASA LHASA 2.0 / NBRO threshold architecture).
+    """2-stage susceptibility-gated coupling (matched-highland static x multi-storm dynamic ML).
 
-    Applies NBRO slope feasibility gating (slopes < 8 deg flood rather than slide) and smooth
-    hydrological triggering so flat coastal plains stay low-risk during heavy rain while steep
-    slopes escalate smoothly from dry -> moderate -> heavy monsoon -> extreme cyclone.
+    Keeps flat coastal plains & dry days near 0% while letting the multi-storm NBRO-LRIP + FABDEM
+    RF/XGBoost ensemble surgically target steep, high-zonation slopes during 100-250 mm/48h monsoons
+    without saturating stable highland ridges.
     """
-    slope_gate = 1.0 / (1.0 + np.exp(-(np.asarray(slope_deg) - 8.5) / 2.5))
-    hydro = 1.0 / (
-        1.0 + np.exp(-((np.asarray(rain_48h) - 155.0) / 38.0 + (np.asarray(rain_7d) - 300.0) / 110.0 + (np.asarray(sm_root) - 0.37) * 6.0))
+    s_arr = np.asarray(static_ens, dtype=float)
+    d_arr = np.asarray(dyn_ens, dtype=float)
+    slp = np.asarray(slope_deg, dtype=float)
+    r48 = np.asarray(rain_48h, dtype=float)
+    r7d = np.asarray(rain_7d, dtype=float)
+    sm = np.asarray(sm_root, dtype=float)
+
+    slope_gate = 1.0 / (1.0 + np.exp(-(slp - 4.5) / 1.8))
+    rain_gate = np.clip(
+        (r48 / 65.0) * (0.65 + 0.35 * np.clip(r7d / 180.0, 0.0, 1.0))
+        + 0.12 * np.clip((r7d - 140.0) / 250.0, 0.0, 1.0),
+        0.0,
+        1.0,
     )
-    coupled = np.clip(slope_gate * np.asarray(static_ens) * np.maximum(np.asarray(dyn_ens), 0.85 * hydro), 0.0, 1.0)
+    hydro = 1.0 / (
+        1.0 + np.exp(-((r48 - 150.0) / 36.0 + (r7d - 290.0) / 110.0 + (sm - 0.37) * 5.0))
+    )
+    coupled = np.clip(
+        slope_gate
+        * rain_gate
+        * np.maximum(
+            d_arr * np.power(np.clip(s_arr, 0.05, 1.0), 0.35),
+            0.78 * np.power(np.clip(s_arr, 0.0, 1.0), 1.6) * hydro,
+        ),
+        0.0,
+        1.0,
+    )
     return float(coupled) if np.ndim(coupled) == 0 else coupled
 
 
@@ -130,7 +157,8 @@ def predict_landslide_point(payload: dict[str, float]) -> dict[str, Any]:
         "classification_type": "modelled_risk_estimate",
         "is_official_warning": False,
         "disclaimer": (
-            "Modelled susceptibility and dynamic risk estimates trained on the Cyclone Ditwah inventory. "
+            "Modelled susceptibility and dynamic risk estimates trained on 30m FABDEM v1.2, "
+            "NBRO LRIP 1:10k/1:50k hazard zonation, and multi-storm 2021-2025 Sri Lanka monsoon/cyclone inventories. "
             "Not an official NBRO landslide warning. Always follow NBRO and DMC advisories."
         ),
     }
@@ -348,6 +376,18 @@ def _compute_all_gn_ml_risks_cached() -> list[dict[str, Any]]:
     r48_arr = np.clip(pd.to_numeric(df_gn["rain_48h_mm"], errors="coerce").fillna(medians["Raw_IMERG_48hr"]).to_numpy(dtype=float), 0.0, 2000.0)
     r7d_arr = np.clip(pd.to_numeric(df_gn["rain_7d_mm"], errors="coerce").fillna(medians["Raw_IMERG_7day"]).to_numpy(dtype=float), 0.0, 4000.0)
     sm_arr = np.clip(pd.to_numeric(df_gn["sm_rootzone_m3m3"], errors="coerce").fillna(medians["Raw_SMAP_Moisture"]).to_numpy(dtype=float), 0.05, 0.70)
+    z_pt_arr = np.clip(
+        pd.to_numeric(df_gn["nbro_zonation_score"], errors="coerce").fillna(medians.get("nbro_zonation_score", 0.10)).to_numpy(dtype=float)
+        if "nbro_zonation_score" in df_gn.columns
+        else np.full(n, medians.get("nbro_zonation_score", 0.10), dtype=float),
+        0.05,
+        1.0,
+    )
+    if "nbro_zonation_max_300m" in df_gn.columns:
+        raw_zmax = pd.to_numeric(df_gn["nbro_zonation_max_300m"], errors="coerce").to_numpy(dtype=float)
+        z_max_arr = np.clip(np.where(np.isfinite(raw_zmax), raw_zmax, z_pt_arr), 0.05, 1.0)
+    else:
+        z_max_arr = z_pt_arr
 
     feat_map = {
         "Raw_Slope_Value": slope_arr,
@@ -362,6 +402,8 @@ def _compute_all_gn_ml_risks_cached() -> list[dict[str, Any]]:
         "Raw_BD": col_or_med("bulk_density", "Raw_BD"),
         "Raw_Soil_Depth": col_or_med("soil_depth_cm", "Raw_Soil_Depth"),
         "Raw_Road_Distance": col_or_med("road_distance", "Raw_Road_Distance"),
+        "nbro_zonation_score": np.round(z_pt_arr, 3),
+        "nbro_zonation_max_300m": np.round(z_max_arr, 3),
         "Raw_IMERG_48hr": r48_arr,
         "Raw_IMERG_7day": r7d_arr,
         "Raw_SMAP_Moisture": sm_arr,
@@ -370,6 +412,7 @@ def _compute_all_gn_ml_risks_cached() -> list[dict[str, Any]]:
         "slope_x_rain48": np.round(slope_arr * np.log1p(r48_arr), 4),
         "slope_x_moisture": np.round(slope_arr * sm_arr, 4),
         "antecedent_saturation_index": np.round(np.log1p(r7d_arr) * sm_arr, 4),
+        "zonation_x_rain48": np.round(z_max_arr * np.log1p(r48_arr), 4),
     }
 
     X_static = pd.DataFrame({f: feat_map[f] for f in bundle["static_features"]})
@@ -450,6 +493,10 @@ def _compute_all_gn_ml_risks_cached() -> list[dict[str, Any]]:
                 "nearest_gauge_name": row.nearest_gauge_name or None,
                 "nearest_gauge_km": None if pd.isna(row.nearest_gauge_km) else float(row.nearest_gauge_km),
                 "api_index_mm": None if pd.isna(row.api_index_mm) else float(row.api_index_mm),
+                "nbro_zonation_score": None if not hasattr(row, "nbro_zonation_score") or pd.isna(row.nbro_zonation_score) else float(row.nbro_zonation_score),
+                "nbro_zonation_class": str(getattr(row, "nbro_zonation_class", "Unmapped / Lowland")),
+                "nbro_zonation_scale": str(getattr(row, "nbro_zonation_scale", "unmapped")),
+                "nbro_spi_nearby_1km": int(getattr(row, "nbro_spi_nearby_1km", 0) or 0),
                 "nbro_threshold_tier": row.nbro_threshold_tier,
                 "sm_rootzone_m3m3": None if pd.isna(row.sm_rootzone_m3m3) else float(row.sm_rootzone_m3m3),
                 "ml_static_rf_prob": float(row.ml_static_rf_prob),
@@ -527,6 +574,24 @@ def get_district_landslide_monitoring() -> list[dict[str, Any]]:
         )
     }
 
+    # District-level NBRO 1:10k/1:50k zonation p90 from 14,043 GN master so hill districts get true geological priors
+    dist_nbro_z: dict[str, tuple[float, float]] = {}
+    try:
+        z_rows = query_dicts(
+            """
+            SELECT district,
+                   QUANTILE_CONT(nbro_zonation_score, 0.90) AS z_p90,
+                   QUANTILE_CONT(nbro_zonation_max_300m, 0.90) AS zmax_p90
+            FROM sri_lanka_gn_master
+            GROUP BY district
+            """
+        )
+        for zr in z_rows:
+            if zr.get("district") and zr.get("z_p90") is not None:
+                dist_nbro_z[str(zr["district"])] = (float(zr["z_p90"]), float(zr.get("zmax_p90") or zr["z_p90"]))
+    except Exception:
+        pass
+
     bundle = load_ml_bundle()
     medians = bundle["feature_medians"] if bundle else {}
 
@@ -559,6 +624,9 @@ def get_district_landslide_monitoring() -> list[dict[str, Any]]:
         feat["Raw_Slope_Value"] = float(dw.get("avg_slope_deg") or d["mean_slope_deg"])
         feat["Raw_SRTM_Elevation"] = float(dw.get("avg_elev_m") or d["mean_elev_m"])
         feat["Raw_NDVI"] = float(dw.get("avg_ndvi") or 0.72)
+        if name in dist_nbro_z:
+            feat["nbro_zonation_score"] = dist_nbro_z[name][0]
+            feat["nbro_zonation_max_300m"] = dist_nbro_z[name][1]
         feat["Raw_IMERG_48hr"] = float(eff_r48) if eff_r48 is not None else float(medians.get("Raw_IMERG_48hr", 0.0))
         feat["Raw_IMERG_7day"] = float(eff_r7d) if eff_r7d is not None else float(medians.get("Raw_IMERG_7day", 0.0))
         feat["Raw_SMAP_Moisture"] = float(sm_root) if sm_root is not None else float(medians.get("Raw_SMAP_Moisture", 0.35))

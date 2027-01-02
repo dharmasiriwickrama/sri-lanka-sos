@@ -216,8 +216,11 @@ function buildGeoJsonForHazard(hazard: HazardMapKey, data: HazardMapModalProps["
       const score = Number(g.dynamic_risk_score ?? g.static_susceptibility_score ?? 0);
       const color = score >= 0.75 ? "#ef4444" : score >= 0.55 ? "#f97316" : score >= 0.3 ? "#eab308" : "#22c55e";
       const rows: [string, string][] = [
-        ["Ensemble Risk", `${(score * 100).toFixed(1)}% (${g.dynamic_risk_level ?? g.static_susceptibility_level})`],
+        ["ML Ensemble Risk", `${(score * 100).toFixed(1)}% (${g.dynamic_risk_level ?? g.static_susceptibility_level})`],
         ["Static Susc.", `${(Number(g.static_susceptibility_score ?? 0) * 100).toFixed(1)}%`],
+        ...(g.nbro_zonation_class && g.nbro_zonation_class !== "Unmapped / Lowland"
+          ? ([["NBRO Geology Zone", `${g.nbro_zonation_class} (${g.nbro_zonation_scale === "10k" ? "1:10k" : "1:50k"})`]] as [string, string][])
+          : []),
         ["Slope / Elev", `${g.slope_deg ?? "—"}° / ${g.elevation_m ?? "—"} m`],
         ["48h / 7d Rain", `${g.rain_48h_mm ?? "—"} / ${g.rain_7d_mm ?? "—"} mm`],
       ];

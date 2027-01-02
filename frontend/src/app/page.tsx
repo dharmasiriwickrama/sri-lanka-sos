@@ -973,7 +973,7 @@ export default function LankaWeatherLiveDashboard() {
                     </span>
                   </h2>
                   <p className="text-[11px] text-slate-400">
-                    ML Ensemble + {extendedHazards?.ground_rainfall?.summary?.active_gauges ?? "400+"} Live NBRO &amp; Met Dept Rain Gauges
+                    30m FABDEM + NBRO 1:10k/50k Geology + Multi-Storm ML + {extendedHazards?.ground_rainfall?.summary?.active_gauges ?? "400+"} Live Gauges
                   </p>
                 </div>
               </div>
