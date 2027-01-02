@@ -191,11 +191,13 @@ def power_outages_proxy(district: str | None = Query(default=None)) -> dict[str,
 
     return {
         "product_type": "satellite_nighttime_light_power_outage_proxy",
-        "sensor": "NASA NOAA-20 VIIRS BRDF-Corrected Black Marble (610m) + 01:30 AM Clear-Sky Mask",
+        "sensor": area_sum.get("sensor") or "NASA NOAA-20 + NOAA-21 VIIRS BRDF Black Marble (610m Dual-Sat) + 01:30 AM Clear-Sky Mask",
         "native_resolution_m": 500,
-        "overpass_local_time": "~01:30 Asia/Colombo (nighttime only)",
+        "overpass_local_time": "~01:00–01:50 Asia/Colombo (NOAA-20 + NOAA-21 nighttime passes)",
         "auto_refresh_minutes": 60,
         "viirs_image_date": meta.get("viirs_image_date") or area_sum.get("viirs_image_date"),
+        "detected_at_utc": meta.get("detected_at_utc") or area_sum.get("detected_at_utc"),
+        "detected_at_slst": meta.get("detected_at_slst") or area_sum.get("detected_at_slst"),
         "baseline_dates_used": meta.get("baseline_dates_used") or area_sum.get("baseline_dates_used", []),
         "gibs_tile_url_template": meta.get("gibs_tile_url_template"),
         "last_updated_at": po_status["last_updated_at"],
@@ -206,18 +208,21 @@ def power_outages_proxy(district: str | None = Query(default=None)) -> dict[str,
         "total_dimmed_area_km2": float(meta.get("total_dimmed_area_km2") or area_sum.get("total_dimmed_area_km2") or 0.0),
         "outage_zones_count": int(meta.get("outage_zones_count") or area_sum.get("outage_zones_count") or 0),
         "dimmed_zones_count": int(meta.get("dimmed_zones_count") or area_sum.get("dimmed_zones_count") or 0),
+        "dual_satellite_confirmed_zones": int(meta.get("dual_satellite_confirmed_zones") or area_sum.get("dual_satellite_confirmed_zones") or 0),
+        "rejected_single_sat_artifacts": int(meta.get("rejected_single_sat_artifacts") or area_sum.get("rejected_single_sat_artifacts") or 0),
         "cloud_obscured_elec_area_km2": float(
             meta.get("cloud_obscured_elec_area_km2") or area_sum.get("cloud_obscured_elec_area_km2") or 0.0
         ),
         "detection_methodology": {
-            "baseline": "3-week moon-free BRDF-corrected NOAA-20 VIIRS Black Marble median (-7, -14, -21 days)",
-            "electrified_mask": "Sri Lanka coastline clipped + baseline net radiance >= 32 DN",
-            "cloud_mask": "Simultaneous ~01:30 AM NASA VIIRS Clear-Sky Confidence Night >= 78% with 1.2 km cloud-edge buffer",
-            "anomaly_threshold": "Blackout polygon: drop >= 45% & >= 24 DN (>= 2.2 km2); Dimmed polygon: 30-45% drop (>= 2.9 km2)",
+            "baseline": "4-week same-weekday moon-free BRDF NOAA-20 VIIRS median (-7, -14, -21, -28 days) + temporal stability CV <= 0.45",
+            "dual_satellite_cross_check": "Independent NOAA-21 VIIRS BRDF pass (~50 min apart) confirms sustained blackouts & rejects single-pass artifacts",
+            "electrified_settlement_gate": "Sri Lanka coastline clipped + baseline >= 32 DN + inhabited/built-up GN division overlap (>= 2% built-up or >= 300 pop)",
+            "cloud_mask": "Simultaneous ~01:30 AM NASA VIIRS Clear-Sky Confidence Night >= 78% with 1.2 km cloud-edge erosion buffer",
+            "anomaly_threshold": "Blackout area: drop >= 45%, >= 24 DN & Z >= 2.2 (>= 2.2 km2); Dimmed area: 30-45% drop & Z >= 1.6 (>= 2.9 km2)",
             "gee_extractor": "backend/pipeline/satellite_power_fire_gee.py",
         },
         "scientific_caveat": (
-            "VIIRS Day/Night Band detects nighttime (~01:30 LT) large-area illumination drops under clear skies only. "
+            "Dual-satellite VIIRS Day/Night Band detects sustained nighttime (~01:00–01:50 SLST) large-area illumination drops under clear skies only. "
             "Cloud-obscured electrified regions are explicitly separated as gray polygons. Cannot detect short daytime cuts; "
             "NOT an official CEB/LECO outage feed."
         ),
@@ -255,7 +260,8 @@ def power_outage_satellite_areas(
 ) -> dict[str, Any]:
     """Return real pixel-vectorized 610m NASA NOAA-20 VIIRS blackout, dimmed, and cloud-obscured polygons."""
     fc = load_power_outage_areas_geojson()
-    if not fc.get("features") and not (fc.get("summary") or {}).get("viirs_image_date"):
+    fc_sum = fc.get("summary") or {}
+    if (not fc.get("features") and not fc_sum.get("viirs_image_date")) or not fc_sum.get("detected_at_slst"):
         _trigger_power_areas_bg_refresh()
 
     feats = list(fc.get("features") or [])

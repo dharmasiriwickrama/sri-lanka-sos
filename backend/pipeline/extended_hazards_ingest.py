@@ -1902,22 +1902,20 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 * coastal_tide_mult
                 * hotspot_mult
             )
-            # Restrict Urban Flash Flood High/Extreme alerts to actual built-up / populated urban & town GNs
-            # (ESA WorldCover built-up >= 5% OR population density >= 500/km2) so rural forests/paddy fields don't
-            # trigger false Urban Drainage Overflow alarms (rural runoff is handled by River & Landslide monitors).
+            # Strictly include ONLY Urban & Town GN divisions in the Urban Flash Flood monitor
+            # (ESA WorldCover built-up >= 15% OR population density >= 1,500/km2 OR recurring urban drainage hotspot).
+            # All rural village / paddy / forest GNs (~10,300 GNs) are EXCLUDED from Urban Flash Flood (monitored by River & Landslide models).
             if "esa_builtup_pct" in df_all_gn.columns:
-                bu_frac = np.nan_to_num(pd.to_numeric(df_all_gn["esa_builtup_pct"], errors="coerce").to_numpy(dtype=float), nan=0.0)
-                bu_frac = np.where(bu_frac > 1.0, bu_frac / 100.0, bu_frac)
+                bu_raw = np.nan_to_num(pd.to_numeric(df_all_gn["esa_builtup_pct"], errors="coerce").to_numpy(dtype=float), nan=0.0)
+                bu_pct_arr = np.where(bu_raw <= 1.0, bu_raw * 100.0, bu_raw)
             else:
-                bu_frac = np.zeros(len(df_all_gn), dtype=float)
-            is_urban_or_town = (bu_frac >= 0.05) | (dens_arr >= 500.0) | is_hotspot
+                bu_pct_arr = np.zeros(len(df_all_gn), dtype=float)
+            is_urban_gn = (bu_pct_arr >= 15.0) | (dens_arr >= 1500.0) | is_hotspot
 
             raw_score = np.where(confirmed_on_ground, np.maximum(raw_score, 75.0), raw_score)
-            # Cap unconfirmed non-urban rural/forest GNs at 55 (Moderate watch) inside the Urban Flash Flood monitor
-            raw_score = np.where((~is_urban_or_town) & (~confirmed_on_ground), np.minimum(raw_score, 55.0), raw_score)
             score_gn = np.clip(np.round(raw_score), 0, 100).astype(int)
             lvl_gn = np.where(
-                is_urban_or_town
+                is_urban_gn
                 & (
                     (r1_gn >= 45.0)
                     | (r3_gn >= 75.0)
@@ -1926,30 +1924,31 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 ),
                 "Extreme",
                 np.where(
-                    confirmed_on_ground
-                    | (
-                        is_urban_or_town
-                        & (
-                            (r1_gn >= 25.0)
-                            | (r3_gn >= 45.0)
-                            | (runoff_3h_gn >= 30.0)
-                            | ((score_gn >= 65) & ((r1_gn >= 18.0) | (r3_gn >= 30.0)))
-                        )
+                    is_urban_gn
+                    & (
+                        confirmed_on_ground
+                        | (r1_gn >= 25.0)
+                        | (r3_gn >= 45.0)
+                        | (runoff_3h_gn >= 30.0)
+                        | ((score_gn >= 65) & ((r1_gn >= 18.0) | (r3_gn >= 30.0)))
                     ),
                     "High",
-                    np.where((r1_gn >= 12.0) | (r3_gn >= 22.0) | (runoff_3h_gn >= 12.0) | (score_gn >= 35), "Moderate", "Low"),
+                    np.where(
+                        is_urban_gn & ((r1_gn >= 12.0) | (r3_gn >= 22.0) | (runoff_3h_gn >= 12.0) | (score_gn >= 35)),
+                        "Moderate",
+                        "Low",
+                    ),
                 ),
             )
 
-            # Tag dominant physical flash-flood mechanism for every GN division
+            # Filter strictly to Urban & Town GNs only (exclude all rural village areas)
+            urban_idxs = np.where(is_urban_gn)[0]
             mech_list: list[str] = []
-            for i in range(len(df_all_gn)):
+            for i in urban_idxs:
                 if confirmed_on_ground[i]:
                     mech_list.append("Confirmed On-Ground Flood Report (Navy FloodMS)")
                 elif score_gn[i] < 20:
-                    mech_list.append("Normal Drainage Capacity")
-                elif not is_urban_or_town[i]:
-                    mech_list.append("Rural Catchment Runoff (See River / Landslide Monitors)")
+                    mech_list.append("Normal Urban Drainage Capacity")
                 elif coastal_tide_mult[i] >= 1.08:
                     mech_list.append("Coastal High-Tide Outfall Lock + Urban Runoff")
                 elif backwater_mult[i] >= 1.12 and is_hotspot[i]:
@@ -1965,36 +1964,38 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 else:
                     mech_list.append("Short-Duration Impervious Runoff")
 
+            df_urb_gn = df_all_gn.iloc[urban_idxs]
             df_gn_out = pd.DataFrame(
                 {
-                    "gn_code": df_all_gn["gn_code"].astype(str),
-                    "gn_division": df_all_gn["name"].astype(str),
-                    "ds_division": df_all_gn["ds_division"].astype(str),
-                    "district": df_all_gn["district"].astype(str),
-                    "province": df_all_gn["province"].astype(str),
-                    "lat": np.round(df_all_gn["lat"].to_numpy(dtype=float), 5),
-                    "lon": np.round(df_all_gn["lon"].to_numpy(dtype=float), 5),
-                    "elev_m": np.round(elev_arr, 1),
-                    "slope_deg": np.round(slope_arr, 1),
-                    "hand_m": np.round(hand_arr, 1),
-                    "local_relief_m": np.round(local_relief_arr, 1),
-                    "backwater_factor": np.round(backwater_mult, 2),
-                    "coastal_tide_factor": np.round(coastal_tide_mult, 2),
-                    "valley_funnel_factor": np.round(valley_funnel_mult, 2),
-                    "recurring_hotspot": is_hotspot,
-                    "confirmed_on_ground": confirmed_on_ground,
-                    "impervious_index": np.round(imperv_arr, 2),
-                    "pop_density_km2": np.round(dens_arr, 1),
-                    "rain_1h_peak_mm": np.round(r1_gn, 1),
-                    "rain_3h_peak_mm": np.round(r3_gn, 1),
-                    "rain_72h_mm": np.round(obs72_gn, 1),
-                    "ground_rain_24h_mm": np.round(ground_r24_gn, 1),
-                    "ground_rain_1h_mm": np.round(ground_r1_gn, 1),
-                    "peak_window_slst": peak_win_gn,
-                    "urban_runoff_3h_mm": np.round(runoff_3h_gn, 1),
+                    "gn_code": df_urb_gn["gn_code"].astype(str).to_numpy(),
+                    "gn_division": df_urb_gn["name"].astype(str).to_numpy(),
+                    "ds_division": df_urb_gn["ds_division"].astype(str).to_numpy(),
+                    "district": df_urb_gn["district"].astype(str).to_numpy(),
+                    "province": df_urb_gn["province"].astype(str).to_numpy(),
+                    "lat": np.round(df_urb_gn["lat"].to_numpy(dtype=float), 5),
+                    "lon": np.round(df_urb_gn["lon"].to_numpy(dtype=float), 5),
+                    "elev_m": np.round(elev_arr[urban_idxs], 1),
+                    "slope_deg": np.round(slope_arr[urban_idxs], 1),
+                    "hand_m": np.round(hand_arr[urban_idxs], 1),
+                    "local_relief_m": np.round(local_relief_arr[urban_idxs], 1),
+                    "esa_builtup_pct": np.round(bu_pct_arr[urban_idxs], 1),
+                    "backwater_factor": np.round(backwater_mult[urban_idxs], 2),
+                    "coastal_tide_factor": np.round(coastal_tide_mult[urban_idxs], 2),
+                    "valley_funnel_factor": np.round(valley_funnel_mult[urban_idxs], 2),
+                    "recurring_hotspot": is_hotspot[urban_idxs],
+                    "confirmed_on_ground": confirmed_on_ground[urban_idxs],
+                    "impervious_index": np.round(imperv_arr[urban_idxs], 2),
+                    "pop_density_km2": np.round(dens_arr[urban_idxs], 1),
+                    "rain_1h_peak_mm": np.round(r1_gn[urban_idxs], 1),
+                    "rain_3h_peak_mm": np.round(r3_gn[urban_idxs], 1),
+                    "rain_72h_mm": np.round(obs72_gn[urban_idxs], 1),
+                    "ground_rain_24h_mm": np.round(ground_r24_gn[urban_idxs], 1),
+                    "ground_rain_1h_mm": np.round(ground_r1_gn[urban_idxs], 1),
+                    "peak_window_slst": [peak_win_gn[int(i)] for i in urban_idxs],
+                    "urban_runoff_3h_mm": np.round(runoff_3h_gn[urban_idxs], 1),
                     "flash_flood_mechanism": mech_list,
-                    "drainage_risk_score": score_gn,
-                    "risk_level": lvl_gn,
+                    "drainage_risk_score": score_gn[urban_idxs],
+                    "risk_level": lvl_gn[urban_idxs],
                     "last_detected_at": obs_time_gn,
                     "updated_at": now.isoformat(),
                 }
@@ -2006,6 +2007,33 @@ def ingest_lightning_and_flash_flood() -> dict[str, Any]:
                 conn.execute(f"CREATE OR REPLACE TABLE urban_flash_flood_gn_live AS SELECT * FROM read_parquet('{p_gn.as_posix()}')")
             gn_flash_count = len(df_gn_out)
             gn_high_count = int((df_gn_out["risk_level"].isin(["High", "Extreme"])).sum())
+
+            # Align district-level urban_flash_flood_live risk strictly with each district's Urban GNs (no rural village inflation)
+            lvl_rank = {"Low": 0, "Moderate": 1, "High": 2, "Extreme": 3}
+            dist_urb_stats = df_gn_out.groupby("district").agg(
+                urban_gn_count=("gn_code", "count"),
+                urban_max_score=("drainage_risk_score", "max"),
+                urban_elevated=("risk_level", lambda s: int(s.isin(["Moderate", "High", "Extreme"]).sum())),
+            )
+            dist_worst_lvl = (
+                df_gn_out.assign(_rk=df_gn_out["risk_level"].map(lvl_rank).fillna(0))
+                .groupby("district")["_rk"]
+                .max()
+                .to_dict()
+            )
+            rk_to_lvl = {0: "Low", 1: "Moderate", 2: "High", 3: "Extreme"}
+            for fr in flash_rows:
+                dn = fr["district"]
+                if dn in dist_urb_stats.index:
+                    fr["urban_gn_count"] = int(dist_urb_stats.loc[dn, "urban_gn_count"])
+                    fr["urban_gn_elevated_count"] = int(dist_urb_stats.loc[dn, "urban_elevated"])
+                    fr["drainage_risk_score"] = int(dist_urb_stats.loc[dn, "urban_max_score"])
+                    fr["risk_level"] = rk_to_lvl.get(int(dist_worst_lvl.get(dn, 0)), "Low")
+                else:
+                    fr["urban_gn_count"] = 0
+                    fr["urban_gn_elevated_count"] = 0
+            flash_rows.sort(key=lambda x: x["drainage_risk_score"], reverse=True)
+            _save_duckdb_table("urban_flash_flood_live", "urban_flash_flood_live.parquet", flash_rows, list(flash_rows[0].keys()))
 
         meta = {
             "districts": len(lightning_rows),

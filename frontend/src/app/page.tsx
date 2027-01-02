@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useCallback, useEffect, useState } from "react";
+import React, { useCallback, useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import {
   Activity,
@@ -52,6 +52,10 @@ export default function LankaWeatherLiveDashboard() {
   const [alertFilter, setAlertFilter] = useState<"ALL" | "CRITICAL" | "HIGH" | "ADVISORY">("ALL");
   const [alertsExpanded, setAlertsExpanded] = useState<boolean>(true);
   const [lastSyncedAt, setLastSyncedAt] = useState<string>("");
+  const [isInitialSyncing, setIsInitialSyncing] = useState<boolean>(true);
+  const gnFilterRef = useRef<string>("");
+  const gnDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const flashDebounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [activeMapHazard, setActiveMapHazard] = useState<HazardMapKey | null>(null);
   const [divModal, setDivModal] = useState<{
     open: boolean;
@@ -71,38 +75,165 @@ export default function LankaWeatherLiveDashboard() {
     items: [],
   });
 
-  const loadAllCards = useCallback(async (gnQuery = "") => {
-    const [w, gn, lr, bm, cyc, po, fr, eq, tsu, aq, ext] = await Promise.all([
-      apiGet("/api/v1/weather/current").catch(() => null),
-      apiGet(`/api/v1/analytics/gn-division?limit=250${gnQuery ? `&q=${encodeURIComponent(gnQuery)}` : ""}`).catch(() => null),
-      apiGet("/api/v1/hydrology/rivers").catch(() => null),
-      apiGet("/api/v1/hydrology/basin-models").catch(() => null),
-      apiGet("/api/v1/cyclone").catch(() => null),
-      apiGet("/api/v1/hazards/power-outages").catch(() => null),
-      apiGet("/api/v1/hazards/fires").catch(() => null),
-      apiGet("/api/v1/earthquakes").catch(() => null),
-      apiGet("/api/v1/tsunami").catch(() => null),
-      apiGet("/api/v1/air-quality").catch(() => null),
-      apiGet("/api/v1/hazards/extended/all").catch(() => null),
-    ]);
-    if (w) setWeather(w);
-    if (gn) setGnStats(gn);
-    if (lr) setLiveRivers(lr);
-    if (bm) setBasinModels(bm);
-    if (cyc) setCyclone(cyc);
-    if (po) setPowerOutages(po);
-    if (fr) setFires(fr);
-    if (eq) setEarthquakes(eq);
-    if (tsu) setTsunami(tsu);
-    if (aq) setAirQuality(aq);
-    if (ext) setExtendedHazards(ext);
-    setLastSyncedAt(formatSriLankaClockNow());
+  const DASH_CACHE_KEY = "sri_lanka_sos_dash_v2";
+  const DASH_CACHE_TTL_MS = 20 * 60 * 1000;
+
+  // Hydrate instant stale-while-revalidate snapshot from localStorage on first paint (<30ms)
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(DASH_CACHE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (!parsed || typeof parsed !== "object" || !parsed.savedAt) return;
+      if (Date.now() - Number(parsed.savedAt) > DASH_CACHE_TTL_MS) return;
+      if (parsed.weather) setWeather(parsed.weather);
+      if (parsed.gnStats) setGnStats(parsed.gnStats);
+      if (parsed.liveRivers) setLiveRivers(parsed.liveRivers);
+      if (parsed.basinModels) setBasinModels(parsed.basinModels);
+      if (parsed.cyclone) setCyclone(parsed.cyclone);
+      if (parsed.powerOutages) setPowerOutages(parsed.powerOutages);
+      if (parsed.fires) setFires(parsed.fires);
+      if (parsed.earthquakes) setEarthquakes(parsed.earthquakes);
+      if (parsed.tsunami) setTsunami(parsed.tsunami);
+      if (parsed.airQuality) setAirQuality(parsed.airQuality);
+      if (parsed.extendedHazards) setExtendedHazards(parsed.extendedHazards);
+      if (parsed.lastSyncedAt) setLastSyncedAt(`${parsed.lastSyncedAt} (cached)`);
+    } catch {
+      // ignore localStorage read/parse issues
+    }
   }, []);
 
-  // Auto-sync live feeds every 3 minutes.
+  // Progressive independent card hydration: every card renders the millisecond its own API returns (never blocked by the slowest endpoint)
+  const loadAllCards = useCallback(async (gnQuery = "") => {
+    const snap: Record<string, any> = {};
+    const persistSnapshot = () => {
+      try {
+        if (gnQuery) return;
+        const existingRaw = window.localStorage.getItem(DASH_CACHE_KEY);
+        const existing = existingRaw ? JSON.parse(existingRaw) : {};
+        const merged = { ...existing, ...snap, savedAt: Date.now(), lastSyncedAt: formatSriLankaClockNow() };
+        window.localStorage.setItem(DASH_CACHE_KEY, JSON.stringify(merged));
+      } catch {
+        // ignore quota errors
+      }
+    };
+
+    const jobs: Promise<void>[] = [
+      apiGet("/api/v1/weather/current")
+        .then((w) => {
+          if (w) {
+            setWeather(w);
+            snap.weather = w;
+          }
+        })
+        .catch(() => {}),
+      apiGet(`/api/v1/analytics/gn-division?limit=100${gnQuery ? `&q=${encodeURIComponent(gnQuery)}` : ""}`)
+        .then((gn) => {
+          if (gn) {
+            setGnStats(gn);
+            snap.gnStats = gn;
+          }
+        })
+        .catch(() => {}),
+      apiGet("/api/v1/hydrology/rivers")
+        .then((lr) => {
+          if (lr) {
+            setLiveRivers(lr);
+            snap.liveRivers = lr;
+          }
+        })
+        .catch(() => {}),
+      apiGet("/api/v1/hydrology/basin-models")
+        .then((bm) => {
+          if (bm) {
+            setBasinModels(bm);
+            snap.basinModels = bm;
+          }
+        })
+        .catch(() => {}),
+      apiGet("/api/v1/cyclone")
+        .then((cyc) => {
+          if (cyc) {
+            setCyclone(cyc);
+            snap.cyclone = cyc;
+          }
+        })
+        .catch(() => {}),
+      apiGet("/api/v1/hazards/power-outages")
+        .then((po) => {
+          if (po) {
+            setPowerOutages(po);
+            snap.powerOutages = po;
+          }
+        })
+        .catch(() => {}),
+      apiGet("/api/v1/hazards/fires")
+        .then((fr) => {
+          if (fr) {
+            setFires(fr);
+            snap.fires = fr;
+          }
+        })
+        .catch(() => {}),
+      apiGet("/api/v1/earthquakes")
+        .then((eq) => {
+          if (eq) {
+            setEarthquakes(eq);
+            snap.earthquakes = eq;
+          }
+        })
+        .catch(() => {}),
+      apiGet("/api/v1/tsunami")
+        .then((tsu) => {
+          if (tsu) {
+            setTsunami(tsu);
+            snap.tsunami = tsu;
+          }
+        })
+        .catch(() => {}),
+      apiGet("/api/v1/air-quality")
+        .then((aq) => {
+          if (aq) {
+            setAirQuality(aq);
+            snap.airQuality = aq;
+          }
+        })
+        .catch(() => {}),
+      apiGet("/api/v1/hazards/extended/all")
+        .then((ext) => {
+          if (ext) {
+            setExtendedHazards((prev: any) =>
+              prev?.aviation?.last_detected_at && !ext?.aviation?.last_detected_at
+                ? { ...ext, aviation: prev.aviation }
+                : ext
+            );
+            snap.extendedHazards = ext;
+          }
+        })
+        .catch(() => {}),
+    ];
+
+    await Promise.all(jobs);
+    setLastSyncedAt(formatSriLankaClockNow());
+    setIsInitialSyncing(false);
+    persistSnapshot();
+  }, []);
+
+  // Auto-sync live feeds every 3 minutes (never re-runs on search box keystrokes).
   // In production, browsers ONLY call Cloudflare-cached GET endpoints (backend APScheduler owns ingestion).
   useEffect(() => {
-    loadAllCards();
+    loadAllCards("");
+    // Fetch fresh Colombo FIR ADS-B aircraft in parallel without blocking /extended/all
+    const avWarmTimer = setTimeout(() => {
+      apiGet("/api/v1/hazards/extended/aviation")
+        .then((av) => {
+          if (av) {
+            setExtendedHazards((prev: any) => (prev ? { ...prev, aviation: av } : { aviation: av }));
+          }
+        })
+        .catch(() => {});
+    }, 400);
+
     const enableClientRefresh =
       process.env.NODE_ENV === "development" ||
       process.env.NEXT_PUBLIC_ENABLE_CLIENT_REFRESH === "true";
@@ -115,10 +246,13 @@ export default function LankaWeatherLiveDashboard() {
           apiPost("/api/v1/hazards/extended/refresh", {}).catch(() => null),
         ]);
       }
-      await loadAllCards(gnFilter);
+      await loadAllCards(gnFilterRef.current);
     }, 180_000);
-    return () => clearInterval(timer);
-  }, [loadAllCards, gnFilter]);
+    return () => {
+      clearTimeout(avWarmTimer);
+      clearInterval(timer);
+    };
+  }, [loadAllCards]);
 
   // Dedicated 30-second live auto-refresh for Colombo FIR (VCCF) Aircraft Emergencies
   useEffect(() => {
@@ -525,8 +659,12 @@ export default function LankaWeatherLiveDashboard() {
 
           <div className="flex items-center gap-2 shrink-0">
             <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-emerald-950/60 border border-emerald-500/30 text-[11px] sm:text-xs text-emerald-300 font-medium">
-              <span className="w-2 h-2 rounded-full bg-emerald-400 animate-pulse" />
-              Auto-Sync Live {lastSyncedAt ? `• ${lastSyncedAt}` : ""}
+              <span className={`w-2 h-2 rounded-full ${isInitialSyncing ? "bg-sky-400 animate-ping" : "bg-emerald-400 animate-pulse"}`} />
+              {isInitialSyncing && !lastSyncedAt
+                ? "Loading live feeds..."
+                : isInitialSyncing
+                ? `Refreshing live • ${lastSyncedAt}`
+                : `Auto-Sync Live${lastSyncedAt ? ` • ${lastSyncedAt}` : ""}`}
             </span>
           </div>
         </div>
@@ -853,9 +991,13 @@ export default function LankaWeatherLiveDashboard() {
                 onChange={(e) => {
                   const val = e.target.value;
                   setGnFilter(val);
-                  apiGet(`/api/v1/analytics/gn-division?limit=250${val ? `&q=${encodeURIComponent(val)}` : ""}`)
-                    .then(setGnStats)
-                    .catch(() => {});
+                  gnFilterRef.current = val;
+                  if (gnDebounceRef.current) clearTimeout(gnDebounceRef.current);
+                  gnDebounceRef.current = setTimeout(() => {
+                    apiGet(`/api/v1/analytics/gn-division?limit=100${val ? `&q=${encodeURIComponent(val)}` : ""}`)
+                      .then(setGnStats)
+                      .catch(() => {});
+                  }, 250);
                 }}
                 placeholder="Search any of 14,043 GN divisions..."
                 className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-rose-400"
@@ -1133,7 +1275,7 @@ export default function LankaWeatherLiveDashboard() {
                     </span>
                   </h2>
                   <p className="text-[11px] text-slate-400">
-                    Moon-Free BRDF Black Marble ({powerOutages?.viirs_image_date ?? "—"}) vs. 3-Wk Baseline • 01:30 AM Clear-Sky QC
+                    Dual-Sat NOAA-20 + NOAA-21 VIIRS BRDF ({powerOutages?.viirs_image_date ?? "—"}) • 4-Wk Stability &amp; 01:30 AM Clear-Sky QC
                   </p>
                 </div>
               </div>
@@ -1730,13 +1872,13 @@ export default function LankaWeatherLiveDashboard() {
                 </div>
                 <div>
                   <h2 className="text-sm font-semibold text-white flex items-center gap-2">
-                    Urban Flash Flood ({(extendedHazards?.urban_flash_flood?.gn_total ?? 14043).toLocaleString()} GN Divisions)
+                    Urban Flash Flood ({(extendedHazards?.urban_flash_flood?.gn_total ?? 3739).toLocaleString()} Urban GNs Only)
                     <span className="text-[10px] font-normal px-1.5 py-0.5 rounded bg-slate-800 text-sky-300 inline-flex items-center gap-1 group-hover:bg-sky-500/20">
                       <MapPin className="w-3 h-3" /> Map
                     </span>
                   </h2>
                   <p className="text-[11px] text-slate-400">
-                    SCS-CN + {extendedHazards?.ground_rainfall?.summary?.active_gauges ?? 380}+ Live Ground Gauges (NBRO + Met Dept) + Tide Lock
+                    Villages Excluded (Built-Up &ge;15% or &ge;1,500/km²) • SCS-CN + {extendedHazards?.ground_rainfall?.summary?.active_gauges ?? 380}+ Live Gauges + Tide Lock
                   </p>
                 </div>
               </div>
@@ -1768,15 +1910,18 @@ export default function LankaWeatherLiveDashboard() {
                 onChange={(e) => {
                   const val = e.target.value;
                   setFlashGnFilter(val);
+                  if (flashDebounceRef.current) clearTimeout(flashDebounceRef.current);
                   if (!val.trim()) {
                     setFlashGnItems(null);
                     return;
                   }
-                  apiGet(`/api/v1/hazards/extended/urban-flash-flood/gn?limit=150&q=${encodeURIComponent(val)}`)
-                    .then((res: any) => setFlashGnItems(res?.items || []))
-                    .catch(() => {});
+                  flashDebounceRef.current = setTimeout(() => {
+                    apiGet(`/api/v1/hazards/extended/urban-flash-flood/gn?limit=120&q=${encodeURIComponent(val)}`)
+                      .then((res: any) => setFlashGnItems(res?.items || []))
+                      .catch(() => {});
+                  }, 250);
                 }}
-                placeholder="Search any of 14,043 GN divisions for flash flood risk..."
+                placeholder="Search urban/town GN divisions (villages excluded)..."
                 className="w-full rounded-lg bg-slate-950 border border-slate-700 px-3 py-1.5 text-xs text-white focus:outline-none focus:border-cyan-400"
               />
             </div>

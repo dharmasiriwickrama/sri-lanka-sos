@@ -11,6 +11,8 @@ from __future__ import annotations
 
 from datetime import datetime, timedelta, timezone
 import json
+import threading
+import time
 from typing import Any
 from fastapi import APIRouter, Query
 import httpx
@@ -28,6 +30,26 @@ router = APIRouter(prefix="/hazards/extended", tags=["Extended Multi-Hazard Inte
 
 COLOMBO_FIR_AIRSPACE_URL = "https://radar.cricoracle.site/api/sri-lanka/airspace-summary"
 _AVIATION_CACHE: dict[str, Any] = {"fetched_at": None, "data": None}
+_AVIATION_BG_LOCK = threading.Lock()
+_AVIATION_BG_RUNNING = False
+_EXTENDED_ALL_CACHE: dict[str, Any] = {"ts": 0.0, "data": None}
+_URBAN_GN_HAS_BUILTUP_COL: dict[str, Any] = {"checked_at": 0.0, "has_col": False}
+
+
+def _urban_gn_where_sql() -> str:
+    """Defensive runtime filter ensuring ONLY Urban / Town GNs (never rural villages) appear in Urban Flash Flood."""
+    now_m = time.monotonic()
+    if (now_m - float(_URBAN_GN_HAS_BUILTUP_COL["checked_at"])) > 120.0:
+        try:
+            cols = query_dicts("DESCRIBE urban_flash_flood_gn_live")
+            col_names = {str(c.get("column_name") or "").lower() for c in cols}
+            _URBAN_GN_HAS_BUILTUP_COL["has_col"] = "esa_builtup_pct" in col_names
+        except Exception:
+            _URBAN_GN_HAS_BUILTUP_COL["has_col"] = False
+        _URBAN_GN_HAS_BUILTUP_COL["checked_at"] = now_m
+    if _URBAN_GN_HAS_BUILTUP_COL["has_col"]:
+        return "(COALESCE(esa_builtup_pct, 0) >= 15.0 OR COALESCE(pop_density_km2, 0) >= 1500.0 OR recurring_hotspot = TRUE)"
+    return "(COALESCE(pop_density_km2, 0) >= 1500.0 OR recurring_hotspot = TRUE)"
 
 
 def _ds_meta(slug: str) -> dict[str, Any]:
@@ -142,15 +164,19 @@ def reservoir_spillway_risk() -> dict[str, Any]:
 
 
 @router.get("/urban-flash-flood")
-def urban_flash_flood_risk() -> dict[str, Any]:
+def urban_flash_flood_risk(limit: int = Query(default=100, ge=1, le=500)) -> dict[str, Any]:
+    urban_cond = _urban_gn_where_sql()
     rows = _safe_query("SELECT * FROM urban_flash_flood_live ORDER BY drainage_risk_score DESC")
-    gn_rows = _safe_query("SELECT * FROM urban_flash_flood_gn_live ORDER BY drainage_risk_score DESC, urban_runoff_3h_mm DESC, pop_density_km2 DESC LIMIT 150")
+    gn_rows = _safe_query(
+        f"SELECT * FROM urban_flash_flood_gn_live WHERE {urban_cond} "
+        f"ORDER BY drainage_risk_score DESC, urban_runoff_3h_mm DESC, pop_density_km2 DESC LIMIT {int(limit)}"
+    )
     gn_stats = _safe_query(
         "SELECT COUNT(*) AS total, "
         "SUM(CASE WHEN risk_level IN ('Moderate','High','Extreme') THEN 1 ELSE 0 END) AS elevated, "
         "SUM(CASE WHEN risk_level IN ('High','Extreme') THEN 1 ELSE 0 END) AS high_extreme, "
         "SUM(CASE WHEN risk_level = 'Extreme' THEN 1 ELSE 0 END) AS extreme_only "
-        "FROM urban_flash_flood_gn_live"
+        f"FROM urban_flash_flood_gn_live WHERE {urban_cond}"
     )
     gn_total = int(gn_stats[0]["total"]) if gn_stats else 0
     gn_elev = int(gn_stats[0]["elevated"] or 0) if gn_stats else 0
@@ -162,8 +188,9 @@ def urban_flash_flood_risk() -> dict[str, Any]:
         {"total_gauges": 0, "active_gauges": 0, "districts_covered": 0, "sources": []},
     )
     return {
-        "product_type": "urban_flash_flood_drainage_overflow_gn_level",
+        "product_type": "urban_flash_flood_drainage_overflow_urban_gn_only",
         "is_official_warning": False,
+        "urban_only_filter": "ESA WorldCover Built-Up >= 15% OR Pop. Density >= 1,500/km2 OR Municipal Drainage Hotspot (Villages Excluded)",
         "last_detected_at": rows[0]["last_detected_at"] if rows else st["last_updated_at"],
         "last_updated_at": st["last_updated_at"],
         "elevated_count": sum(1 for r in rows if r.get("risk_level") in ("Moderate", "High", "Extreme")),
@@ -176,8 +203,8 @@ def urban_flash_flood_risk() -> dict[str, Any]:
         "gn_items": gn_rows,
         "ground_rain_summary": gr_summary,
         "disclaimer": (
-            "14,043-GN Urban SCS-CN runoff fused with ~380+ live ground rain gauges (NBRO + Met Dept ARG/3h + Navy/Irrig), "
-            "75-pt hourly rain grid, coastal high-tide outfall lock, river backwater & local HAND. NOT an official municipal flood warning."
+            "Urban/Town GNs only (rural villages excluded; ESA built-up >= 15% or >= 1,500/km2) — Urban SCS-CN runoff fused with "
+            "live ground rain gauges (NBRO + Met Dept ARG/3h + Navy/Irrig), 75-pt hourly rain grid, coastal tide lock, river backwater & 30m HAND."
         ),
     }
 
@@ -186,10 +213,10 @@ def urban_flash_flood_risk() -> dict[str, Any]:
 def urban_flash_flood_gn(
     q: str | None = Query(default=None),
     district: str | None = Query(default=None),
-    limit: int = Query(default=150, ge=1, le=500),
+    limit: int = Query(default=120, ge=1, le=500),
 ) -> dict[str, Any]:
-    """Search Urban Flash Flood / Drainage Overflow risk across all 14,043 Sri Lanka GN divisions."""
-    where_clauses: list[str] = []
+    """Search Urban Flash Flood / Drainage Overflow risk across Urban & Town GN divisions only (villages excluded)."""
+    where_clauses: list[str] = [_urban_gn_where_sql()]
     params: list[Any] = []
     if district:
         where_clauses.append("LOWER(district) = LOWER(?)")
@@ -198,7 +225,7 @@ def urban_flash_flood_gn(
         pat = f"%{q.strip().lower()}%"
         where_clauses.append("(LOWER(gn_division) LIKE ? OR LOWER(ds_division) LIKE ? OR LOWER(district) LIKE ?)")
         params.extend([pat, pat, pat])
-    where_sql = f"WHERE {' AND '.join(where_clauses)}" if where_clauses else ""
+    where_sql = f"WHERE {' AND '.join(where_clauses)}"
     try:
         items = query_dicts(
             f"SELECT * FROM urban_flash_flood_gn_live {where_sql} ORDER BY drainage_risk_score DESC, urban_runoff_3h_mm DESC, pop_density_km2 DESC LIMIT ?",
@@ -207,7 +234,7 @@ def urban_flash_flood_gn(
     except Exception:
         items = []
     return {
-        "product_type": "urban_flash_flood_gn_search",
+        "product_type": "urban_flash_flood_gn_search_urban_only",
         "is_official_warning": False,
         "count": len(items),
         "items": items,
@@ -290,19 +317,39 @@ def space_weather_storms() -> dict[str, Any]:
     }
 
 
-@router.get("/aviation")
-def colombo_fir_airspace_emergencies() -> dict[str, Any]:
-    """Live Colombo FIR (VCCF) Sri Lanka Air Traffic Control Region aircraft emergencies & airspace alerts."""
-    now = datetime.now(timezone.utc)
-    if (
-        _AVIATION_CACHE["fetched_at"] is not None
-        and (now - _AVIATION_CACHE["fetched_at"]).total_seconds() < 30
-        and _AVIATION_CACHE["data"] is not None
-    ):
-        return _AVIATION_CACHE["data"]
+def _empty_aviation_payload(now: datetime, err_msg: str | None = None) -> dict[str, Any]:
+    out: dict[str, Any] = {
+        "product_type": "colombo_fir_airspace_emergencies",
+        "is_official_warning": False,
+        "region": "Colombo FIR (VCCF) - Sri Lanka Air Traffic Control Region",
+        "fir_code": "VCCF",
+        "last_detected_at": None,
+        "last_updated_at": now.isoformat(),
+        "summary": {
+            "total_aircraft": 0,
+            "on_ground": 0,
+            "airborne": 0,
+            "missed_signals": 0,
+            "severe_weather_warning": 0,
+            "radio_disturbances": 0,
+            "emergencies_and_alerts": 0,
+        },
+        "on_ground": {"count": 0, "flight_numbers": [], "aircraft": []},
+        "airborne": {"count": 0, "flight_numbers": [], "aircraft": []},
+        "missed_signals": {"count": 0, "flight_numbers": [], "aircraft": []},
+        "severe_weather_warning": {"count": 0, "flight_numbers": [], "aircraft": []},
+        "radio_disturbances": {"count": 0, "flight_numbers": [], "aircraft": []},
+        "emergencies_and_alerts": {"count": 0, "flight_numbers": [], "aircraft": []},
+    }
+    if err_msg:
+        out["error"] = err_msg
+    return out
 
+
+def _refresh_aviation_sync(timeout_s: float = 6.0) -> dict[str, Any]:
+    now = datetime.now(timezone.utc)
     try:
-        r = httpx.get(COLOMBO_FIR_AIRSPACE_URL, timeout=12.0, follow_redirects=True)
+        r = httpx.get(COLOMBO_FIR_AIRSPACE_URL, timeout=timeout_s, follow_redirects=True)
         r.raise_for_status()
         raw = r.json()
         ts_utc = raw.get("timestamp_utc") or now.isoformat()
@@ -328,30 +375,49 @@ def colombo_fir_airspace_emergencies() -> dict[str, Any]:
     except Exception as exc:
         if _AVIATION_CACHE["data"] is not None:
             return _AVIATION_CACHE["data"]
-        return {
-            "product_type": "colombo_fir_airspace_emergencies",
-            "is_official_warning": False,
-            "region": "Colombo FIR (VCCF) - Sri Lanka Air Traffic Control Region",
-            "fir_code": "VCCF",
-            "last_detected_at": None,
-            "last_updated_at": now.isoformat(),
-            "error": str(exc),
-            "summary": {
-                "total_aircraft": 0,
-                "on_ground": 0,
-                "airborne": 0,
-                "missed_signals": 0,
-                "severe_weather_warning": 0,
-                "radio_disturbances": 0,
-                "emergencies_and_alerts": 0,
-            },
-            "on_ground": {"count": 0, "flight_numbers": [], "aircraft": []},
-            "airborne": {"count": 0, "flight_numbers": [], "aircraft": []},
-            "missed_signals": {"count": 0, "flight_numbers": [], "aircraft": []},
-            "severe_weather_warning": {"count": 0, "flight_numbers": [], "aircraft": []},
-            "radio_disturbances": {"count": 0, "flight_numbers": [], "aircraft": []},
-            "emergencies_and_alerts": {"count": 0, "flight_numbers": [], "aircraft": []},
-        }
+        return _empty_aviation_payload(now, str(exc))
+
+
+def _trigger_aviation_bg_refresh() -> None:
+    """Single-flight non-blocking refresh of external aviation feed so /extended/all never blocks initial page load."""
+    global _AVIATION_BG_RUNNING
+    with _AVIATION_BG_LOCK:
+        if _AVIATION_BG_RUNNING:
+            return
+        _AVIATION_BG_RUNNING = True
+
+    def _worker() -> None:
+        global _AVIATION_BG_RUNNING
+        try:
+            _refresh_aviation_sync(timeout_s=6.0)
+        finally:
+            with _AVIATION_BG_LOCK:
+                _AVIATION_BG_RUNNING = False
+
+    threading.Thread(target=_worker, name="vccf-aviation-bg", daemon=True).start()
+
+
+def _get_aviation_nonblocking() -> dict[str, Any]:
+    now = datetime.now(timezone.utc)
+    fetched = _AVIATION_CACHE["fetched_at"]
+    if fetched is None or (now - fetched).total_seconds() >= 30:
+        _trigger_aviation_bg_refresh()
+    if _AVIATION_CACHE["data"] is not None:
+        return _AVIATION_CACHE["data"]
+    return _empty_aviation_payload(now)
+
+
+@router.get("/aviation")
+def colombo_fir_airspace_emergencies() -> dict[str, Any]:
+    """Live Colombo FIR (VCCF) Sri Lanka Air Traffic Control Region aircraft emergencies & airspace alerts."""
+    now = datetime.now(timezone.utc)
+    if (
+        _AVIATION_CACHE["fetched_at"] is not None
+        and (now - _AVIATION_CACHE["fetched_at"]).total_seconds() < 30
+        and _AVIATION_CACHE["data"] is not None
+    ):
+        return _AVIATION_CACHE["data"]
+    return _refresh_aviation_sync(timeout_s=6.0)
 
 
 @router.get("/ground-rainfall")
@@ -398,23 +464,39 @@ def unified_ground_rainfall(
 
 @router.get("/all")
 def all_extended_hazards() -> dict[str, Any]:
-    """Single-call bundle returning all extended live hazards for the dashboard."""
-    return {
+    """Single-call bundle returning all extended live hazards for the dashboard (45s TTL cache, non-blocking aviation)."""
+    now_m = time.monotonic()
+    cached = _EXTENDED_ALL_CACHE["data"]
+    if cached is not None and (now_m - float(_EXTENDED_ALL_CACHE["ts"])) < 45.0:
+        # Refresh aviation pointer if background thread has populated newer ADS-B data
+        av_now = _get_aviation_nonblocking()
+        if av_now is not cached.get("aviation"):
+            cached = {**cached, "aviation": av_now}
+            _EXTENDED_ALL_CACHE["data"] = cached
+        return cached
+
+    bundle = {
         "lightning": lightning_risk(),
         "reservoir_spillway": reservoir_spillway_risk(),
-        "urban_flash_flood": urban_flash_flood_risk(),
+        "urban_flash_flood": urban_flash_flood_risk(limit=100),
         "coastal_waves": coastal_waves_risk(),
         "coastal_erosion": coastal_erosion_marine_watch(),
         "dengue": dengue_climate_risk(q=None, district=None, limit=350),
         "space_weather": space_weather_storms(),
-        "aviation": colombo_fir_airspace_emergencies(),
+        "aviation": _get_aviation_nonblocking(),
         "ground_rainfall": unified_ground_rainfall(district=None, basin=None, limit=40),
     }
+    _EXTENDED_ALL_CACHE["ts"] = now_m
+    _EXTENDED_ALL_CACHE["data"] = bundle
+    return bundle
 
 
 @router.post("/refresh")
 def refresh_extended_hazards() -> dict[str, Any]:
     """Manually refresh all 7 extended live hazard feeds."""
+    _EXTENDED_ALL_CACHE["ts"] = 0.0
+    _EXTENDED_ALL_CACHE["data"] = None
+    _URBAN_GN_HAS_BUILTUP_COL["checked_at"] = 0.0
     return run_all_extended_hazards()
 
 
@@ -446,8 +528,10 @@ def affected_gn_divisions(
                     }
                 )
     elif h == "urban_flash_flood":
+        urban_cond = _urban_gn_where_sql()
         rows = _safe_query(
-            f"SELECT * FROM urban_flash_flood_gn_live WHERE risk_level IN ('Extreme','High','Moderate') ORDER BY drainage_risk_score DESC, urban_runoff_3h_mm DESC LIMIT {int(limit)}"
+            f"SELECT * FROM urban_flash_flood_gn_live WHERE {urban_cond} AND risk_level IN ('Extreme','High','Moderate') "
+            f"ORDER BY drainage_risk_score DESC, urban_runoff_3h_mm DESC LIMIT {int(limit)}"
         )
         for r in rows:
             items.append(

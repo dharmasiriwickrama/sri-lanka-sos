@@ -6,6 +6,7 @@ from pathlib import Path
 import json
 import math
 import re
+import time
 from typing import Any
 from fastapi import APIRouter, HTTPException, Query
 from fastapi.responses import JSONResponse
@@ -28,6 +29,20 @@ from pipeline.hydrology_ingest import run_all_hydrology_ingestion
 
 SLST = timezone(timedelta(hours=5, minutes=30))
 _GN_MASTER_CACHE: dict[str, Any] = {"mtime": None, "df": None}
+_BASIN_SUMMARY_CACHE: dict[str, tuple[float, dict[str, Any]]] = {}
+_BASIN_MODELS_TTL_CACHE: dict[str, Any] = {"ts": 0.0, "data": None}
+
+
+def _read_cached_json(path: Path) -> dict[str, Any]:
+    key = str(path)
+    mt = path.stat().st_mtime
+    hit = _BASIN_SUMMARY_CACHE.get(key)
+    if hit is not None and hit[0] == mt:
+        return hit[1]
+    with open(path, "r", encoding="utf-8") as fh:
+        obj = json.load(fh)
+    _BASIN_SUMMARY_CACHE[key] = (mt, obj)
+    return obj
 
 
 def _load_gn_master_df():
@@ -748,12 +763,15 @@ def live_30m_basin_models() -> dict[str, Any]:
     Runs in <15 MB RAM on Render Free Tier with zero GEE/OSM rate limits; refreshed monthly or on-demand
     by the GitHub Actions workflow `.github/workflows/update-flood-basins.yml`.
     """
+    now_mono = time.monotonic()
+    if _BASIN_MODELS_TTL_CACHE["data"] is not None and (now_mono - float(_BASIN_MODELS_TTL_CACHE["ts"])) < 45.0:
+        return _BASIN_MODELS_TTL_CACHE["data"]
+
     index_path = _BASINS_DATA_DIR / "index.json"
     if not index_path.exists():
         return {"count": 0, "updated_at_utc": None, "basins": []}
 
-    with open(index_path, "r", encoding="utf-8") as fh:
-        index_data = json.load(fh)
+    index_data = _read_cached_json(index_path)
 
     try:
         live_gauges = query_dicts("SELECT * FROM river_gauges_live")
@@ -781,8 +799,7 @@ def live_30m_basin_models() -> dict[str, Any]:
         summary_path = _BASINS_DATA_DIR / bkey / "basin_summary.json"
         if not summary_path.exists():
             continue
-        with open(summary_path, "r", encoding="utf-8") as fh:
-            bundle = json.load(fh)
+        bundle = _read_cached_json(summary_path)
 
         ref_gauge_cfg = bundle.get("river_gauge", {})
         baseflow = float(ref_gauge_cfg.get("baseflow_m", 2.0))
@@ -909,7 +926,7 @@ def live_30m_basin_models() -> dict[str, Any]:
     glofas_corridors = glofas_bundle.get("corridors") or {}
     corridors_out = _build_river_corridors(basins_out, glofas_corridors)
 
-    return {
+    result_payload = {
         "count": len(basins_out),
         "corridors_count": len(corridors_out),
         "updated_at_utc": index_data.get("updated_at_utc"),
@@ -921,6 +938,9 @@ def live_30m_basin_models() -> dict[str, Any]:
         "river_corridors": corridors_out,
         "basins": basins_out,
     }
+    _BASIN_MODELS_TTL_CACHE["ts"] = time.monotonic()
+    _BASIN_MODELS_TTL_CACHE["data"] = result_payload
+    return result_payload
 
 
 @router.get("/glofas-7day")

@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import logging
+import queue
 import threading
 import time
 from contextlib import asynccontextmanager
@@ -10,6 +11,7 @@ from typing import Any
 
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.middleware.gzip import GZipMiddleware
 from fastapi.responses import JSONResponse
 
 from app.config import settings
@@ -120,6 +122,46 @@ app = FastAPI(
     lifespan=lifespan,
 )
 
+_USAGE_LOG_QUEUE: "queue.Queue[dict[str, Any]]" = queue.Queue(maxsize=2000)
+_USAGE_WRITER_STARTED = False
+_USAGE_WRITER_LOCK = threading.Lock()
+
+
+def _usage_log_writer_loop() -> None:
+    """Single-writer background thread for ApiUsageLog so concurrent GET bursts never contend on SQLite locks."""
+    while True:
+        item = _USAGE_LOG_QUEUE.get()
+        batch = [item]
+        try:
+            while len(batch) < 25:
+                batch.append(_USAGE_LOG_QUEUE.get_nowait())
+        except queue.Empty:
+            pass
+        db = SessionLocal()
+        try:
+            for rec in batch:
+                db.add(ApiUsageLog(**rec))
+            db.commit()
+        except Exception:
+            db.rollback()
+        finally:
+            db.close()
+
+
+def _enqueue_api_usage(rec: dict[str, Any]) -> None:
+    global _USAGE_WRITER_STARTED
+    if not _USAGE_WRITER_STARTED:
+        with _USAGE_WRITER_LOCK:
+            if not _USAGE_WRITER_STARTED:
+                threading.Thread(target=_usage_log_writer_loop, name="sqlite-usage-log", daemon=True).start()
+                _USAGE_WRITER_STARTED = True
+    try:
+        _USAGE_LOG_QUEUE.put_nowait(rec)
+    except queue.Full:
+        pass
+
+
+app.add_middleware(GZipMiddleware, minimum_size=1000)
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.effective_cors_origins,
@@ -207,24 +249,17 @@ async def api_security_and_usage_middleware(request: Request, call_next):
             response.headers["CDN-Cache-Control"] = "public, max-age=180, stale-while-revalidate=120"
 
     if request.url.path.startswith(settings.api_prefix):
-        db = SessionLocal()
-        try:
-            db.add(
-                ApiUsageLog(
-                    api_key_id=api_key_id,
-                    user_id=user_id,
-                    endpoint=request.url.path,
-                    method=request.method,
-                    status_code=response.status_code,
-                    latency_ms=latency_ms,
-                    client_ip=client_ip,
-                )
-            )
-            db.commit()
-        except Exception:
-            db.rollback()
-        finally:
-            db.close()
+        _enqueue_api_usage(
+            {
+                "api_key_id": api_key_id,
+                "user_id": user_id,
+                "endpoint": request.url.path,
+                "method": request.method,
+                "status_code": response.status_code,
+                "latency_ms": latency_ms,
+                "client_ip": client_ip,
+            }
+        )
 
     return response
 

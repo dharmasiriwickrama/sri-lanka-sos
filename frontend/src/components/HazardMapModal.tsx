@@ -56,6 +56,11 @@ interface SelectedFeatureInfo {
   subtitle: string;
   severity?: string;
   trend?: string;
+  detectedAtSlst?: string;
+  dualSatelliteConfirmed?: boolean;
+  confidenceTier?: string;
+  gnDivisions?: { gn: string; ds: string; district: string }[];
+  gnCount?: number;
   waterLevel?: number | null;
   alertLevel?: number | null;
   minorLevel?: number | null;
@@ -103,8 +108,8 @@ const HAZARD_META: Record<
     defaultBasemap: "satellite",
   },
   power: {
-    title: "Power Blackout Areas — NASA NOAA-20 VIIRS Satellite (610m)",
-    subtitle: "Real satellite-extracted blackout & dimmed areas (BRDF moon-free VIIRS + 01:30 AM clear-sky QC)",
+    title: "Power Blackout Areas — Dual-Sat NASA VIIRS (610m)",
+    subtitle: "Satellite blackout & dimmed areas only (NOAA-20 + NOAA-21 BRDF, 4-wk stability & 01:30 AM clear-sky QC)",
     center: [80.72, 7.85],
     zoom: 7.1,
     defaultBasemap: "viirs_night",
@@ -145,8 +150,8 @@ const HAZARD_META: Record<
     defaultBasemap: "osm",
   },
   urban_flash_flood: {
-    title: "Urban Flash Flood & Drainage Overflow Risk — Sri Lanka",
-    subtitle: "Peak 1h & 3h intense rainfall (mm) intersected with flat urban lowland GN divisions",
+    title: "Urban Flash Flood & Drainage Overflow — Urban GNs Only",
+    subtitle: "Urban & town GN divisions only (villages excluded; built-up >=15% or >=1,500/km²) + live ground gauges",
     center: [80.72, 7.85],
     zoom: 7.0,
     defaultBasemap: "osm",
@@ -336,42 +341,7 @@ function buildGeoJsonForHazard(hazard: HazardMapKey, data: HazardMapModalProps["
       });
     }
   } else if (hazard === "power") {
-    for (const p of data.powerOutages?.items || []) {
-      if (p.lat == null || p.lon == null) continue;
-      const st = String(p.outage_proxy_status || "");
-      const color =
-        st === "possible_outage_drop"
-          ? "#ef4444"
-          : st === "dimmed_watch"
-          ? "#f59e0b"
-          : st === "cloud_obscured"
-          ? "#94a3b8"
-          : "#22c55e";
-      const rows: [string, string][] = [
-        ["GN Division", String(p.gn_division ?? "—")],
-        ["DS Division", String(p.ds_division ?? "—")],
-        ["District", String(p.district ?? "—")],
-        ["Satellite Blackout Area", p.blackout_area_km2 != null ? `${Number(p.blackout_area_km2).toFixed(2)} km² (${p.blackout_zones_count ?? 0} zones)` : "0.00 km²"],
-        ["Dimmed Area", p.dimmed_area_km2 != null ? `${Number(p.dimmed_area_km2).toFixed(2)} km²` : "0.00 km²"],
-        ["NTL (Now / Base)", `${p.latest_ntl_dn ?? "—"} / ${p.baseline_ntl_dn ?? "—"} DN`],
-        ["Radiance Drop", p.radiance_drop_pct != null ? `${p.radiance_drop_pct}%` : "—"],
-        ["01:30 AM Cloud Cover", `${p.current_cloud_cover_pct ?? "—"}%`],
-        ["Likely Cause", String(p.likely_cause ?? "—")],
-        ["Status", st],
-      ];
-      features.push({
-        type: "Feature",
-        geometry: { type: "Point", coordinates: [Number(p.lon), Number(p.lat)] },
-        properties: {
-          color,
-          radius: st === "possible_outage_drop" ? 7.5 : st === "dimmed_watch" ? 6.5 : 5,
-          title: `${p.district} District — VIIRS Station`,
-          subtitle: `${p.gn_division ?? "—"} • ${p.ds_division ?? "—"} DS`,
-          metrics_json: JSON.stringify(rows.map(([label, value]) => ({ label, value }))),
-          html: popupHtml(`${p.district} District — VIIRS Station`, `${p.gn_division ?? "—"} • ${p.ds_division ?? "—"} DS`, rows.slice(0, 7)),
-        },
-      });
-    }
+    // Power Blackout map strictly renders satellite-extracted blackout & dimmed AREA polygons ONLY (zero dot indicators).
   } else if (hazard === "air_quality") {
     for (const a of data.airQuality?.items || []) {
       if (a.lat == null || a.lon == null) continue;
@@ -702,21 +672,46 @@ function enrichFloodFootprints(fpGeo: any): GeoJSON.FeatureCollection {
 }
 
 function enrichPowerOutageAreas(rawGeo: any): GeoJSON.FeatureCollection {
+  const sum = rawGeo?.summary || {};
   const feats = (rawGeo?.features || []).map((f: any) => {
     const p = f.properties || {};
     const st = String(p.status || "possible_outage_drop");
     const isOutage = st === "possible_outage_drop";
     const isDimmed = st === "dimmed_watch";
+    const detectedSlst = String(
+      p.detected_at_slst || sum.detected_at_slst || (p.viirs_image_date ? `${p.viirs_image_date} (~01:30 AM SLST)` : "—")
+    );
+    const gnDetails: { gn: string; ds: string; district: string }[] = Array.isArray(p.gn_divisions_detail)
+      ? p.gn_divisions_detail
+      : typeof p.affected_gns === "string" && p.affected_gns.trim()
+      ? p.affected_gns
+          .split(",")
+          .map((nm: string) => nm.trim())
+          .filter((nm: string) => nm && !nm.startsWith("(+"))
+          .map((nm: string) => ({ gn: nm, ds: String(p.ds_division ?? "—"), district: String(p.district ?? "—") }))
+      : p.gn_division
+      ? [{ gn: String(p.gn_division), ds: String(p.ds_division ?? "—"), district: String(p.district ?? "—") }]
+      : [];
+    const gnCount = Number(p.gn_count || gnDetails.length || 0);
+    const dualConfirmed = Boolean(p.dual_satellite_confirmed);
+    const n20Drop = p.noaa20_drop_pct ?? p.mean_radiance_drop_pct;
+    const n21Drop = p.noaa21_drop_pct;
     const rows: [string, string][] = [
       ["Extracted Area", `${Number(p.area_km2 ?? 0).toFixed(2)} km² (${p.pixel_count ?? 0} VIIRS px)`],
-      ["Affected GNs", String(p.affected_gns || p.gn_division || "—")],
       ["DS / District", `${p.ds_division ?? "—"} DS • ${p.district ?? "—"}`],
-      ["Mean / Peak Light Drop", `-${p.mean_radiance_drop_pct ?? "—"}% (Peak -${p.peak_radiance_drop_pct ?? "—"}%)`],
+      [
+        "NOAA-20 / NOAA-21 Drop",
+        n21Drop != null
+          ? `-${n20Drop ?? "—"}% / -${n21Drop}% (Peak -${p.peak_radiance_drop_pct ?? "—"}%)`
+          : `-${n20Drop ?? "—"}% (Peak -${p.peak_radiance_drop_pct ?? "—"}%)`,
+      ],
       ["BRDF NTL (Now / Base)", `${p.latest_ntl_dn ?? "—"} / ${p.baseline_ntl_dn ?? "—"} DN`],
       ["01:30 AM Clear-Sky QC", `${p.clear_sky_confidence_pct ?? "—"}%`],
-      ["Detection Confidence", `${p.outage_confidence_pct ?? "—"}%`],
+      ...(p.baseline_stability_pct != null
+        ? ([["4-Wk Baseline Stability", `${p.baseline_stability_pct}% (Z=${p.z_score_drop ?? "—"})`]] as [string, string][])
+        : []),
+      ["Detection Confidence", `${p.outage_confidence_pct ?? "—"}% (${p.confidence_tier || (dualConfirmed ? "Dual-Sat" : "Single-Sat")})`],
       ["Likely Cause", String(p.likely_cause ?? "—")],
-      ["VIIRS Overpass Date", `${p.viirs_image_date ?? "—"} (~01:30 SLST)`],
     ];
     const title = isOutage
       ? `Blackout Area — ${p.gn_division ?? p.district}`
@@ -730,9 +725,13 @@ function enrichPowerOutageAreas(rawGeo: any): GeoJSON.FeatureCollection {
         ...p,
         title,
         subtitle,
+        detected_at_slst: detectedSlst,
+        dual_satellite_confirmed: dualConfirmed,
+        confidence_tier: String(p.confidence_tier || (dualConfirmed ? "Dual-Satellite Confirmed" : "Single-Satellite")),
+        gn_count: gnCount,
+        gn_divisions_detail_json: JSON.stringify(gnDetails),
         google_severity: isOutage ? "DANGER" : isDimmed ? "WARNING" : "NORMAL",
         metrics_json: JSON.stringify(rows.map(([label, value]) => ({ label, value }))),
-        html: popupHtml(title, subtitle, rows.slice(0, 7)),
       },
     };
   });
@@ -748,6 +747,8 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
   const [basemap, setBasemap] = useState<"osm" | "viirs_night" | "satellite" | "optical_water">("osm");
   const [selected, setSelected] = useState<SelectedFeatureInfo | null>(null);
   const [powerAreaSummary, setPowerAreaSummary] = useState<any>(null);
+  const [powerAreasLoaded, setPowerAreasLoaded] = useState<boolean>(false);
+  const [powerAreasCount, setPowerAreasCount] = useState<number>(0);
   const [showPowerCloudMask, setShowPowerCloudMask] = useState<boolean>(true);
   const [userCoords, setUserCoords] = useState<UserGpsCoords | null>(null);
   const [userRisk, setUserRisk] = useState<UserLocationRiskProfile | null>(null);
@@ -767,6 +768,9 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
       userMarkerRef.current = null;
     }
     const el = createUserMarkerElement(risk.overall_risk_level);
+    el.addEventListener("click", () => {
+      setSelected(null);
+    });
     const popup = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "320px", offset: 14 }).setHTML(
       buildUserLocationPopupHtml(risk, focusHazard || undefined)
     );
@@ -776,6 +780,7 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
       .addTo(map);
     userMarkerRef.current = marker;
     if (flyAndOpen) {
+      setSelected(null);
       map.flyTo({ center: [coords.lon, coords.lat], zoom: risk.in_sri_lanka ? 11.5 : 5, duration: 700 });
       marker.togglePopup();
     }
@@ -805,6 +810,8 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
     setBasemap(HAZARD_META[hazard].defaultBasemap);
     setSelected(null);
     setPowerAreaSummary(null);
+    setPowerAreasLoaded(false);
+    setPowerAreasCount(0);
     setLocError(null);
   }, [hazard]);
 
@@ -893,26 +900,36 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
     map.addControl(new maplibregl.NavigationControl(), "top-right");
     map.addControl(new maplibregl.ScaleControl({ maxWidth: 120, unit: "metric" }), "bottom-right");
 
-    const openPopupForFeature = (f: any, lngLat: maplibregl.LngLatLike) => {
+    // Display strictly ONE inspection panel per click (close any open user-GPS popup; no duplicate MapLibre popup)
+    const openPopupForFeature = (f: any, _lngLat?: maplibregl.LngLatLike) => {
       if (!f?.properties) return;
-      if (f.properties.html) {
-        new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "310px", closeButton: true })
-          .setLngLat(lngLat)
-          .setHTML(f.properties.html)
-          .addTo(map);
+      try {
+        const uPop = userMarkerRef.current?.getPopup();
+        if (uPop && uPop.isOpen()) {
+          userMarkerRef.current?.togglePopup();
+        }
+      } catch {
+        // ignore
       }
       try {
+        const p = f.properties;
+        const parsedGns = p.gn_divisions_detail_json ? JSON.parse(p.gn_divisions_detail_json) : undefined;
         setSelected({
-          title: String(f.properties.title || "Selected Location"),
-          subtitle: String(f.properties.subtitle || ""),
-          severity: f.properties.google_severity ? String(f.properties.google_severity) : undefined,
-          trend: f.properties.hydrograph_trend ? String(f.properties.hydrograph_trend) : undefined,
-          waterLevel: f.properties.water_level_m != null ? Number(f.properties.water_level_m) : null,
-          alertLevel: f.properties.alert_level_m != null ? Number(f.properties.alert_level_m) : null,
-          minorLevel: f.properties.minor_flood_m != null ? Number(f.properties.minor_flood_m) : null,
-          majorLevel: f.properties.major_flood_m != null ? Number(f.properties.major_flood_m) : null,
-          glofasSeries: f.properties.glofas_series_json ? JSON.parse(f.properties.glofas_series_json) : [],
-          metrics: f.properties.metrics_json ? JSON.parse(f.properties.metrics_json) : [],
+          title: String(p.title || "Selected Location"),
+          subtitle: String(p.subtitle || ""),
+          severity: p.google_severity ? String(p.google_severity) : undefined,
+          trend: p.hydrograph_trend ? String(p.hydrograph_trend) : undefined,
+          detectedAtSlst: p.detected_at_slst ? String(p.detected_at_slst) : undefined,
+          dualSatelliteConfirmed: p.dual_satellite_confirmed === true || p.dual_satellite_confirmed === "true",
+          confidenceTier: p.confidence_tier ? String(p.confidence_tier) : undefined,
+          gnDivisions: Array.isArray(parsedGns) ? parsedGns : undefined,
+          gnCount: p.gn_count != null ? Number(p.gn_count) : undefined,
+          waterLevel: p.water_level_m != null ? Number(p.water_level_m) : null,
+          alertLevel: p.alert_level_m != null ? Number(p.alert_level_m) : null,
+          minorLevel: p.minor_flood_m != null ? Number(p.minor_flood_m) : null,
+          majorLevel: p.major_flood_m != null ? Number(p.major_flood_m) : null,
+          glofasSeries: p.glofas_series_json ? JSON.parse(p.glofas_series_json) : [],
+          metrics: p.metrics_json ? JSON.parse(p.metrics_json) : [],
         });
       } catch {
         // ignore JSON parse errors
@@ -971,24 +988,6 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
             map.on("mouseleave", "flood-basins-fill", () => {
               map.getCanvas().style.cursor = "";
             });
-
-            // Auto-open the top flood-risk gauge summary in the Flood Hub drawer so flood info is immediately visible
-            const topFeat = enrichedFp.features[0];
-            if (topFeat?.properties) {
-              const tp = topFeat.properties;
-              setSelected({
-                title: String(tp.title || "Top River Gauge"),
-                subtitle: String(tp.subtitle || ""),
-                severity: tp.google_severity ? String(tp.google_severity) : undefined,
-                trend: tp.hydrograph_trend ? String(tp.hydrograph_trend) : undefined,
-                waterLevel: tp.water_level_m != null ? Number(tp.water_level_m) : null,
-                alertLevel: tp.alert_level_m != null ? Number(tp.alert_level_m) : null,
-                minorLevel: tp.minor_flood_m != null ? Number(tp.minor_flood_m) : null,
-                majorLevel: tp.major_flood_m != null ? Number(tp.major_flood_m) : null,
-                glofasSeries: tp.glofas_series_json ? JSON.parse(tp.glofas_series_json) : [],
-                metrics: tp.metrics_json ? JSON.parse(tp.metrics_json) : [],
-              });
-            }
           }
           if (rvGeo && map.getStyle()) {
             map.addSource("river-lines", { type: "geojson", data: rvGeo });
@@ -1016,6 +1015,8 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
           if (poGeo && map.getStyle()) {
             setPowerAreaSummary(poGeo.summary || null);
             const enrichedPo = enrichPowerOutageAreas(poGeo);
+            setPowerAreasCount(enrichedPo.features.length);
+            setPowerAreasLoaded(true);
             map.addSource("power-outage-areas", { type: "geojson", data: enrichedPo });
 
             // 1. 01:30 AM Cloud-obscured electrified zones (subtle slate polygons, toggleable)
@@ -1113,25 +1114,11 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
                 map.getCanvas().style.cursor = "";
               });
             }
-
-            // Auto-highlight largest real clear-sky blackout polygon in the drawer
-            const topBlackout = enrichedPo.features.find(
-              (ft: any) => ft?.properties?.status === "possible_outage_drop"
-            ) || enrichedPo.features.find(
-              (ft: any) => ft?.properties?.status === "dimmed_watch"
-            );
-            if (topBlackout?.properties) {
-              const tp = topBlackout.properties;
-              setSelected({
-                title: String(tp.title || "Satellite Blackout Area"),
-                subtitle: String(tp.subtitle || ""),
-                severity: tp.google_severity ? String(tp.google_severity) : undefined,
-                metrics: tp.metrics_json ? JSON.parse(tp.metrics_json) : [],
-              });
-            }
+          } else if (!cancelled) {
+            setPowerAreasLoaded(true);
           }
         } catch {
-          // ignore if blackout areas endpoint unavailable
+          if (!cancelled) setPowerAreasLoaded(true);
         }
       }
 
@@ -1257,6 +1244,8 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
             },
           });
           map.on("click", "vccf-sigmet-fill", (e) => {
+            const topLayers = ["hazard-circles", "meteo-live-strikes-layer"].filter((l) => Boolean(map.getLayer(l)));
+            if (topLayers.length > 0 && map.queryRenderedFeatures(e.point, { layers: topLayers }).length > 0) return;
             openPopupForFeature(e.features?.[0], e.lngLat);
           });
         }
@@ -1411,7 +1400,24 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
           <div>
             <h3 className="text-base font-bold text-white">{meta.title}</h3>
             <p className="text-xs text-slate-400">
-              {meta.subtitle} • <strong className="text-sky-300">{pointCount}</strong> plotted locations (click any dot{hazard === "rivers" ? " or shaded river basin" : hazard === "power" ? " or shaded blackout area" : ""})
+              {hazard === "power" ? (
+                <>
+                  {meta.subtitle} •{" "}
+                  <strong className="text-rose-300">
+                    {powerAreaSummary?.outage_zones_count ?? data.powerOutages?.outage_zones_count ?? 0}
+                  </strong>{" "}
+                  blackout &amp;{" "}
+                  <strong className="text-amber-300">
+                    {powerAreaSummary?.dimmed_zones_count ?? data.powerOutages?.dimmed_zones_count ?? 0}
+                  </strong>{" "}
+                  dimmed areas (click any shaded area for GN divisions &amp; detection time)
+                </>
+              ) : (
+                <>
+                  {meta.subtitle} • <strong className="text-sky-300">{pointCount}</strong> plotted locations (click any dot
+                  {hazard === "rivers" ? " or shaded river basin" : ""})
+                </>
+              )}
             </p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
@@ -1516,7 +1522,7 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
                 </span>
               </label>
               <div className="text-[9px] text-slate-400 leading-snug pt-0.5">
-                Moon-free BRDF NOAA-20 VIIRS vs 3-wk baseline. Click any red/amber area to inspect affected GNs.
+                Dual-Sat NOAA-20 + NOAA-21 BRDF vs 4-wk stable baseline (areas only, zero dots). Click any shaded area for affected GN divisions &amp; detection time.
               </div>
             </div>
           )}
@@ -1533,9 +1539,9 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
             </div>
           )}
 
-          {/* Google Flood Hub-style Selected Gauge / Basin Inspection Card */}
+          {/* Single Inspection Panel on Click (Strictly ONE panel across all maps) */}
           {selected && (
-            <div className="absolute bottom-3 left-3 z-10 w-[340px] max-w-[92vw] max-h-[380px] overflow-y-auto rounded-xl bg-slate-950/95 border border-sky-500/60 p-3.5 text-xs text-slate-100 shadow-2xl space-y-2.5">
+            <div className="absolute bottom-3 left-3 z-10 w-[355px] max-w-[92vw] max-h-[420px] overflow-y-auto rounded-xl bg-slate-950/95 border border-sky-500/60 p-3.5 text-xs text-slate-100 shadow-2xl space-y-2.5">
               <div className="flex items-start justify-between gap-2">
                 <div>
                   <div className="flex items-center gap-1.5 flex-wrap">
@@ -1555,6 +1561,11 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
                         {selected.severity}
                       </span>
                     )}
+                    {selected.dualSatelliteConfirmed && (
+                      <span className="text-[10px] font-mono font-bold px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-200 border border-emerald-400/45">
+                        Dual-Sat Confirmed (N20+N21)
+                      </span>
+                    )}
                     {selected.trend && (
                       <span className="text-[10px] font-mono px-1.5 py-0.5 rounded bg-slate-800 text-sky-200 border border-slate-700">
                         {selected.trend}
@@ -1563,10 +1574,44 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
                   </div>
                   <div className="text-[11px] text-slate-400 mt-0.5">{selected.subtitle}</div>
                 </div>
-                <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-white">
+                <button onClick={() => setSelected(null)} className="text-slate-400 hover:text-white shrink-0" aria-label="Close panel">
                   <X className="w-3.5 h-3.5" />
                 </button>
               </div>
+
+              {/* Highlighted Time of Detection Banner (Power Blackout Areas) */}
+              {selected.detectedAtSlst && (
+                <div className="rounded-lg bg-sky-950/60 border border-sky-500/40 px-2.5 py-1.5 flex items-center justify-between gap-2 text-[11px]">
+                  <span className="text-sky-200 font-semibold">Time of Detection</span>
+                  <span className="font-mono font-bold text-white">{selected.detectedAtSlst}</span>
+                </div>
+              )}
+
+              {/* Affected GN Divisions Inside Clicked Blackout Area */}
+              {selected.gnDivisions && selected.gnDivisions.length > 0 && (
+                <div className="rounded-lg bg-slate-900/95 border border-rose-500/35 p-2.5 space-y-1.5">
+                  <div className="flex items-center justify-between text-[10px]">
+                    <span className="font-bold uppercase tracking-wide text-rose-300">
+                      Affected GN Divisions in Blackout Area
+                    </span>
+                    <span className="font-mono text-slate-300">
+                      {selected.gnCount || selected.gnDivisions.length} GNs
+                    </span>
+                  </div>
+                  <div className="max-h-32 overflow-y-auto flex flex-wrap gap-1.5 pr-1">
+                    {selected.gnDivisions.map((g, idx) => (
+                      <span
+                        key={`${g.gn}-${idx}`}
+                        className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-slate-800/95 border border-slate-700 text-[10px] text-slate-100"
+                        title={`${g.gn} GN • ${g.ds} DS • ${g.district}`}
+                      >
+                        <span className="font-semibold text-white">{g.gn}</span>
+                        {g.ds && g.ds !== "—" && <span className="text-slate-400">({g.ds})</span>}
+                      </span>
+                    ))}
+                  </div>
+                </div>
+              )}
 
               {/* Visual Water Level Threshold Bar (Google Flood Hub style) */}
               {selected.waterLevel != null && selected.minorLevel != null && selected.minorLevel > 0 && (
@@ -1628,13 +1673,21 @@ export default function HazardMapModal({ hazard, onClose, data }: HazardMapModal
             </div>
           )}
 
-          {pointCount === 0 && (
-            <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
-              <div className="rounded-xl bg-slate-900/90 border border-slate-700 px-4 py-2.5 text-xs text-slate-200 shadow-xl">
-                No active hazard detections to plot over Sri Lanka right now.
-              </div>
-            </div>
-          )}
+          {hazard === "power"
+            ? powerAreasLoaded && powerAreasCount === 0 && (
+                <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                  <div className="rounded-xl bg-slate-900/90 border border-slate-700 px-4 py-2.5 text-xs text-slate-200 shadow-xl">
+                    No clear-sky satellite power blackout areas detected in the latest NASA VIIRS pass.
+                  </div>
+                </div>
+              )
+            : pointCount === 0 && (
+                <div className="absolute inset-0 pointer-events-none flex items-center justify-center">
+                  <div className="rounded-xl bg-slate-900/90 border border-slate-700 px-4 py-2.5 text-xs text-slate-200 shadow-xl">
+                    No active hazard detections to plot over Sri Lanka right now.
+                  </div>
+                </div>
+              )}
         </div>
       </div>
     </div>

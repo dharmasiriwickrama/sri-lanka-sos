@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import time
 from typing import Any
 from fastapi import APIRouter, Depends, HTTPException, Query
 from sqlalchemy.orm import Session
@@ -25,6 +26,7 @@ from app.services.intelligence import (
 )
 
 router = APIRouter(tags=["Geospatial & Analytics"])
+_GN_DEFAULT_TTL_CACHE: dict[int, tuple[float, dict[str, Any]]] = {}
 
 
 @router.get("/map/layers")
@@ -265,8 +267,13 @@ def analytics_gn(
     q: str | None = Query(default=None),
     limit: int = Query(default=150, ge=1, le=15000),
 ) -> dict[str, Any]:
+    is_default = district is None and ds_division is None and not (q and q.strip())
+    if is_default:
+        hit = _GN_DEFAULT_TTL_CACHE.get(limit)
+        if hit is not None and (time.monotonic() - hit[0]) < 45.0:
+            return hit[1]
     items, total = get_gn_division_ml_risks(district=district, ds_division=ds_division, query=q, limit=limit)
-    return {
+    payload = {
         "level": "gn_division",
         "model_engine": "RandomForest + XGBoost Ensemble (Cyclone Ditwah Spatial-CV)",
         "coarse_source_downscaled": True,
@@ -279,3 +286,6 @@ def analytics_gn(
         "count": len(items),
         "items": items,
     }
+    if is_default:
+        _GN_DEFAULT_TTL_CACHE[limit] = (time.monotonic(), payload)
+    return payload

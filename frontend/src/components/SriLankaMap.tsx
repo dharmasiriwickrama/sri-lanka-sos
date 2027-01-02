@@ -121,6 +121,7 @@ export default function SriLankaMap({
   const containerRef = useRef<HTMLDivElement | null>(null);
   const mapRef = useRef<maplibregl.Map | null>(null);
   const userMarkerRef = useRef<maplibregl.Marker | null>(null);
+  const activePopupRef = useRef<maplibregl.Popup | null>(null);
   const [metric, setMetric] = useState<MapMetric>(initialMetric);
   const [basemap, setBasemap] = useState<"osm" | "satellite" | "topo" | "viirs_night" | "offline">("osm");
   const [opacity, setOpacity] = useState<number>(0.68);
@@ -148,6 +149,12 @@ export default function SriLankaMap({
       userMarkerRef.current = null;
     }
     const el = createUserMarkerElement(risk.overall_risk_level);
+    el.addEventListener("click", () => {
+      if (activePopupRef.current) {
+        activePopupRef.current.remove();
+        activePopupRef.current = null;
+      }
+    });
     const popup = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "320px", offset: 14 }).setHTML(
       buildUserLocationPopupHtml(risk)
     );
@@ -157,6 +164,10 @@ export default function SriLankaMap({
       .addTo(map);
     userMarkerRef.current = marker;
     if (flyAndOpen) {
+      if (activePopupRef.current) {
+        activePopupRef.current.remove();
+        activePopupRef.current = null;
+      }
       map.flyTo({ center: [coords.lon, coords.lat], zoom: risk.in_sri_lanka ? 11.5 : 5, duration: 700 });
       marker.togglePopup();
     }
@@ -330,27 +341,52 @@ export default function SriLankaMap({
         },
       });
 
+      const openSinglePopup = (lngLat: maplibregl.LngLatLike, html: string, maxWidth = "310px") => {
+        if (activePopupRef.current) {
+          activePopupRef.current.remove();
+          activePopupRef.current = null;
+        }
+        try {
+          const uPop = userMarkerRef.current?.getPopup();
+          if (uPop && uPop.isOpen()) userMarkerRef.current?.togglePopup();
+        } catch {
+          // ignore
+        }
+        activePopupRef.current = new maplibregl.Popup({ className: "sos-dark-popup", maxWidth })
+          .setLngLat(lngLat)
+          .setHTML(html)
+          .addTo(map);
+      };
+
       map.on("click", "power-outage-areas-fill", (e) => {
+        const topLayers = ["gn-risk-points", "river-gauges-points", "fires-points"].filter((l) => Boolean(map.getLayer(l)));
+        if (topLayers.length > 0 && map.queryRenderedFeatures(e.point, { layers: topLayers }).length > 0) return;
         const f = e.features?.[0];
         if (!f?.properties) return;
         const p = f.properties as Record<string, any>;
         const isBlackout = p.status === "possible_outage_drop";
-        new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "300px" })
-          .setLngLat(e.lngLat)
-          .setHTML(
-            `<div style="background:#0b1628;color:#f8fafc;padding:10px 12px;border-radius:8px" class="text-xs space-y-1">
-              <div class="font-semibold text-sm ${isBlackout ? "text-rose-300" : "text-amber-300"} pr-5">${isBlackout ? "Satellite Blackout Area" : "Dimmed Grid Area"} — ${p.gn_division ?? p.district}</div>
-              <div class="text-slate-300">${p.ds_division ?? "—"} DS • ${p.district ?? "—"}</div>
-              <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 pt-1">
-                <span class="text-slate-300">Extracted Area:</span><span class="font-mono text-right text-white">${Number(p.area_km2 ?? 0).toFixed(2)} km²</span>
-                <span class="text-slate-300">Light Drop:</span><span class="font-mono text-right ${isBlackout ? "text-rose-300" : "text-amber-300"}">-${p.mean_radiance_drop_pct ?? "—"}% (Peak -${p.peak_radiance_drop_pct ?? "—"}%)</span>
-                <span class="text-slate-300">01:30 AM Clear Sky:</span><span class="font-mono text-right text-emerald-300">${p.clear_sky_confidence_pct ?? "—"}%</span>
-                <span class="text-slate-300">VIIRS Date:</span><span class="font-mono text-right text-sky-300">${p.viirs_image_date ?? "—"}</span>
-              </div>
-              ${p.affected_gns ? `<div class="text-[10px] text-slate-300 pt-1 border-t border-slate-700">GNs: ${p.affected_gns}</div>` : ""}
-            </div>`
-          )
-          .addTo(map);
+        const dualTag =
+          p.dual_satellite_confirmed === true || p.dual_satellite_confirmed === "true"
+            ? `<span style="background:rgba(16,185,129,0.2);color:#a7f3d0;border:1px solid rgba(52,211,153,0.45);padding:1px 6px;border-radius:4px;font-size:10px;font-weight:700">Dual-Sat N20+N21</span>`
+            : "";
+        const detTime = p.detected_at_slst || (p.viirs_image_date ? `${p.viirs_image_date} (~01:30 AM SLST)` : "—");
+        openSinglePopup(
+          e.lngLat,
+          `<div style="background:#0b1628;color:#f8fafc;padding:10px 12px;border-radius:8px" class="text-xs space-y-1.5">
+            <div class="font-semibold text-sm ${isBlackout ? "text-rose-300" : "text-amber-300"} pr-5">${isBlackout ? "Satellite Blackout Area" : "Dimmed Grid Area"} — ${p.gn_division ?? p.district}</div>
+            <div class="flex items-center justify-between gap-2 text-slate-300"><span>${p.ds_division ?? "—"} DS • ${p.district ?? "—"}</span>${dualTag}</div>
+            <div style="background:rgba(12,74,110,0.45);border:1px solid rgba(56,189,248,0.35);padding:4px 8px;border-radius:6px;display:flex;justify-content:space-between;gap:8px;font-size:11px">
+              <span style="color:#bae6fd;font-weight:600">Detected:</span><span style="font-family:monospace;font-weight:700;color:#fff">${detTime}</span>
+            </div>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 pt-0.5">
+              <span class="text-slate-300">Extracted Area:</span><span class="font-mono text-right text-white">${Number(p.area_km2 ?? 0).toFixed(2)} km²</span>
+              <span class="text-slate-300">Light Drop:</span><span class="font-mono text-right ${isBlackout ? "text-rose-300" : "text-amber-300"}">-${p.mean_radiance_drop_pct ?? "—"}% (Peak -${p.peak_radiance_drop_pct ?? "—"}%)</span>
+              <span class="text-slate-300">Confidence:</span><span class="font-mono text-right text-emerald-300">${p.outage_confidence_pct ?? "—"}% (Clear ${p.clear_sky_confidence_pct ?? "—"}%)</span>
+            </div>
+            ${p.affected_gns ? `<div class="text-[11px] text-rose-100 pt-1 border-t border-slate-700"><strong class="text-rose-300">GN Divisions (${p.gn_count ?? "—"}):</strong> ${p.affected_gns}</div>` : ""}
+          </div>`,
+          "330px"
+        );
       });
       map.on("mouseenter", "power-outage-areas-fill", () => {
         map.getCanvas().style.cursor = "pointer";
@@ -420,25 +456,26 @@ export default function SriLankaMap({
       });
 
       map.on("click", "river-gauges-points", (e) => {
+        const topLayers = ["gn-risk-points"].filter((l) => Boolean(map.getLayer(l)));
+        if (topLayers.length > 0 && map.queryRenderedFeatures(e.point, { layers: topLayers }).length > 0) return;
         const f = e.features?.[0];
         if (!f?.properties) return;
         const p = f.properties as Record<string, any>;
-        new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "290px" })
-          .setLngLat(e.lngLat)
-          .setHTML(
-            `<div style="background:#0b1628;color:#f8fafc;padding:10px 12px;border-radius:8px" class="text-xs space-y-1">
-              <div class="font-semibold text-sm text-cyan-300 pr-5">${p.gauge} Gauge</div>
-              <div class="text-slate-300">${p.basin} • ${p.district}</div>
-              <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 pt-1">
-                <span class="text-slate-300">Water Level:</span><span class="font-mono text-right text-white">${p.water_level_m ?? "—"} m</span>
-                <span class="text-slate-300">Current Stage:</span><span class="font-mono text-right text-cyan-300">${p.current_stage}</span>
-                <span class="text-slate-300">24h Projected:</span><span class="font-mono text-right text-amber-300">${p.projected_level_24h_m ?? "—"} m (${p.projected_stage_24h})</span>
-                <span class="text-slate-300">Alert / Minor / Major:</span><span class="font-mono text-right text-white">${p.alert_level_m ?? "—"} / ${p.minor_flood_m ?? "—"} / ${p.major_flood_m ?? "—"} m</span>
-                <span class="text-slate-300">Station Rain:</span><span class="font-mono text-right text-white">${p.station_rain_mm ?? "—"} mm</span>
-              </div>
-            </div>`
-          )
-          .addTo(map);
+        openSinglePopup(
+          e.lngLat,
+          `<div style="background:#0b1628;color:#f8fafc;padding:10px 12px;border-radius:8px" class="text-xs space-y-1">
+            <div class="font-semibold text-sm text-cyan-300 pr-5">${p.gauge} Gauge</div>
+            <div class="text-slate-300">${p.basin} • ${p.district}</div>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 pt-1">
+              <span class="text-slate-300">Water Level:</span><span class="font-mono text-right text-white">${p.water_level_m ?? "—"} m</span>
+              <span class="text-slate-300">Current Stage:</span><span class="font-mono text-right text-cyan-300">${p.current_stage}</span>
+              <span class="text-slate-300">24h Projected:</span><span class="font-mono text-right text-amber-300">${p.projected_level_24h_m ?? "—"} m (${p.projected_stage_24h})</span>
+              <span class="text-slate-300">Alert / Minor / Major:</span><span class="font-mono text-right text-white">${p.alert_level_m ?? "—"} / ${p.minor_flood_m ?? "—"} / ${p.major_flood_m ?? "—"} m</span>
+              <span class="text-slate-300">Station Rain:</span><span class="font-mono text-right text-white">${p.station_rain_mm ?? "—"} mm</span>
+            </div>
+          </div>`,
+          "290px"
+        );
       });
 
       map.addLayer({
@@ -467,25 +504,24 @@ export default function SriLankaMap({
         if (!f?.properties) return;
         const p = f.properties as Record<string, any>;
         onSelectDistrict?.(p.district);
-        new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "310px" })
-          .setLngLat(e.lngLat)
-          .setHTML(
-            `<div style="background:#0b1628;color:#f8fafc;padding:10px 12px;border-radius:8px" class="text-xs space-y-1">
-              <div class="font-semibold text-sm text-amber-300 pr-5">${p.name} GN Division</div>
-              <div class="text-slate-300">${p.ds_division} DS • ${p.district} District (${p.area_km2} km²)</div>
-              <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 pt-1">
-                <span class="text-slate-300">Ensemble Risk:</span><span class="font-mono text-right text-rose-300">${p.dynamic_risk_score != null ? (Number(p.dynamic_risk_score) * 100).toFixed(1) + "%" : "—"} (${p.dynamic_risk_level ?? "N/A"})</span>
-                <span class="text-slate-300">Static Susc.:</span><span class="font-mono text-right text-amber-300">${(Number(p.static_susceptibility_score) * 100).toFixed(1)}% (${p.static_susceptibility_level})</span>
-                <span class="text-slate-300">Elev / Slope:</span><span class="font-mono text-right text-white">${p.elevation_m} m / ${p.slope_deg}°</span>
-                <span class="text-slate-300">48h / 7d Rain:</span><span class="font-mono text-right text-white">${p.rain_48h_mm ?? "—"} / ${p.rain_7d_mm ?? "—"} mm</span>
-                <span class="text-slate-300">Soil Moisture:</span><span class="font-mono text-right text-white">${p.sm_rootzone_m3m3 ?? "—"} m³/m³</span>
-              </div>
-              <div class="text-[10px] text-amber-200 pt-1 border-t border-slate-700">
-                Combined ML ensemble estimate (coarse ~11 km rain/moisture). Not an official NBRO warning.
-              </div>
-            </div>`
-          )
-          .addTo(map);
+        openSinglePopup(
+          e.lngLat,
+          `<div style="background:#0b1628;color:#f8fafc;padding:10px 12px;border-radius:8px" class="text-xs space-y-1">
+            <div class="font-semibold text-sm text-amber-300 pr-5">${p.name} GN Division</div>
+            <div class="text-slate-300">${p.ds_division} DS • ${p.district} District (${p.area_km2} km²)</div>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 pt-1">
+              <span class="text-slate-300">Ensemble Risk:</span><span class="font-mono text-right text-rose-300">${p.dynamic_risk_score != null ? (Number(p.dynamic_risk_score) * 100).toFixed(1) + "%" : "—"} (${p.dynamic_risk_level ?? "N/A"})</span>
+              <span class="text-slate-300">Static Susc.:</span><span class="font-mono text-right text-amber-300">${(Number(p.static_susceptibility_score) * 100).toFixed(1)}% (${p.static_susceptibility_level})</span>
+              <span class="text-slate-300">Elev / Slope:</span><span class="font-mono text-right text-white">${p.elevation_m} m / ${p.slope_deg}°</span>
+              <span class="text-slate-300">48h / 7d Rain:</span><span class="font-mono text-right text-white">${p.rain_48h_mm ?? "—"} / ${p.rain_7d_mm ?? "—"} mm</span>
+              <span class="text-slate-300">Soil Moisture:</span><span class="font-mono text-right text-white">${p.sm_rootzone_m3m3 ?? "—"} m³/m³</span>
+            </div>
+            <div class="text-[10px] text-amber-200 pt-1 border-t border-slate-700">
+              Combined ML ensemble estimate (coarse ~11 km rain/moisture). Not an official NBRO warning.
+            </div>
+          </div>`,
+          "310px"
+        );
       });
       map.on("mouseenter", "gn-risk-points", () => {
         map.getCanvas().style.cursor = "pointer";
@@ -495,29 +531,32 @@ export default function SriLankaMap({
       });
 
       map.on("click", "districts-fill", (e) => {
+        const topLayers = ["gn-risk-points", "river-gauges-points", "fires-points", "power-outage-areas-fill"].filter((l) =>
+          Boolean(map.getLayer(l))
+        );
+        if (topLayers.length > 0 && map.queryRenderedFeatures(e.point, { layers: topLayers }).length > 0) return;
         const f = e.features?.[0];
         if (!f?.properties) return;
         const p = f.properties as Record<string, any>;
         onSelectDistrict?.(p.name);
-        new maplibregl.Popup({ className: "sos-dark-popup", maxWidth: "290px" })
-          .setLngLat(e.lngLat)
-          .setHTML(
-            `<div style="background:#0b1628;color:#f8fafc;padding:10px 12px;border-radius:8px" class="text-xs space-y-1">
-              <div class="font-semibold text-sm text-sky-300 pr-5">${p.name} District</div>
-              <div class="text-slate-300">${p.province} Province • ${p.flood_basin}</div>
-              <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 pt-1">
-                <span class="text-slate-300">Temp:</span><span class="font-mono text-right text-white">${p.temperature_c ?? "—"} °C</span>
-                <span class="text-slate-300">24h Rain:</span><span class="font-mono text-right text-white">${p.rain_24h_mm ?? "—"} mm</span>
-                <span class="text-slate-300">7d Rain:</span><span class="font-mono text-right text-white">${p.rain_7d_mm ?? "—"} mm</span>
-                <span class="text-slate-300">Soil Moist.:</span><span class="font-mono text-right text-white">${p.sm_rootzone_m3m3 ?? "—"} m³/m³</span>
-                <span class="text-slate-300">Static LS:</span><span class="font-mono text-right text-white">${p.static_susceptibility_level ?? "—"}</span>
-                <span class="text-slate-300">Dynamic LS:</span><span class="font-mono text-right text-white">${p.dynamic_risk_level ?? "—"}</span>
-                <span class="text-slate-300">Flood Susc.:</span><span class="font-mono text-right text-white">${p.terrain_susceptibility_level ?? "—"}</span>
-                <span class="text-slate-300">Ditwah Events:</span><span class="font-mono text-right text-white">${p.historical_ditwah_landslides ?? 0}</span>
-              </div>
-            </div>`
-          )
-          .addTo(map);
+        openSinglePopup(
+          e.lngLat,
+          `<div style="background:#0b1628;color:#f8fafc;padding:10px 12px;border-radius:8px" class="text-xs space-y-1">
+            <div class="font-semibold text-sm text-sky-300 pr-5">${p.name} District</div>
+            <div class="text-slate-300">${p.province} Province • ${p.flood_basin}</div>
+            <div class="grid grid-cols-2 gap-x-3 gap-y-0.5 pt-1">
+              <span class="text-slate-300">Temp:</span><span class="font-mono text-right text-white">${p.temperature_c ?? "—"} °C</span>
+              <span class="text-slate-300">24h Rain:</span><span class="font-mono text-right text-white">${p.rain_24h_mm ?? "—"} mm</span>
+              <span class="text-slate-300">7d Rain:</span><span class="font-mono text-right text-white">${p.rain_7d_mm ?? "—"} mm</span>
+              <span class="text-slate-300">Soil Moist.:</span><span class="font-mono text-right text-white">${p.sm_rootzone_m3m3 ?? "—"} m³/m³</span>
+              <span class="text-slate-300">Static LS:</span><span class="font-mono text-right text-white">${p.static_susceptibility_level ?? "—"}</span>
+              <span class="text-slate-300">Dynamic LS:</span><span class="font-mono text-right text-white">${p.dynamic_risk_level ?? "—"}</span>
+              <span class="text-slate-300">Flood Susc.:</span><span class="font-mono text-right text-white">${p.terrain_susceptibility_level ?? "—"}</span>
+              <span class="text-slate-300">Ditwah Events:</span><span class="font-mono text-right text-white">${p.historical_ditwah_landslides ?? 0}</span>
+            </div>
+          </div>`,
+          "290px"
+        );
       });
 
       map.on("mouseenter", "districts-fill", () => {
